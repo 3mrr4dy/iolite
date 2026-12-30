@@ -1,4 +1,5 @@
 import UIKit
+import UsualUI
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -37,6 +38,7 @@ final class RootController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        SetupIcons.image = { Hugeicons.uiImage($0, configuration: $1) }
         #if DEBUG && targetEnvironment(simulator)
             if let screen = ProcessInfo.processInfo.environment["USUALBOT_DEMO"] {
                 let demo = ConversationController(demo: ())

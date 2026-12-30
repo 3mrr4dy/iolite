@@ -1,5 +1,12 @@
 import UIKit
-import UsualUI
+
+/// The setup's icons. `check.sh` type-checks this file without UsualUI, so the app hands it the
+/// package's Hugeicons (`RootController`).
+@MainActor enum SetupIcons {
+    static var image: (String, UIImage.SymbolConfiguration?) -> UIImage? = {
+        UIImage(systemName: $0, withConfiguration: $1)
+    }
+}
 
 enum PhonePalette {
     static let ink = UIColor(red: 24 / 255, green: 20 / 255, blue: 37 / 255, alpha: 1)
@@ -72,7 +79,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         style.cornerStyle = .capsule
         style.baseBackgroundColor = PhonePalette.lilac
         style.baseForegroundColor = PhonePalette.ink
-        style.image = Hugeicons.uiImage("arrow.forward")
+        style.image = SetupIcons.image("arrow.forward", nil)
         style.imagePlacement = .trailing
         style.imagePadding = 8
         connectButton.configuration = style
@@ -128,7 +135,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     private func welcomeMark() -> UIImageView {
         let art = current == nil ? UIImage(named: "IoLaunch") : nil
         let symbol = current == nil ? "bubble.left.and.bubble.right.fill" : "server.rack"
-        mark.image = art ?? Hugeicons.uiImage(symbol, configuration: UIImage.SymbolConfiguration(pointSize: 34))
+        mark.image = art ?? SetupIcons.image(symbol, UIImage.SymbolConfiguration(pointSize: 34))
         mark.contentMode = art == nil ? .center : .scaleAspectFill
         mark.tintColor = PhonePalette.ink
         mark.backgroundColor = PhonePalette.lilac
