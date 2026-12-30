@@ -25,4 +25,19 @@ struct SessionProgressTests {
         #expect(SessionProgress.words(for: "terminal") == "Running a command…")
         #expect(SessionProgress.words(for: "mcp__acme_4417__get_secret") == "Using a tool…")
     }
+
+    @Test func aPairedMacsToolsAreNamedAndUnknownOnesAreNot() {
+        #expect(SessionProgress.words(for: "mac_run") == "Running a command on Mac…")
+        #expect(SessionProgress.words(for: "request_mac_action") == "Working with your Mac…")
+        #expect(SessionProgress.words(for: "mac_secret_4417") == "Using a tool…")
+    }
+
+    @Test func wordsHoldLongEnoughToReadUnlessTheyAreUrgent() {
+        let reading = SessionProgress(text: "Reading…")
+        #expect(abs(reading.wait(after: 0.2) - 0.25) < 0.001)
+        #expect(reading.wait(after: 1) == 0)
+        // Between two tools, "Thinking…" waits even after words that have been up a while.
+        #expect(SessionProgress.thinking.wait(after: 10) == 0.7)
+        #expect(SessionProgress(text: "Stopping…", isUrgent: true).wait(after: 0) == 0)
+    }
 }

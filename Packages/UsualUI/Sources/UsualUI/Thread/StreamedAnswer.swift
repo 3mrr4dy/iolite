@@ -88,35 +88,82 @@ import SwiftUI
     /// on each network event. Only sanitized, displayable words reach Markdown.
     struct PhoneLiveAnswer: View {
         let thread: ChatThread
+        /// Not while a card waits for you: the Bot isn't doing anything then.
         let waiting: Bool
+        /// The Advanced view lists the steps itself.
+        let showsTools: Bool
         @State private var parsed = StreamedBlocks()
+        /// Whether the capsule's tools are open, for the rest of the turn.
+        @State private var opensTools = false
+        @Environment(\.chatContact) private var contact
+        @Environment(\.linkStatus) private var linkStatus
         @Environment(\.conversationSight) private var sight
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             let _ = sight.isShown ? thread.streaming.revision : 0
             let blocks = parsed.blocks(of: thread.state.draft)
-            if !blocks.isEmpty {
-                let segments = ReplySegment.split(blocks)
-                VStack(alignment: .leading, spacing: SplitReply.cardGap) {
-                    ForEach(segments.indices, id: \.self) { index in
-                        switch segments[index] {
-                        case .text(let run): AgentBubble { MarkdownView(blocks: run) }
-                        case .table(let table): TableCard(table: table, found: nil, jumpsHere: false)
+            if thread.isWorkspaceSession {
+                if !blocks.isEmpty {
+                    answer(blocks)
+                } else if waiting, !showsTools {
+                    sessionDot
+                }
+            } else {
+                let progress = doing(besideAnswer: !blocks.isEmpty)
+                if !blocks.isEmpty || progress != nil {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if !blocks.isEmpty { answer(blocks) }
+                        if let progress, let contact {
+                            BotActivityCapsule(
+                                contact: contact, progress: progress, since: thread.state.replyBegan, tools: tools,
+                                isOpen: $opensTools
+                            )
+                            // The words take its place at once: fading, the two would be there together.
+                            .transition(.asymmetric(insertion: .opacity, removal: .identity))
                         }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .transition(.identity)
-            } else if waiting {
-                Circle().fill(Theme.ink)
-                    .frame(width: 12, height: 12)
-                    .background { if !reduceMotion && sight.isShown { WorkingPulse(color: Theme.secondaryInk) } }
-                    .frame(height: 32)
-                    .padding(.leading, 4)
-                    .accessibilityLabel("Working")
-                    .transition(.opacity)
             }
+        }
+
+        private func doing(besideAnswer: Bool) -> SessionProgress? {
+            guard waiting else { return nil }
+            return SessionProgress.capsule(
+                in: thread.state, besideAnswer: besideAnswer, isStopping: thread.isStopping,
+                isOffline: linkStatus.note(catchingUp: thread.isCatchingUp) != nil)
+        }
+
+        private var tools: ReplyTools? {
+            guard !showsTools else { return nil }
+            let state = thread.state
+            return ReplyTools(
+                Array(state.items[min(state.turnStart, state.items.count)...]), time: nil, showsTools: false)
+        }
+
+        private func answer(_ blocks: [MarkdownBlock]) -> some View {
+            let segments = ReplySegment.split(blocks)
+            return VStack(alignment: .leading, spacing: SplitReply.cardGap) {
+                ForEach(segments.indices, id: \.self) { index in
+                    switch segments[index] {
+                    case .text(let run): AgentBubble { MarkdownView(blocks: run) }
+                    case .table(let table): TableCard(table: table, found: nil, jumpsHere: false)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .transition(.identity)
+        }
+
+        /// A session has no face, and its title says it's working.
+        private var sessionDot: some View {
+            Circle().fill(Theme.ink)
+                .frame(width: 12, height: 12)
+                .background { if !reduceMotion && sight.isShown { WorkingPulse(color: Theme.secondaryInk) } }
+                .frame(height: 32)
+                .padding(.leading, 4)
+                .accessibilityLabel("Working")
+                .transition(.opacity)
         }
     }
 #endif

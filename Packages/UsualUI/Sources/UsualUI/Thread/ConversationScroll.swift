@@ -1321,14 +1321,10 @@ private extension View {
     @ViewBuilder func readingControls(@ViewBuilder _ controls: () -> some View) -> some View {
         #if os(iOS)
             VStack(spacing: 0) {
-                self.clipped()
-                    .overlay(alignment: .top) {
-                        LinearGradient(
-                            colors: [Theme.pane, Theme.pane.opacity(0)], startPoint: .top, endPoint: .bottom
-                        )
-                        .frame(height: 15)
-                        .allowsHitTesting(false)
-                    }
+                self.clippedBelowHeader()
+                    // `headerFade` is the only one there: the system's reaches past the bar.
+                    .scrollEdgeEffectHidden(true, for: .top)
+                    .headerFade()
                     .overlay(alignment: .bottom) {
                         LinearGradient(
                             colors: [Theme.pane.opacity(0), Theme.pane], startPoint: .top, endPoint: .bottom

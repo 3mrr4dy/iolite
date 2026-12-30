@@ -487,17 +487,16 @@ struct ThreadPane: View {
                 ? nil : linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
-    /// What a running reply is doing, for the line under the name in iPhone's pill. On the Mac the
-    /// conversation says it (`BotLiveRow`, `SessionProgressLine`), so the name doesn't as well.
+    /// What a running reply is doing, for the line under a session's title on iPhone. Elsewhere the
+    /// conversation says it (`BotActivityCapsule`, `BotLiveRow`, `SessionProgressLine`), so the name
+    /// doesn't as well.
     private var replyWords: WorkingRow.Words? {
         #if os(macOS)
             nil
         #else
-            guard let thread, thread.state.isRunning else { return nil }
+            guard let thread, thread.isWorkspaceSession, thread.state.isRunning else { return nil }
             if thread.isStopping { return .init(text: String(localized: "Stopping…")) }
-            var words = WorkingRow.words(for: thread.state)
-            if !thread.isWorkspaceSession { words.since = nil }
-            return words
+            return WorkingRow.words(for: thread.state)
         #endif
     }
 
@@ -1240,20 +1239,19 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
     #endif
 
     #if os(iOS)
-        /// Chat has three distinct surfaces. The scroll view gets the space left by
-        /// the native header and the actual composer, including quotes and attachments.
-        /// Home keeps its floating composer above the tab bar.
+        /// The conversation runs up under the bar, whose buttons float on glass over a soft fade
+        /// (`headerFade`, in `ConversationScroll`), and stops at the composer with its quotes and
+        /// attachments. Home keeps its floating composer above the tab bar.
         @ViewBuilder private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             if hasHeader {
                 VStack(spacing: 0) {
                     conversation
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
+                        .clippedBelowHeader()
                     bar.environment(\.keyboardUp, keyboardLift > 0)
                         .background(Theme.pane.ignoresSafeArea(.container, edges: .bottom))
                 }
-                .toolbarBackground(Theme.pane, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
                 .background(Theme.pane)
             } else {
                 conversation

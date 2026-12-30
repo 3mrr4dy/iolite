@@ -130,6 +130,7 @@ private struct Name {
     }
 
     private static let plug = "powerplug"
+    private static let mac = "desktopcomputer"
 
     private static func capitalized(_ words: String) -> String {
         words.prefix(1).uppercased() + String(words.dropFirst())
@@ -215,6 +216,25 @@ private struct Name {
         // Hermes Mobile's tools, answered by the iPhone (Phone access).
         case _ where tool.hasPrefix("mobile_"):
             (String(localized: "Used your iPhone"), String(localized: "Couldn’t use your iPhone"), "iphone")
+        // The paired Mac's, in the web's words (`macActivity.ts`).
+        case "mac_run":
+            (String(localized: "Ran commands on Mac"), String(localized: "Couldn’t run commands on Mac"), mac)
+        case "mac_read":
+            (String(localized: "Read a file on Mac"), String(localized: "Couldn’t read a file on Mac"), mac)
+        case "mac_write":
+            (String(localized: "Wrote a file on Mac"), String(localized: "Couldn’t write a file on Mac"), mac)
+        case "mac_list":
+            (String(localized: "Listed files on Mac"), String(localized: "Couldn’t list files on Mac"), mac)
+        case "mac_search":
+            (String(localized: "Searched files on Mac"), String(localized: "Couldn’t search files on Mac"), mac)
+        case "mac_share_image":
+            (String(localized: "Shared a Mac image"), String(localized: "Couldn’t share the Mac image"), mac)
+        case "mac_window":
+            (String(localized: "Used a Mac window"), String(localized: "Couldn’t use a Mac window"), mac)
+        case "mac_app":
+            (String(localized: "Used an app on Mac"), String(localized: "Couldn’t access an app on Mac"), mac)
+        case "request_mac_action":
+            (String(localized: "Contacted your Mac"), String(localized: "Couldn’t contact your Mac"), mac)
         default: nil
         }
     }

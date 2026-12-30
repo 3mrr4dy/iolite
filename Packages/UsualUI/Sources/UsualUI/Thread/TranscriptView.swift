@@ -539,7 +539,7 @@ struct TranscriptView: View, @MainActor Equatable {
                 }
             #else
                 if thread.state.isRunning {
-                    PhoneLiveAnswer(thread: thread, waiting: working != nil && !showsTools)
+                    PhoneLiveAnswer(thread: thread, waiting: working != nil, showsTools: showsTools)
                 }
             #endif
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }

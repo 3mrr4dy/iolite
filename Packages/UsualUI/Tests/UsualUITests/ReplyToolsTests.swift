@@ -169,6 +169,12 @@ struct ReplyToolsTests {
         #expect(!"\(tools)".contains("SECRET"))
     }
 
+    @Test func aPairedMacsToolsReadAsTheWebNamesThem() {
+        let tools = UsedTool.all(in: [step("mac_run"), step("mac_run"), step("mac_window", .failed)])
+        #expect(tools.map(\.label) == ["Ran commands on Mac", "Couldn’t use a Mac window"])
+        #expect(tools.map(\.symbol) == ["desktopcomputer", "desktopcomputer"])
+    }
+
     @Test func advancedTellsEveryStepInOrderWithItsThinking() throws {
         let (read, run) = (step("read_file"), step("terminal"))
         let time = ReplyTime(
