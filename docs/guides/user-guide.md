@@ -68,7 +68,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   something that goes on after it, such as a command it left running, a background task or a
   routine.
 - An amber dot means it needs you: it's waiting for your approval or an answer. While anything
-  waits, **Waiting on you** sits above the chats with how many things wait. It opens a list of
+  waits, **Waiting on you** sits above the chats with how many things wait; on iPhone it's on Home,
+  with the first of them. It opens a list of
   them all, across Bots and rooms: Allow Once and Don't Allow answer an approval there, Try Again restarts
   a room reply that stopped, and Open goes to the chat for the rest. It's hidden while nothing
   waits, and during a search.
@@ -77,13 +78,13 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   gateway. Rooms count on each device.
 - When unread chats are scrolled out of sight, a pill such as **↓ 2 unread** floats over the list.
   Tap it to scroll to the nearest one.
-- **Unread only:** on iPhone, the filter button at the top of the list has **Unread Only** and
-  **Mark All as Read**. On the Mac they're in the View menu and in ⌘K. The filter keeps chats with
+- **Unread only:** on iPhone, **+** at the top of Bots has **Unread Only** and
+  **Mark All as Read**; on iPad they're under the filter button. On the Mac they're in the View menu and in ⌘K. The filter keeps chats with
   something unread or waiting on you, and the chat you have open; **Show All** at the top of the
   list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
   **Go › Search**) finds a chat or room, and opens New
-  Bot, New Room, Settings or a theme. Esc closes it. On iPhone, search filters the list.
+  Bot, New Room, Settings or a theme. Esc closes it. On iPhone, search is at the top of the drawer.
 - Search also finds messages once you type two letters or more: under the chats, Messages lists
   the newest that hold every word you typed, from all your chats and rooms, ignoring case and
   accents, with when each was said. Choose one to open its chat at that message, highlighted for a
@@ -112,8 +113,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
   or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
-  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the settings gear at the top
-  left, with a yellow count of the same things when any are waiting; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
+  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection is at the foot of the drawer of
+  sessions, beside the settings gear, which has a yellow count of the same things when any are waiting; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
   Sign Out.
 
 ### A chat in its own window (Mac)
@@ -791,6 +792,26 @@ notifies you as usual.
 With the Usual Bot plugin installed, a Bot answering another Bot is also told that its reply goes
 back to that Bot, so it writes to it rather than to you.
 
+### Finding your way on iPhone
+
+Three icons at the bottom are the app's places: **Home**, **Bots** and **Routines**. An amber count
+on Bots says how many chats wait on you.
+
+- **Home** says whether anything needs you, and lets you answer the first of it there. Its message
+  box starts a new session: tap it, then choose the Bot by its face and the model by its logo,
+  beside Send. The waveform at the top right calls that Bot.
+- **Sessions** are in the drawer at the side: tap the menu button at the top left, or swipe from the
+  left edge. Your pinned Bots are at its top, then your sessions by day, with **Archived** folded at
+  the end. Touch and hold a session to rename, pin or archive it. The search there finds Bots,
+  rooms, sessions and messages, and the pencil starts a new session.
+- **Settings** is the gear at the foot of the drawer, beside your gateway and its connection.
+
+The message box is one row at rest. Tap it and the model's logo shows beside Send. **+** adds files
+and also has your saved prompts, the Bot's skills and side questions. Replies in a session are plain
+text; a Bot's chat and a room keep their bubbles.
+
+On iPad, Bots and Sessions are two tabs, each with its list beside the chat.
+
 ### Sessions on the Mac
 
 Use the two icons in the sidebar header to switch between Bots and Sessions.
@@ -969,8 +990,8 @@ Bot's name above the chat):
   **Make Default for <Bot>** at the bottom saves it as the Bot's default everywhere, including in
   the official Hermes app.
 - **Thinking** sets how hard the model reasons, from Off to Ultra (for models that can). On the
-  Mac it's a slider, and the pin beside the level makes it the Bot's default. On iPhone it's a
-  menu, with **Make Default for <Bot>** under the levels. On Hermes 1.0 a model can list the
+  Mac it's a slider, and the pin beside the level makes it the Bot's default. On iPhone the slider
+  is at the foot of the model's menu. On Hermes 1.0 a model can list the
   levels it takes, and only those are offered. A level saved earlier that the model doesn't take
   shows as the one Hermes sends instead: the nearest lower level, or the lowest if none is lower.
 - **Context** shows how full the conversation's context window is, with the chat's totals. After
@@ -1167,7 +1188,7 @@ back.
 Some Bots have a computer of their own: a Linux desktop Hermes runs for the Bot's profile,
 where it browses and uses apps. When a Bot has one, a **Computer** button (a
 display) opens it: on the Mac, click the Bot's name and it's at the top of the profile; on iPhone
-it's at the top right of the chat, beside **…**. A green dot on it means the Bot is using the
+it's in **…** at the top right of the chat. A green dot on **…** means the Bot is using the
 computer right now.
 
 - **Watch.** The Mac opens the screen in a window of its own, so you can keep chatting; iPhone shows
@@ -1387,12 +1408,13 @@ button (or Esc, or ⌘[) returns to the profile.
     how long it took. A run that failed or didn't start is red. A run opens to what the Bot said;
     one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
-- **Every Bot's routines** are in one place on the Mac: **Routines** in the Mac sidebar capsule's menu (or
-  Go › Routines, ⇧⌘R) opens a Routines window. They aren't on iPhone. **List** groups them by Bot, the soonest to run first, and says at the top when any went
+- **Every Bot's routines** are in one place. On iPhone it's the **Routines** tab: what runs now, with
+  **Stop**, the next seven days, and a switch for each routine. On the Mac, **Routines** in the sidebar capsule's menu (or
+  Go › Routines, ⇧⌘R) opens a Routines window. **List** groups them by Bot, the soonest to run first, and says at the top when any went
   wrong last time. **Week** shows the next seven days, each with the routines that run on it and
   when; one that runs often shows how many times. A routine opens in a panel beside the
   list, and **+** beside a Bot's name starts a new one for it.
-- **The Inbox** sits beside List and Week, on a gateway with Hermes 0.23.6 or later. It holds the
+- **The Inbox** sits beside List and Week, or beside Upcoming on iPhone, on a gateway with Hermes 0.23.6 or later. It holds the
   results of routines set to send to the Inbox, every Bot's, newest first: the routine, its Bot,
   when it ran and how it went in a line, unread in bold. The Routines window's Inbox shows how many are
   unread. Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a result carries that run on as a chat with its Bot, as
@@ -1642,8 +1664,8 @@ the app, so a quick look elsewhere doesn't drop it.
 
 While the connection is down, the chat stays as it was. Under the chat's name it says
 **Connecting…** or **No network**, and after a few seconds a note above the message box says
-you're seeing the chat as it last loaded, with **Retry** to try again now. On iPhone, the chat list
-shows the same between its two buttons; tap it to see the connection in Settings.
+you're seeing the chat as it last loaded, with **Retry** to try again now. On iPhone,
+the top of each tab says the same; tap it to see the connection in Settings.
 
 ### Writing while offline
 
@@ -1674,7 +1696,7 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 ## Settings
 
 Open **Settings** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
-the capsule at the foot of the sidebar. On iPhone the gear sits at the top of the list, with a dot for the connection,
+the capsule at the foot of the sidebar. On iPhone the gear sits at the foot of the drawer of sessions,
 and Settings opens with your gateway at the top. Preferences stay on this device.
 
 - **General:** follow the system appearance or choose light or dark. On iPhone, change chat text

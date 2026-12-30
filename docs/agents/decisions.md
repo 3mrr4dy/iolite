@@ -1054,16 +1054,16 @@ read at Hermes `2bd378ed1b`.
   reaches it: not `live.thought`, not `live.status` (ours while Hermes summarises, otherwise
   Hermes's wait line, matched only by its start and then in the provider's or the error's words),
   not a tool's kind, not the mood, and no "Thinking…". "Waiting on you" went too: a card waiting
-  is the sidebar's Needs You. The Advanced view's activity lines still name each step. The line
-  under a Bot's name is always there (Online at rest), on iPhone too, so the name doesn't move,
-  and its words start after one fixed slot (`StatusMark`: a still dot for Online and Typing, a
+  is the sidebar's Needs You. The Advanced view's activity lines still name each step. At rest
+  the name stands alone, on iPhone too since its redesign (December 2026): "Online" said nothing.
+  The line's words start after one fixed slot (`StatusMark`: a still dot for Typing, a
   pulsing one for Working, the spinner while reconnecting, nothing for No network), so they don't
   move sideways either (the owner's call, December 2026). iPhone's working row at the end of the
   chat went with it: before a reply's first words the chat ends on your message. VoiceOver hears
   the words with the name. A chat's transcript has no working row at all: one kept undrawn for
   VoiceOver still took the stack's spacing, so your message rose 12 pt as a reply started. The
   ⌥Space panel and rooms keep theirs. A room's
-  iPhone pill still says nothing at rest; its "X is replying…" rows stay. Stop is the box's
+  "X is replying…" rows stay. Stop is the box's
   corner button for the whole reply, draft or not. Rooms keep their plain Stop and their own
   "X is replying…" rows, which never read the reasoning.
 
@@ -1552,6 +1552,24 @@ read at Hermes `2bd378ed1b`.
   have none: an import is about Bots, and the main Bot's chat is where it runs. The Mac doesn't look
   for OpenClaw and the others on disk: the app is sandboxed, and Hermes's preview says what it finds.
 
+## iPhone's frame
+
+- **Three places under bare icons, and sessions in a drawer** (December 2026, the owner's call, after
+  Claude's and ChatGPT's apps): Home, Bots, Routines (`PhoneFrame`). Sessions aren't a tab: they're
+  many, so they sit beside every place (`PhoneDrawer`), with the pinned Bots over them. There's no
+  Activity screen; what waits on you is on Home. iPad keeps its tabs and split views, and its
+  window made narrow gets the iPhone's frame.
+- **Home is New Session.** They're one page and one selection (`SessionRef.newID`), so a session
+  always starts in the same box and closing one lands there.
+- **The box shows least at rest.** No model or Bot in it until it's open, and no model in a chat's
+  bar. The box's menus are our own panels (`PhonePanels`), not `Menu`: the system's drops the
+  keyboard and can't hold the thinking slider. They're drawn over the page by the shell, so a
+  sheet's box must clear `phonePanels` and gets the system's menu.
+- **Bubbles mean a Bot's chat.** There and in rooms replies keep them; a session's reply is plain
+  text, as on the Mac (`ReplyLook`).
+- **A session has the drawer's button where Back would be,** so a swipe from the edge opens the
+  drawer there and goes back in a Bot's chat.
+
 ## Sidebar sections
 
 - **The official app's model, so both clients see the same groups.** A Bot's section is
@@ -1849,7 +1867,8 @@ read at Hermes `2bd378ed1b`.
   `context_from` list, so other routines it reads from stay.
 - **One place for every Bot's routines.** The Mac gets a window (`RoutinesWindow`, the sidebar's
   clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only.
-  Routines and the Library were removed from iPhone on 25 December 2026 at the owner's word. A routine opens in a side panel on the Mac, in the
+  iPhone's is a tab (`PhoneRoutines`), back in its redesign after a few days without; the Library
+  isn't on iPhone. A routine opens in a side panel on the Mac, in the
   window and in place of a Bot's Routines page alike (`RoutinePanel`, `RoutineForm`), never as a
   sheet over the chat. The week view is a day-by-day list rather than a
   seven-column grid: it fits the panel's width and VoiceOver. Its times are worked out on
@@ -1890,7 +1909,8 @@ read at Hermes `2bd378ed1b`.
   sessions, so nothing would say it otherwise. Like Hermes's Desktop, only results that finish
   after the first read of the Inbox are news, so nothing replays on launch or reconnect. The
   On the Mac the notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
-  On iPhone it opens that Bot's chat, or the Chats list if the Bot isn't found: the Inbox isn't on iPhone.
+  On iPhone it opens that Bot's chat, or the Bots tab if the Bot isn't found. The Inbox is in the
+  Routines tab there; opening it from the notification isn't done.
 - **"Send results to" lists only what Hermes offers.** `/api/cron/delivery-targets` lists "local",
   each profile's Bot Chat and the connected messaging apps; the editor shows its own Inbox (where
   the Bot has one), This chat and Past runs only, then the apps with a home channel
