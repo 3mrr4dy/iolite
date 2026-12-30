@@ -117,8 +117,8 @@
                 .background(alignment: .bottom) {
                     // Home's message box brings a haze of its own, which reaches down here.
                     if tab != .home {
-                        PhoneHaze(edge: .bottom)
-                            .padding(.top, -40)
+                        PhoneHaze(edge: .bottom, tint: 0.98, reach: 0.6)
+                            .padding(.top, -52)
                             .ignoresSafeArea(.container, edges: .bottom)
                     }
                 }
@@ -143,7 +143,7 @@
                 Button {
                     isDrawerOpen = true
                 } label: {
-                    Image(systemName: "line.3.horizontal")
+                    Hugeicons.bar("line.3.horizontal")
                 }
                 .accessibilityLabel(Text("Sessions"))
             }
@@ -177,7 +177,7 @@
                     model.thread(for: bot).callRequestedAt = .now
                     open(bot.id)
                 } label: {
-                    Image(systemName: "waveform")
+                    Hugeicons.bar("waveform")
                 }
                 .disabled(!model.link.isOnline || bot.id == session.id)
                 .accessibilityLabel(Text("Call \(bot.name)"))

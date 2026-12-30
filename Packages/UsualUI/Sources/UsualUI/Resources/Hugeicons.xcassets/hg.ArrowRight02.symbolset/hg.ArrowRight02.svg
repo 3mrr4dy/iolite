@@ -12,12 +12,37 @@
   <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
   <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
   <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1457.91" x2="1457.91" y1="600.79" y2="720.12"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1542.09" x2="1542.09" y1="600.79" y2="720.12"/>
+  <line id="left-margin-Semibold-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2057.91" x2="2057.91" y1="600.79" y2="720.12"/>
+  <line id="right-margin-Semibold-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2142.09" x2="2142.09" y1="600.79" y2="720.12"/>
   <line id="left-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1446.25" x2="1446.25" y1="1030.79" y2="1150.12"/>
   <line id="right-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1553.75" x2="1553.75" y1="1030.79" y2="1150.12"/>
+  <line id="left-margin-Semibold-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2046.25" x2="2046.25" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Semibold-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2153.75" x2="2153.75" y1="1030.79" y2="1150.12"/>
+  <line id="left-margin-Regular-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1430.66" x2="1430.66" y1="1460.79" y2="1580.12"/>
+  <line id="right-margin-Regular-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1569.34" x2="1569.34" y1="1460.79" y2="1580.12"/>
+  <line id="left-margin-Semibold-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2030.66" x2="2030.66" y1="1460.79" y2="1580.12"/>
+  <line id="right-margin-Semibold-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2169.34" x2="2169.34" y1="1460.79" y2="1580.12"/>
  </g>
  <g id="Symbols">
+  <g id="Regular-S" transform="matrix(1 0 0 1 1500 696)">
+   <path d="M2.53 -11.58Q21.76 -25.75 26.12 -32.14L-30.49 -32.14Q-33.57 -32.14 -33.57 -35.23Q-33.57 -38.32 -30.49 -38.32L26.12 -38.32Q21.76 -44.71 2.53 -58.88Q0.04 -60.71 1.87 -63.18Q2.79 -64.43 3.87 -64.59Q4.94 -64.76 6.19 -63.84Q33.57 -43.68 33.57 -35.23Q33.57 -26.78 6.19 -6.62Q3.7 -4.79 1.87 -7.27Q0.04 -9.75 2.53 -11.58Z"/>
+  </g>
+  <g id="Semibold-S" transform="matrix(1 0 0 1 2100 696)">
+   <path d="M2.53 -11.58Q21.76 -25.75 26.12 -32.14L-30.49 -32.14Q-33.57 -32.14 -33.57 -35.23Q-33.57 -38.32 -30.49 -38.32L26.12 -38.32Q21.76 -44.71 2.53 -58.88Q0.04 -60.71 1.87 -63.18Q2.79 -64.43 3.87 -64.59Q4.94 -64.76 6.19 -63.84Q33.57 -43.68 33.57 -35.23Q33.57 -26.78 6.19 -6.62Q3.7 -4.79 1.87 -7.27Q0.04 -9.75 2.53 -11.58Z"/>
+  </g>
   <g id="Regular-M" transform="matrix(1 0 0 1 1500 1126)">
    <path d="M3.23 -5.03Q27.79 -23.12 33.36 -31.29L-38.94 -31.29Q-42.87 -31.29 -42.87 -35.23Q-42.87 -39.17 -38.94 -39.17L33.36 -39.17Q27.79 -47.34 3.23 -65.43Q0.05 -67.77 2.39 -70.93Q3.56 -72.52 4.94 -72.73Q6.31 -72.94 7.9 -71.77Q42.87 -46.02 42.87 -35.23Q42.87 -24.44 7.9 1.31Q4.72 3.64 2.39 0.48Q0.05 -2.69 3.23 -5.03Z"/>
+  </g>
+  <g id="Semibold-M" transform="matrix(1 0 0 1 2100 1126)">
+   <path d="M3.23 -5.03Q27.79 -23.12 33.36 -31.29L-38.94 -31.29Q-42.87 -31.29 -42.87 -35.23Q-42.87 -39.17 -38.94 -39.17L33.36 -39.17Q27.79 -47.34 3.23 -65.43Q0.05 -67.77 2.39 -70.93Q3.56 -72.52 4.94 -72.73Q6.31 -72.94 7.9 -71.77Q42.87 -46.02 42.87 -35.23Q42.87 -24.44 7.9 1.31Q4.72 3.64 2.39 0.48Q0.05 -2.69 3.23 -5.03Z"/>
+  </g>
+  <g id="Regular-L" transform="matrix(1 0 0 1 1500 1556)">
+   <path d="M4.17 3.73Q35.85 -19.61 43.03 -30.15L-50.23 -30.15Q-55.3 -30.15 -55.3 -35.23Q-55.3 -40.31 -50.23 -40.31L43.03 -40.31Q35.85 -50.85 4.17 -74.19Q0.06 -77.21 3.08 -81.28Q4.59 -83.33 6.37 -83.61Q8.14 -83.88 10.19 -82.37Q55.3 -49.15 55.3 -35.23Q55.3 -21.31 10.19 11.91Q6.09 14.91 3.08 10.84Q0.06 6.75 4.17 3.73Z"/>
+  </g>
+  <g id="Semibold-L" transform="matrix(1 0 0 1 2100 1556)">
+   <path d="M4.17 3.73Q35.85 -19.61 43.03 -30.15L-50.23 -30.15Q-55.3 -30.15 -55.3 -35.23Q-55.3 -40.31 -50.23 -40.31L43.03 -40.31Q35.85 -50.85 4.17 -74.19Q0.06 -77.21 3.08 -81.28Q4.59 -83.33 6.37 -83.61Q8.14 -83.88 10.19 -82.37Q55.3 -49.15 55.3 -35.23Q55.3 -21.31 10.19 11.91Q6.09 14.91 3.08 10.84Q0.06 6.75 4.17 3.73Z"/>
   </g>
  </g>
 </svg>

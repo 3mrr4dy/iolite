@@ -1188,7 +1188,7 @@ back.
 Some Bots have a computer of their own: a Linux desktop Hermes runs for the Bot's profile,
 where it browses and uses apps. When a Bot has one, a **Computer** button (a
 display) opens it: on the Mac, click the Bot's name and it's at the top of the profile; on iPhone
-it's in **…** at the top right of the chat. A green dot on **…** means the Bot is using the
+it's in **…** at the top right of the chat. A green **…** means the Bot is using the
 computer right now.
 
 - **Watch.** The Mac opens the screen in a window of its own, so you can keep chatting; iPhone shows

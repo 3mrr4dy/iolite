@@ -40,6 +40,7 @@
         @State private var isDragging = false
         @Environment(\.layoutDirection) private var direction
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorScheme) private var colorScheme
 
         static var width: CGFloat { 318 }
 
@@ -53,6 +54,10 @@
             let end = (isOpen ? width : 0) + (abs(predicted) > abs(drag) ? predicted : drag)
             return end > width / 2
         }
+
+        /// Over the page while it stands aside. In the dark it's lighter than the drawer, which is as
+        /// dark as the page itself.
+        private var veil: Color { colorScheme == .dark ? .white.opacity(0.06) : .black.opacity(0.12) }
 
         private var sign: CGFloat { direction == .rightToLeft ? -1 : 1 }
 
@@ -83,7 +88,7 @@
                     .accessibilityHidden(isOpen)
                     .overlay {
                         if offset > 0 {
-                            Color.black.opacity(0.18 * share)
+                            veil.opacity(share)
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
                                 .onTapGesture { set(false) }
@@ -95,6 +100,11 @@
                         }
                     }
                     .clipShape(PageShape(corner: 44 * min(1, share * 3), insets: insets))
+                    .overlay {
+                        PageShape(corner: 44 * min(1, share * 3), insets: insets)
+                            .stroke(Theme.ink.opacity(0.12 * share))
+                            .allowsHitTesting(false)
+                    }
                     .shadow(color: .black.opacity(0.22 * share), radius: 24)
                     .offset(x: offset * sign)
                     .overlay(alignment: .leading) {

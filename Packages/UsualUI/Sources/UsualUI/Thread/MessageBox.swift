@@ -1495,7 +1495,7 @@ struct MessageBox: View {
             /// The hosted simulator's screenshots of the open box and its pages.
             private func openForDemo() async {
                 let screen = ProcessInfo.processInfo.environment["USUALBOT_DEMO"]
-                guard screen == "Model" || screen == "Composer", tools != nil else { return }
+                guard ["Model", "Composer", "ModelMenu"].contains(screen), tools != nil else { return }
                 try? await Task.sleep(for: .milliseconds(900))
                 guard !Task.isCancelled else { return }
                 if screen == "Model" { showsModels = true } else { focused = true }

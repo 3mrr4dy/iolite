@@ -92,7 +92,8 @@
                 ForEach(running, id: \.routine.id) { item in runningCard(item.routine, item.group) }
                 ForEach(RoutineWeekView.days(groups).filter { !$0.entries.isEmpty }, id: \.start) { day in
                     heading(Text(verbatim: RoutineWeekView.title(day.start)))
-                    ForEach(day.entries, id: \.id) { entry in entryRow(entry) }
+                    // A routine is there once a day: under the same ID, one of the rows stayed blank.
+                    ForEach(day.entries.map { DayEntry(day: day.start, entry: $0) }) { entryRow($0.entry) }
                 }
                 heading(Text("On and off"))
                 ForEach(all, id: \.routine.id) { item in switchRow(item.routine, item.group) }
@@ -102,6 +103,12 @@
                     }
                 }
             }
+        }
+
+        private struct DayEntry: Identifiable {
+            let day: Date
+            let entry: RoutineWeekView.Entry
+            var id: String { "\(day.timeIntervalSinceReferenceDate) \(entry.id)" }
         }
 
         private func heading(_ title: Text) -> some View {
@@ -307,7 +314,7 @@
                     Button {
                         adding = groups[0].id
                     } label: {
-                        Image(systemName: "plus")
+                        Hugeicons.bar("plus")
                     }
                 } else {
                     Menu {
@@ -322,7 +329,7 @@
                             }
                         }
                     } label: {
-                        Image(systemName: "plus")
+                        Hugeicons.bar("plus")
                     }
                 }
             }

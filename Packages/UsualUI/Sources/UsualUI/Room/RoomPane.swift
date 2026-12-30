@@ -72,7 +72,15 @@ struct RoomPane: View {
             } actions: {
                 #if os(iOS)
                     if room.phase == .ready {
-                        Menu("More", systemImage: "ellipsis") { moreItems }
+                        Menu {
+                            moreItems
+                        } label: {
+                            Label {
+                                Text("More")
+                            } icon: {
+                                Hugeicons.bar("ellipsis")
+                            }
+                        }
                     }
                 #endif
             } bottom: {

@@ -15,6 +15,13 @@
                 ?? UIImage(systemName: symbol, withConfiguration: configuration)
         }
 
+        /// For a navigation bar's button. The system makes its own button of the label, and drew nothing
+        /// for a bundled symbol named the usual way (iOS 27.2); one already loaded, it draws.
+        static func bar(_ symbol: String) -> Image {
+            guard let image = uiImage(symbol) else { return Image(systemName: symbol) }
+            return Image(uiImage: image).renderingMode(.template)
+        }
+
         private static let assets: [String: String] = [
             "apple.terminal": "hg.ComputerTerminal01",
             "archivebox": "hg.Archive",

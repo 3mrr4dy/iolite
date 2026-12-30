@@ -66,7 +66,7 @@
                         Button {
                             dismiss()
                         } label: {
-                            Image(systemName: "xmark")
+                            Hugeicons.bar("xmark")
                         }
                         .accessibilityLabel(Text("Close"))
                     }
@@ -74,7 +74,7 @@
                         Button {
                             editing = Edit()
                         } label: {
-                            Image(systemName: "plus")
+                            Hugeicons.bar("plus")
                         }
                         .accessibilityLabel(Text("New Prompt"))
                     }

@@ -17,7 +17,9 @@
                 list
                     .safeAreaBar(edge: .top, spacing: 0) { if source.providers.count > 1 { rail } }
                     .safeAreaBar(edge: .bottom, spacing: 0) { foot }
-                    .scrollEdgeEffectStyle(.soft, for: .all)
+                    .scrollEdgeEffectStyle(.soft, for: .top)
+                    // The foot has words of its own, which the models must not show through.
+                    .scrollEdgeEffectStyle(.hard, for: .bottom)
                     .searchable(
                         text: $query, placement: .navigationBarDrawer(displayMode: .always),
                         prompt: Text("Search models")
@@ -29,7 +31,7 @@
                             Button {
                                 dismiss()
                             } label: {
-                                Image(systemName: "xmark")
+                                Hugeicons.bar("xmark")
                             }
                             .accessibilityLabel(Text("Close"))
                         }

@@ -255,7 +255,7 @@
                 }
                 if let first = waiting.first {
                     VStack(spacing: 10) {
-                        PhoneWaitingCard(row: first) { model.requestedContactID = $0 }
+                        PhoneWaitingCard(row: first, question: question(first)) { model.requestedContactID = $0 }
                             .id(first.id)
                             .transition(.scale(scale: 0.96).combined(with: .opacity))
                         if waiting.count > 1 {
@@ -274,6 +274,12 @@
             .animation(.smooth(duration: 0.25), value: isStarting)
             .animation(.smooth(duration: 0.3), value: waiting.map(\.id))
             .onAppear { withAnimation(.smooth(duration: 0.45)) { hasArrived = true } }
+        }
+
+        /// What a Bot asks, when it's a question that waits.
+        private func question(_ row: WaitingRow.Row) -> String? {
+            guard row.contact.kind == .agent else { return nil }
+            return model.thread(for: row.contact).questions.first { $0.id == row.id }?.questions.first?.text
         }
 
         private func look(_ waiting: [WaitingRow.Row]) -> IoMark.Look {
@@ -302,6 +308,7 @@
 
     private struct PhoneWaitingCard: View {
         let row: WaitingRow.Row
+        let question: String?
         let openChat: (Contact.ID) -> Void
         /// Offline, an answer couldn't reach the Bot, so only opening works.
         @Environment(\.gatewayOnline) private var online
@@ -312,10 +319,12 @@
                     AgentAvatar(contact: (row.avatar ?? row.contact).withoutActivity, size: 38)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: row.title)
+                        Text(verbatim: title)
                             .scaledFont(size: 16, weight: .medium)
                             .foregroundStyle(Theme.ink)
-                        if let detail = row.detail {
+                            .naturalTextDirection()
+                            .lineLimit(4)
+                        if let detail {
                             Text(verbatim: detail)
                                 .scaledFont(size: 14, design: isApproval ? .monospaced : .default)
                                 .foregroundStyle(Theme.secondaryInk)
@@ -334,6 +343,10 @@
             }
         }
 
+        /// The headline over the card already says `row.title`, except for an approval.
+        private var title: String { question ?? (isApproval ? row.title : row.contact.name) }
+        private var detail: String? { question != nil || isApproval ? row.detail : row.detail ?? row.contact.preview }
+
         @ViewBuilder private var buttons: some View {
             switch row.action {
             case .approve(let answer):
@@ -343,7 +356,7 @@
                 quiet("Open") { openChat(row.contact.id) }
                 main("Try Again", action: retry)
             case .open:
-                quiet("Open") { openChat(row.contact.id) }
+                quiet(question == nil ? "Open" : "Answer") { openChat(row.contact.id) }
             }
         }
 

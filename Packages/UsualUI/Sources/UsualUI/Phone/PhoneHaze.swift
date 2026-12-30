@@ -8,6 +8,8 @@
         let edge: VerticalEdge
         /// How much of the pane's colour there is at the screen's edge.
         var tint = 0.9
+        /// How far towards that edge the colour is at its fullest: less where bare icons stand on it.
+        var reach: CGFloat = 1
 
         var body: some View {
             let start: UnitPoint = edge == .top ? .bottom : .top
@@ -27,8 +29,8 @@
                     LinearGradient(
                         stops: [
                             .init(color: Theme.pane.opacity(0), location: 0),
-                            .init(color: Theme.pane.opacity(tint * 0.6), location: 0.45),
-                            .init(color: Theme.pane.opacity(tint), location: 1),
+                            .init(color: Theme.pane.opacity(tint * 0.6), location: 0.45 * reach),
+                            .init(color: Theme.pane.opacity(tint), location: reach),
                         ], startPoint: start, endPoint: end)
                 }
                 // Scrolling over it still scrolls what's under it.

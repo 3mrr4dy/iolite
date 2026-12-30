@@ -57,6 +57,8 @@ print(name,version,file=sys.stderr)
 print(udid)')
 codesign --force --sign - "$app"
 xcrun simctl bootstatus "$udid" -b
+# Its first keyboard is a page about sliding to type.
+xcrun simctl spawn "$udid" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 xcrun simctl install "$udid" "$app"
 launched=$(xcrun simctl launch "$udid" "$bundle")
 echo "$launched"
@@ -67,7 +69,7 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-for screen in Home HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight Assistant; do
+for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
     *Light|Assistant) xcrun simctl ui "$udid" appearance light ;;
@@ -80,15 +82,19 @@ for screen in Home HomeLight Bots Routines Drawer Composer ModelMenu Model Conve
   # Hosted simulators can take a minute to draw the first screen, so wait for it, not for a time.
   for (( second = 0; second < 90; second++ )); do
     if [[ -e "$ready" ]] || ! kill -0 "$pid"; then break; fi
+    # What it's busy with while it's still busy.
+    if (( second == 15 || second == 40 )); then
+      sample "$pid" 2 -file "$out/$screen-slow-$second.txt" > /dev/null || true
+    fi
     sleep 1
   done
-  echo "$screen: ${second}s"
+  echo "$screen: ${second}s, $(($(ps -o rss= -p "$pid" || echo 0) / 1024)) MB"
   if [[ ! -e "$ready" ]]; then
     stuck=1
     echo "$screen never appeared" >&2
     sample "$pid" 3 -file "$out/$screen-stuck.txt" > /dev/null || true
   fi
-  sleep 6
+  sleep 9
   kill -0 "$pid" || stuck=1
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"

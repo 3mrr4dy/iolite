@@ -130,7 +130,11 @@ struct ProfilePanel: View {
                                 BotMenuItems(
                                     contact: contact, editing: botEditing, edit: $botEdit, includesRemoval: false)
                             } label: {
-                                Label("Edit Bot", systemImage: "ellipsis")
+                                Label {
+                                    Text("Edit Bot")
+                                } icon: {
+                                    Hugeicons.bar("ellipsis")
+                                }
                             }
                         }
                     }

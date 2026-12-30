@@ -43,6 +43,9 @@ struct ContactList: View {
     @State private var snoozing: Contact?
     /// The Snoozed list starts folded.
     @State var showsSnoozed = false
+    #if os(iOS)
+        @Environment(\.overTabBar) private var overTabBar
+    #endif
     #if os(macOS)
         @State private var scrollPosition = ScrollPosition()
         @State private var dragGeometry = SidebarDragGeometry()
@@ -290,56 +293,61 @@ struct ContactList: View {
             .railHoverVisible(compact)
         #else
             List(selection: $selection) {
-                if let report = crashOffer.shown {
-                    Section {
-                        CrashReportCard(
-                            report: report, onGone: { crashOffer.gone() },
-                            onShareHold: { crashOffer.holdForShare() }
-                        )
-                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
-                    }
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                if let waiting = shownWaiting {
-                    Section {
-                        WaitingEntryRow(entry: waiting).selectionDisabled()
-                    }
-                }
-                if isFiltering {
-                    Section { filterBar }
-                }
-                ForEach(blocks.filter { !isFiltering || !$0.contacts.isEmpty }) { block in
-                    if block.isPinned {
+                Group {
+                    if let report = crashOffer.shown {
                         Section {
-                            pinnedTiles(block, byID: byID)
-                                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                                .listRowSeparator(.hidden)
-                                .selectionDisabled()
+                            CrashReportCard(
+                                report: report, onGone: { crashOffer.gone() },
+                                onShareHold: { crashOffer.holdForShare() }
+                            )
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
                         }
-                    } else {
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                    if let waiting = shownWaiting {
                         Section {
-                            if !isFolded(block) {
-                                if showsHeadings, block.contacts.isEmpty { emptyHint(.phone) }
-                                ForEach(block.contacts) { contact in phoneRow(contact, byID: byID) }
+                            WaitingEntryRow(entry: waiting).selectionDisabled()
+                        }
+                    }
+                    if isFiltering {
+                        Section { filterBar }
+                    }
+                    ForEach(blocks.filter { !isFiltering || !$0.contacts.isEmpty }) { block in
+                        if block.isPinned {
+                            Section {
+                                pinnedTiles(block, byID: byID)
+                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                    .listRowSeparator(.hidden)
+                                    .selectionDisabled()
+                            }
+                        } else {
+                            Section {
+                                if !isFolded(block) {
+                                    if showsHeadings, block.contacts.isEmpty { emptyHint(.phone) }
+                                    ForEach(block.contacts) { contact in phoneRow(contact, byID: byID) }
+                                }
+                            } header: {
+                                if showsHeadings { heading(block) }
+                            }
+                        }
+                    }
+                    if !snoozed.isEmpty {
+                        Section {
+                            if showsSnoozed {
+                                ForEach(snoozed) { contact in phoneRow(contact, byID: byID) }
                             }
                         } header: {
-                            if showsHeadings { heading(block) }
+                            snoozedHeading(snoozed)
                         }
                     }
+                    if searchesMessages { messageSection(byID: byID) }
                 }
-                if !snoozed.isEmpty {
-                    Section {
-                        if showsSnoozed {
-                            ForEach(snoozed) { contact in phoneRow(contact, byID: byID) }
-                        }
-                    } header: {
-                        snoozedHeading(snoozed)
-                    }
-                }
-                if searchesMessages { messageSection(byID: byID) }
+                // iPhone's rows stand on the pane, with nothing between them.
+                .listRowBackground(overTabBar ? Color.clear : nil)
+                .listRowSeparator(overTabBar ? .hidden : .automatic)
             }
             // Full-width rows, like Messages' list of conversations.
             .listStyle(.plain)

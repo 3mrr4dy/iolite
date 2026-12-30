@@ -181,7 +181,7 @@ struct ThreadPane: View {
                     }
                 #else
                     if isSession, let openDrawer {
-                        Button("New Session", systemImage: "square.and.pencil", action: openDrawer.compose)
+                        Button("New Session", systemImage: "square.and.pencil") { openDrawer.compose() }
                     }
                     moreMenu
                 #endif
@@ -205,7 +205,7 @@ struct ThreadPane: View {
                             editing: $editing, confirm: { rewindRequest = $0 },
                             inCall: calling,
                             // A call talks in a chat that's there: New Session has none yet.
-                            startCall: thread.isNewSession ? nil : { calling = true }, callTray: callTray,
+                            startCall: offersCall(thread) ? { calling = true } : nil, callTray: callTray,
                             showAllowed: offersAllowed ? { controls.showsAllowed = true } : nil,
                             computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
@@ -568,6 +568,16 @@ struct ThreadPane: View {
         }
     #endif
 
+    /// Whether the message box starts a call. iPhone's has one in a Bot's own chat; a session's is
+    /// in its "…".
+    private func offersCall(_ thread: ChatThread) -> Bool {
+        #if os(iOS)
+            !thread.isWorkspaceSession && !thread.isNewSession
+        #else
+            !thread.isNewSession
+        #endif
+    }
+
     private var moreItems: some View {
         #if os(macOS)
             let toggleProfile = sessionTitle == nil ? nil : toggleProfile
@@ -648,7 +658,7 @@ struct ThreadPane: View {
         /// The chat's other ways in, Grok's "…" at the top right: the message box has the call too,
         /// so the bar doesn't show it as a button of its own. On the Mac they're in the Bot's
         /// profile, and in the name's menu. The Bot's computer and its browser, one with your real
-        /// profile, are in it too, with a dot on "…" while the Bot is using either.
+        /// profile, are in it too, and "…" is green while the Bot is using either.
         private var moreMenu: some View {
             Menu {
                 if let screens, let row = screens.sessionRows.first(where: { $0.id == contact.id }) {
@@ -672,16 +682,14 @@ struct ThreadPane: View {
                 }
                 moreItems
             } label: {
-                Label("More", systemImage: "ellipsis")
-                    .labelStyle(.iconOnly)
-                    .overlay(alignment: .topTrailing) {
-                        if isBrowsing || isUsingComputer {
-                            Circle().fill(Theme.online).zoomedFrame(width: 8, height: 8)
-                                .offset(x: 4, y: -5)
-                                .accessibilityHidden(true)
-                        }
-                    }
+                Label {
+                    Text("More")
+                } icon: {
+                    Hugeicons.bar("ellipsis")
+                }
             }
+            // The bar draws the icon alone, so a dot beside it wouldn't show.
+            .tint(isBrowsing || isUsingComputer ? Theme.online : Theme.ink)
             .accessibilityLabel(Text("More"))
             .accessibilityValue(
                 isUsingComputer

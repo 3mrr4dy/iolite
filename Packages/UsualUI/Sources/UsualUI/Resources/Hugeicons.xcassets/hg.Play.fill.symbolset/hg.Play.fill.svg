@@ -12,12 +12,37 @@
   <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
   <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
   <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1460.80" x2="1460.80" y1="600.79" y2="720.12"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1539.20" x2="1539.20" y1="600.79" y2="720.12"/>
+  <line id="left-margin-Semibold-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2060.80" x2="2060.80" y1="600.79" y2="720.12"/>
+  <line id="right-margin-Semibold-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2139.20" x2="2139.20" y1="600.79" y2="720.12"/>
   <line id="left-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1449.93" x2="1449.93" y1="1030.79" y2="1150.12"/>
   <line id="right-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1550.07" x2="1550.07" y1="1030.79" y2="1150.12"/>
+  <line id="left-margin-Semibold-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2049.93" x2="2049.93" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Semibold-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2150.07" x2="2150.07" y1="1030.79" y2="1150.12"/>
+  <line id="left-margin-Regular-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1435.41" x2="1435.41" y1="1460.79" y2="1580.12"/>
+  <line id="right-margin-Regular-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1564.59" x2="1564.59" y1="1460.79" y2="1580.12"/>
+  <line id="left-margin-Semibold-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2035.41" x2="2035.41" y1="1460.79" y2="1580.12"/>
+  <line id="right-margin-Semibold-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="2164.59" x2="2164.59" y1="1460.79" y2="1580.12"/>
  </g>
  <g id="Symbols">
+  <g id="Regular-S" transform="matrix(1 0 0 1 1500 696)">
+   <path d="M30.15 -31.12Q28.42 -24.6 7.51 -12.71L7.49 -12.71Q-12.76 -1.2 -19.11 -3Q-23.1 -4.13 -26.03 -7.1Q-30.69 -11.79 -30.69 -35.23Q-30.69 -58.67 -26.03 -63.36Q-23.1 -66.33 -19.11 -67.46Q-12.76 -69.26 7.49 -57.75L7.51 -57.75Q28.42 -45.86 30.15 -39.34Q31.23 -35.23 30.15 -31.12Z"/>
+  </g>
+  <g id="Semibold-S" transform="matrix(1 0 0 1 2100 696)">
+   <path d="M30.15 -31.12Q28.42 -24.6 7.51 -12.71L7.49 -12.71Q-12.76 -1.2 -19.11 -3Q-23.1 -4.13 -26.03 -7.1Q-30.69 -11.79 -30.69 -35.23Q-30.69 -58.67 -26.03 -63.36Q-23.1 -66.33 -19.11 -67.46Q-12.76 -69.26 7.49 -57.75L7.51 -57.75Q28.42 -45.86 30.15 -39.34Q31.23 -35.23 30.15 -31.12Z"/>
+  </g>
   <g id="Regular-M" transform="matrix(1 0 0 1 1500 1126)">
    <path d="M38.5 -29.98Q36.3 -21.65 9.59 -6.47L9.57 -6.47Q-16.29 8.23 -24.4 5.93Q-29.5 4.49 -33.25 0.7Q-39.19 -5.29 -39.19 -35.23Q-39.19 -65.17 -33.25 -71.16Q-29.5 -74.95 -24.4 -76.39Q-16.29 -78.69 9.57 -63.99L9.59 -63.99Q36.3 -48.81 38.5 -40.48Q39.88 -35.23 38.5 -29.98Z"/>
+  </g>
+  <g id="Semibold-M" transform="matrix(1 0 0 1 2100 1126)">
+   <path d="M38.5 -29.98Q36.3 -21.65 9.59 -6.47L9.57 -6.47Q-16.29 8.23 -24.4 5.93Q-29.5 4.49 -33.25 0.7Q-39.19 -5.29 -39.19 -35.23Q-39.19 -65.17 -33.25 -71.16Q-29.5 -74.95 -24.4 -76.39Q-16.29 -78.69 9.57 -63.99L9.59 -63.99Q36.3 -48.81 38.5 -40.48Q39.88 -35.23 38.5 -29.98Z"/>
+  </g>
+  <g id="Regular-L" transform="matrix(1 0 0 1 1500 1556)">
+   <path d="M49.66 -28.46Q46.83 -17.71 12.37 1.87L12.35 1.87Q-21.01 20.83 -31.48 17.87Q-38.05 16.01 -42.89 11.12Q-50.56 3.39 -50.56 -35.23Q-50.56 -73.85 -42.89 -81.58Q-38.05 -86.47 -31.48 -88.33Q-21.01 -91.29 12.35 -72.33L12.37 -72.33Q46.83 -52.75 49.66 -42Q51.45 -35.23 49.66 -28.46Z"/>
+  </g>
+  <g id="Semibold-L" transform="matrix(1 0 0 1 2100 1556)">
+   <path d="M49.66 -28.46Q46.83 -17.71 12.37 1.87L12.35 1.87Q-21.01 20.83 -31.48 17.87Q-38.05 16.01 -42.89 11.12Q-50.56 3.39 -50.56 -35.23Q-50.56 -73.85 -42.89 -81.58Q-38.05 -86.47 -31.48 -88.33Q-21.01 -91.29 12.35 -72.33L12.37 -72.33Q46.83 -52.75 49.66 -42Q51.45 -35.23 49.66 -28.46Z"/>
   </g>
  </g>
 </svg>

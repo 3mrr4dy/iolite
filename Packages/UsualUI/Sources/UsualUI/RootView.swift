@@ -1005,7 +1005,7 @@ struct ContactsSplitView<Footer: View>: View {
                 }
                 Section { unreadItems }
             } label: {
-                Image(systemName: "plus")
+                Hugeicons.bar("plus")
             }
             .accessibilityLabel(Text("New Bot or Room"))
             .accessibilityValue(unreadOnly ? Text("Unread only") : Text(verbatim: ""))
