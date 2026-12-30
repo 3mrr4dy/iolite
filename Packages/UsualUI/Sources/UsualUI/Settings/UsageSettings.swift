@@ -140,6 +140,7 @@ private struct UsagePage: ViewModifier {
         content
             #if os(iOS)
                 .formStyle(.grouped)
+                .phoneSheetGround()
             #endif
             .environment(\.botPictures, model.pictures)
             .task(id: RefreshKey(period: usage.period, online: online)) {

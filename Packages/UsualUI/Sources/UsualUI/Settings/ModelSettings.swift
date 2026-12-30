@@ -64,6 +64,9 @@ struct ModelSettingsPage: View {
     var body: some View {
         Form { ModelSections(setup: setup, isOnline: isOnline) }
             .formStyle(.grouped)
+            #if os(iOS)
+                .phoneSheetGround()
+            #endif
             .navigationTitle("Model")
     }
 }

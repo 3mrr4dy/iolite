@@ -278,6 +278,7 @@
                 }
             }
             .listStyle(.insetGrouped)
+            .phoneSheetGround()
             .task { await thread.loadUsage() }
         }
 

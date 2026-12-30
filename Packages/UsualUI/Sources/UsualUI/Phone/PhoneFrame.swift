@@ -3,8 +3,9 @@
     import SwiftUI
     import UIKit
 
-    /// The iPhone app once you're in: Home, Bots and Routines under three icons, the drawer of
-    /// sessions beside them, and a chat pushed over all three. iPad keeps its split view.
+    /// The iPhone app once you're in: Home, Bots and Routines over glass tabs with search
+    /// beside them, the drawer of sessions, and a chat pushed over all three. iPad keeps its
+    /// split view.
     struct PhoneFrame<Bots: View, BotsMenu: View, Gear: View, Chat: View>: View {
         let model: AppModel
         /// The chat or session over the tabs; `nil` at a tab.
@@ -31,17 +32,28 @@
         @State private var last: Contact.ID?
         @State private var visited: Set<PhoneTab> = []
         @State private var adding: Contact.ID?
+        /// The drawer is searching, and has the whole screen.
+        @State private var isSearching = false
+        /// Pages whose large title has scrolled away, so the bar has it.
+        @State private var scrolled: Set<PhoneTab> = []
 
         private var isSession: Bool { opened.map(SessionRef.isSession) ?? false }
         private var drawer: OpenDrawer {
             OpenDrawer(open: { isDrawerOpen = true }, compose: { open(SessionRef.newID) })
         }
 
+        /// A Bot's chat goes back to its list; its rows and a message swipe, so only the edge opens
+        /// the drawer over either.
+        private var swipeStart: DrawerSwipe.Start {
+            if opened == nil { return tab == .bots ? .edge : .anywhere }
+            return isSession && !coversChat ? .edge : .nowhere
+        }
+
         var body: some View {
-            PhoneShell(isOpen: $isDrawerOpen, opensBySwipe: opened == nil || isSession && !coversChat) {
+            PhoneShell(isOpen: $isDrawerOpen, opensFrom: swipeStart, isWide: isSearching) {
                 PhoneDrawer(
-                    model: model, isOpen: isDrawerOpen, opened: opened, search: search,
-                    settings: settings, navigate: navigate, dismiss: { isDrawerOpen = false }, open: open,
+                    model: model, isOpen: isDrawerOpen, opened: opened, tab: tab, search: search,
+                    isSearching: $isSearching, settings: settings, navigate: navigate, open: open,
                     openMessage: openMessage
                 ) { gear }
             } page: {
@@ -104,12 +116,25 @@
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.pane)
-            .overlay(alignment: .bottom) { PhoneFoot(model: model, tab: tab, go: go) }
+            .overlay(alignment: .bottom) {
+                PhoneFoot(model: model, tab: tab, go: go) {
+                    isSearching = true
+                    isDrawerOpen = true
+                }
+            }
         }
 
         private func page(_ place: PhoneTab, @ViewBuilder _ content: () -> some View) -> some View {
             content()
                 .environment(\.overTabBar, true)
+                .environment(
+                    \.titleScrolled,
+                    TitleScrolled { away in
+                        withAnimation(.smooth(duration: 0.2)) {
+                            if away { scrolled.insert(place) } else { scrolled.remove(place) }
+                        }
+                    }
+                )
                 .opacity(tab == place ? 1 : 0)
                 .allowsHitTesting(tab == place)
                 .accessibilityHidden(tab != place)
@@ -136,72 +161,150 @@
                 if let linkNote {
                     // Brings its own glass, as a chat's name does.
                     LinkPill(note: linkNote, action: settings)
-                } else if tab != .home {
-                    Text(tab.title)
+                } else if tab == .home {
+                    PhoneBotTitle(model: model)
+                } else {
+                    Text(verbatim: tab.name)
                         .scaledFont(size: 17, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-                        .accessibilityAddTraits(.isHeader)
+                        .opacity(scrolled.contains(tab) ? 1 : 0)
+                        .accessibilityHidden(true)
                 }
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) {
                 switch tab {
-                case .home: callButton
+                case .home: PhoneWaitingButton(model: model)
                 case .bots: botsMenu
                 case .routines: PhoneNewRoutineButton(model: model, adding: $adding)
                 }
             }
         }
+    }
 
-        /// A voice call with the Bot Home's box is set to, in its own chat.
-        @ViewBuilder private var callButton: some View {
-            if let session = model.sessionContact(for: SessionRef.newID) {
-                let bot = model.owner(of: session)
-                Button {
-                    model.thread(for: bot).callRequestedAt = .now
-                    open(bot.id)
+    /// Home's title: the Bot a new session is with, and the way to another.
+    private struct PhoneBotTitle: View {
+        let model: AppModel
+
+        var body: some View {
+            let bots = model.contacts.filter { $0.kind == .agent }.sorted(by: Contact.rosterOrder)
+            let chosen = bots.first { $0.botID == model.newSessionProfile }
+            if let chosen {
+                Menu {
+                    Section("New session with") {
+                        ForEach(bots) { bot in
+                            Button {
+                                if bot.id != chosen.id { model.chooseSessionBot(bot) }
+                            } label: {
+                                if bot.id == chosen.id {
+                                    Label(bot.name, systemImage: "checkmark")
+                                } else {
+                                    Text(verbatim: bot.name)
+                                }
+                                if bot.id != chosen.id, model.hasNewSessionDraft(with: bot) { Text("Draft") }
+                            }
+                        }
+                    }
                 } label: {
-                    Image(systemName: "waveform")
+                    HStack(spacing: 7) {
+                        AgentAvatar(contact: chosen.withoutActivity, size: 26, showsStatus: false)
+                        Text(verbatim: chosen.name)
+                            .scaledFont(size: 17, weight: .semibold)
+                            .lineLimit(1)
+                        if bots.count > 1 {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(Theme.secondaryInk)
+                        }
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .padding(.leading, 9)
+                    .padding(.trailing, 14)
+                    .frame(maxWidth: 220, minHeight: 44)
+                    .contentShape(Capsule())
                 }
-                .disabled(!model.link.isOnline || bot.id == session.id)
-                .accessibilityLabel(Text("Call \(bot.name)"))
+                .disabled(bots.count < 2)
+                .phoneGlass(in: Capsule(), interactive: true)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .accessibilityLabel(Text("Bot: \(chosen.name)"))
+                .accessibilityHint(Text("Chooses the Bot, with its tools and permissions, for this session"))
             }
         }
     }
 
-    /// The tab bar. Its own view, as the keyboard and every chat's activity change it: read in
+    /// What waits on you, from Home. Its own view, as every chat's activity changes the count.
+    private struct PhoneWaitingButton: View {
+        let model: AppModel
+        @Environment(\.layoutDirection) private var direction
+
+        var body: some View {
+            let count = WaitingOnYou.rows(in: model).count
+            Button {
+                model.requestedWaiting = true
+            } label: {
+                Image(systemName: "tray")
+                    .foregroundStyle(count > 0 ? Theme.needsYouInk : Theme.ink)
+                    .overlay(alignment: .topTrailing) {
+                        if count > 0 {
+                            CountBadge(count: count).offset(x: direction == .rightToLeft ? -9 : 9, y: -7)
+                        }
+                    }
+            }
+            .accessibilityLabel(Text("Waiting on you"))
+            .accessibilityValue(count > 0 ? Text("\(count) waiting") : Text("Nothing waiting"))
+        }
+    }
+
+    /// The tabs, and search beside them. Its own view, as the keyboard and every chat's activity change it: read in
     /// `PhoneFrame`, each of them ran all three tabs and the chat over them.
     private struct PhoneFoot: View {
         let model: AppModel
         let tab: PhoneTab
         let go: (PhoneTab) -> Void
+        let find: () -> Void
         @State private var isKeyboardUp = false
 
         private var waiting: Int { model.sidebarContacts.count { $0.activity == .needsYou } }
 
         var body: some View {
-            PhoneTabBar(tab: Binding(get: { tab }, set: go), waiting: waiting)
-                .padding(.bottom, PhoneTabBar.bottom)
-                .frame(maxWidth: .infinity)
-                .background(alignment: .bottom) {
-                    // Home's message box brings a haze of its own, which reaches down here.
-                    if tab != .home {
-                        PhoneHaze(edge: .bottom, tint: 0.98, reach: 0.6)
-                            .padding(.top, -52)
-                            .ignoresSafeArea(.container, edges: .bottom)
-                    }
+            HStack(spacing: 10) {
+                PhoneTabBar(tab: tab, waiting: waiting, choose: go)
+                    .frame(maxWidth: 292)
+                    .frame(height: PhoneTabBar.height)
+                Button(action: find) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 23))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: PhoneTabBar.height, height: PhoneTabBar.height)
+                        .contentShape(Circle())
                 }
-                .opacity(isKeyboardUp ? 0 : 1)
-                .allowsHitTesting(!isKeyboardUp)
-                // It stays put under the keys rather than riding on them.
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                    withAnimation(.smooth(duration: 0.2)) { isKeyboardUp = true }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .accessibilityLabel(Text("Search"))
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, PhoneTabBar.bottom)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .bottom) {
+                // Home's message box brings a haze of its own, which reaches down here.
+                if tab != .home {
+                    PhoneHaze(edge: .bottom, tint: 0.8)
+                        .padding(.top, -28)
+                        .ignoresSafeArea(.container, edges: .bottom)
                 }
-                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                    withAnimation(.smooth(duration: 0.25)) { isKeyboardUp = false }
-                }
+            }
+            .opacity(isKeyboardUp ? 0 : 1)
+            .offset(y: isKeyboardUp ? 40 : 0)
+            .allowsHitTesting(!isKeyboardUp)
+            // It stays put under the keys rather than riding on them.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                withAnimation(.smooth(duration: 0.2)) { isKeyboardUp = true }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                withAnimation(.smooth(duration: 0.25)) { isKeyboardUp = false }
+            }
         }
     }
 #endif

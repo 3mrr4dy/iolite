@@ -2,8 +2,8 @@
     import HermesKit
     import SwiftUI
 
-    /// Home: the stone, whether anything waits on you, and a box that starts a new session with the
-    /// Bot you choose. Nothing is made on the gateway until the first message goes
+    /// Home: a box that starts a new session with the Bot you choose, over what waits on you and the
+    /// sessions you were last in. Nothing is made on the gateway until the first message goes
     /// (`AppModel.startSession`); then `open` is told the new session. On iPad it's New Session.
     struct PhoneHome: View {
         let model: AppModel
@@ -123,11 +123,15 @@
         private var scene: some View {
             GeometryReader { space in
                 ScrollView {
-                    PhoneGreeting(model: model, isStarting: isStarting)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 24)
-                        // The middle of what the bars and the keyboard leave.
-                        .frame(maxWidth: .infinity, minHeight: space.size.height)
+                    PhoneGreeting(
+                        model: model, botName: contact.name, isStarting: isStarting,
+                        // With the keyboard up there's room for the question alone.
+                        isShort: space.size.height < 430, open: open
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 20)
+                    // The middle of what the bars and the keyboard leave.
+                    .frame(maxWidth: .infinity, minHeight: space.size.height)
                 }
                 .scrollBounceBehavior(.always)
                 .scrollDismissesKeyboard(.interactively)
@@ -156,12 +160,26 @@
             return PhoneBoxTools(
                 model: isStarting
                     ? nil : .start(settings, botName: contact.name, saved: contact.details?.model),
-                bot: bot.map { bot in
-                    PhoneBotChoice(
-                        bots: bots, chosen: bot, hasDraft: { model.hasNewSessionDraft(with: $0) },
-                        choose: { model.chooseSessionBot($0) })
-                },
-                centersPrompt: overTabBar, focusAsks: focusAsks)
+                // iPhone's is the title in the bar.
+                bot: overTabBar
+                    ? nil
+                    : bot.map { bot in
+                        PhoneBotChoice(
+                            bots: bots, chosen: bot, hasDraft: { model.hasNewSessionDraft(with: $0) },
+                            choose: { model.chooseSessionBot($0) })
+                    },
+                isHome: overTabBar, startCall: overTabBar && !isStarting ? startCall : nil,
+                focusAsks: focusAsks)
+        }
+
+        /// A voice call with the chosen Bot, in its own chat.
+        private var startCall: (() -> Void)? {
+            let bot = model.owner(of: contact)
+            guard model.link.isOnline, bot.id != contact.id else { return nil }
+            return {
+                model.thread(for: bot).callRequestedAt = .now
+                open(bot.id)
+            }
         }
 
         /// The chosen Bot's files. One still being read when you change the Bot joins its own.
@@ -224,25 +242,30 @@
         }
     }
 
-    /// The stone, one line on how things stand, and the first of what waits on you, answered here.
+    /// The stone and its question, the first of what waits on you, answered here, and the sessions
+    /// you were last in.
     private struct PhoneGreeting: View {
         let model: AppModel
+        let botName: String
         let isStarting: Bool
-        @State private var hasArrived = false
+        let isShort: Bool
+        let open: (Contact.ID) -> Void
+        /// iPhone's Home. iPad's New Session has the sessions in the column beside it.
+        @Environment(\.overTabBar) private var overTabBar
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             let waiting = WaitingOnYou.rows(in: model)
-            VStack(spacing: 26) {
-                VStack(spacing: 12) {
-                    IoMark(look: look(waiting)).frame(width: 84, height: 84)
-                    Text(verbatim: headline(waiting))
-                        .scaledFont(size: 25, weight: .semibold)
+            VStack(spacing: 28) {
+                VStack(spacing: 14) {
+                    IoMark(look: look(waiting)).frame(width: isShort ? 44 : 60, height: isShort ? 44 : 60)
+                    Text(verbatim: headline)
+                        .scaledFont(size: 26, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    if let detail = detail(waiting) {
+                    if let detail {
                         Text(verbatim: detail)
                             .scaledFont(size: 16)
                             .foregroundStyle(Theme.secondaryInk)
@@ -253,27 +276,31 @@
                         Button("Try Again") { model.reconnect() }.buttonStyle(.glass).controlSize(.large)
                     }
                 }
-                if let first = waiting.first {
-                    VStack(spacing: 10) {
-                        PhoneWaitingCard(row: first, question: question(first)) { model.requestedContactID = $0 }
+                .padding(.horizontal, 12)
+                if !isShort {
+                    VStack(spacing: 22) {
+                        if let first = waiting.first {
+                            PhoneWaitingCard(
+                                row: first, question: question(first), more: waiting.count - 1,
+                                openChat: { model.requestedContactID = $0 },
+                                showAll: { model.requestedWaiting = true }
+                            )
                             .id(first.id)
                             .transition(.scale(scale: 0.96).combined(with: .opacity))
-                        if waiting.count > 1 {
-                            Button("\(waiting.count - 1) more waiting") { model.requestedWaiting = true }
-                                .scaledFont(size: 15, weight: .medium)
-                                .foregroundStyle(Theme.secondaryInk)
-                                .frame(minHeight: 44)
+                        }
+                        if overTabBar {
+                            PhoneRecents(model: model, limit: waiting.isEmpty ? 4 : 3, open: open)
                         }
                     }
+                    .transition(.opacity)
                 }
             }
-            .frame(maxWidth: 440)
+            .frame(maxWidth: 460)
             // It steps back while its session is made.
-            .opacity(hasArrived ? (isStarting ? 0.45 : 1) : 0)
-            .offset(y: hasArrived || reduceMotion ? 0 : 8)
+            .opacity(isStarting ? 0.45 : 1)
             .animation(.smooth(duration: 0.25), value: isStarting)
             .animation(.smooth(duration: 0.3), value: waiting.map(\.id))
-            .onAppear { withAnimation(.smooth(duration: 0.45)) { hasArrived = true } }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: isShort)
         }
 
         /// What a Bot asks, when it's a question that waits.
@@ -287,29 +314,62 @@
             return waiting.isEmpty ? .ready : .needsYou
         }
 
-        private func headline(_ waiting: [WaitingRow.Row]) -> String {
-            if !model.link.isOnline { return model.link.statusText }
-            guard let first = waiting.first else { return String(localized: "Nothing needs you") }
-            if case .approve = first.action {
-                return String(localized: "\((first.avatar ?? first.contact).name) needs your OK")
-            }
-            return first.title
+        private var headline: String {
+            model.link.isOnline ? String(localized: "What should \(botName) work on?") : model.link.statusText
         }
 
-        private func detail(_ waiting: [WaitingRow.Row]) -> String? {
+        private var detail: String? {
             if !model.link.isOnline { return String(localized: "What you write waits here until it's back.") }
-            guard waiting.isEmpty else { return nil }
             let working = model.sidebarContacts.filter { $0.activity == .working }
             if working.count == 1 { return String(localized: "\(working[0].name) is working.") }
             if working.count > 1 { return String(localized: "\(working.count) chats are working.") }
-            return String(localized: "Start a session below.")
+            return nil
+        }
+    }
+
+    /// The sessions you were last in, one tap from Home.
+    private struct PhoneRecents: View {
+        let model: AppModel
+        let limit: Int
+        let open: (Contact.ID) -> Void
+
+        var body: some View {
+            let rows = model.sessionSections().recent.prefix(limit)
+            Group {
+                if !rows.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Recent")
+                            .scaledFont(size: 15, weight: .semibold)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .padding(.horizontal, 16)
+                            .accessibilityAddTraits(.isHeader)
+                        PhoneCard(ruleInset: 54) {
+                            ForEach(rows) { row in
+                                PhoneSessionLine(
+                                    row: row, bot: model.sessionContact(for: row.id), isOpen: false,
+                                    hasDraft: !model.drafts[row.id].isEmpty, showsTime: true
+                                ) { open(row.id) }
+                            }
+                        }
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.smooth(duration: 0.25), value: rows.map(\.id))
+            // Read once, so they're here before the drawer has been opened.
+            .task(id: model.link.isOnline) {
+                if model.link.isOnline, !model.sessions.hasLoaded { await model.sessions.refresh() }
+            }
         }
     }
 
     private struct PhoneWaitingCard: View {
         let row: WaitingRow.Row
         let question: String?
+        /// How many wait besides this one.
+        let more: Int
         let openChat: (Contact.ID) -> Void
+        let showAll: () -> Void
         /// Offline, an answer couldn't reach the Bot, so only opening works.
         @Environment(\.gatewayOnline) private var online
 
@@ -334,18 +394,23 @@
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                HStack(spacing: 10) { buttons }
+                HStack(spacing: 10) {
+                    buttons
+                    if more > 0 { quiet("\(more) more", action: showAll).accessibilityLabel("\(more) more waiting") }
+                }
             }
             .padding(16)
-            .background(Theme.floating, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Theme.ink.opacity(0.07))
+                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous).strokeBorder(Theme.hairline)
             }
         }
 
-        /// The headline over the card already says `row.title`, except for an approval.
-        private var title: String { question ?? (isApproval ? row.title : row.contact.name) }
-        private var detail: String? { question != nil || isApproval ? row.detail : row.detail ?? row.contact.preview }
+        private var title: String { question ?? row.title }
+        private var detail: String? {
+            question != nil
+                ? (row.avatar ?? row.contact).name : isApproval ? row.detail : row.detail ?? row.contact.preview
+        }
 
         @ViewBuilder private var buttons: some View {
             switch row.action {
@@ -356,7 +421,7 @@
                 quiet("Open") { openChat(row.contact.id) }
                 main("Try Again", action: retry)
             case .open:
-                quiet(question == nil ? "Open" : "Answer") { openChat(row.contact.id) }
+                main(question == nil ? "Open" : "Answer", needsLink: false) { openChat(row.contact.id) }
             }
         }
 
@@ -367,12 +432,14 @@
             .buttonStyle(PhoneIconPress())
         }
 
-        private func main(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        private func main(
+            _ title: LocalizedStringKey, needsLink: Bool = true, action: @escaping () -> Void
+        ) -> some View {
             Button(action: action) {
                 label(title, ink: Theme.primaryInk).background(Theme.primary, in: Capsule())
             }
             .buttonStyle(PhoneIconPress())
-            .disabled(!online)
+            .disabled(needsLink && !online)
         }
 
         private func label(_ title: LocalizedStringKey, ink: Color) -> some View {

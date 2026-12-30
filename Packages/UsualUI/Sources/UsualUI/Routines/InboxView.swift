@@ -75,6 +75,14 @@ struct InboxRow: View {
     let result: InboxResult
     let contact: Contact?
 
+    #if os(iOS)
+        private static let titleSize: CGFloat = 16.5
+        private static let lineSize: CGFloat = 14
+    #else
+        private static let titleSize: CGFloat = 14
+        private static let lineSize: CGFloat = 12.5
+    #endif
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Circle()
@@ -84,12 +92,12 @@ struct InboxRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(result.routineName)
-                        .scaledFont(size: 14, weight: result.unread ? .semibold : .regular)
+                        .scaledFont(size: Self.titleSize, weight: result.unread ? .semibold : .regular)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Text(result.delivered, format: .relative(presentation: .named))
-                        .scaledFont(size: 12)
+                        .scaledFont(size: Self.lineSize)
                         .foregroundStyle(Theme.secondaryInk)
                         .lineLimit(1)
                 }
@@ -102,7 +110,7 @@ struct InboxRow: View {
                     }
                     Text(result.line).lineLimit(1)
                 }
-                .scaledFont(size: 12.5)
+                .scaledFont(size: Self.lineSize)
                 .foregroundStyle(result.unread ? Theme.ink : Theme.secondaryInk)
             }
         }

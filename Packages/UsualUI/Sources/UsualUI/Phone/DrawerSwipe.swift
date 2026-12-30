@@ -3,15 +3,43 @@ import CoreGraphics
 /// iPhone's swipes that open and close the drawer: where one may start, which way it goes and where
 /// it leaves the drawer. Apart from the recognizer, so it's tested on the Mac.
 enum DrawerSwipe {
-    /// How far in from the leading edge a swipe opens it. Further in, a swipe is the conversation's
-    /// (reply) or a row's.
+    /// Where a swipe that opens it may start.
+    enum Start: Equatable {
+        /// Anywhere above the message box, whose own drags (the mic, the caret) stay its own.
+        case anywhere
+        /// From the leading edge only: further in, a swipe is the conversation's (reply) or a row's.
+        case edge
+        case nowhere
+    }
+
+    /// How far in from the leading edge `Start.edge` reaches.
     static let edge: CGFloat = 28
 
-    /// The share of the width a swipe has to be heading past.
-    static let reach: CGFloat = 0.32
+    /// What's kept for the message box and the tabs, up from the keyboard or the screen's end.
+    static let boxRoom: CGFloat = 170
 
-    static func starts(at x: CGFloat, width: CGFloat, isOpen: Bool, rightToLeft: Bool) -> Bool {
-        isOpen || (rightToLeft ? width - x : x) <= edge
+    /// The share of the drawer's width a swipe has to be heading past.
+    static let reach: CGFloat = 0.38
+
+    /// The drawer's width beside the page, of which a strip stays in sight to go back to.
+    static func width(in screen: CGFloat) -> CGFloat { min(screen * 0.84, 360) }
+
+    /// `floor`: where the keyboard, or else the screen, ends.
+    static func starts(
+        at point: CGPoint, width: CGFloat, floor: CGFloat, from start: Start, isOpen: Bool, rightToLeft: Bool
+    ) -> Bool {
+        if isOpen { return true }
+        let fromEdge = rightToLeft ? width - point.x : point.x
+        return switch start {
+        case .nowhere: false
+        case .edge: fromEdge <= edge
+        case .anywhere: fromEdge <= edge || point.y < floor - boxRoom
+        }
+    }
+
+    /// How far open the drawer is, 0 to 1, with the finger `translation` from where it began.
+    static func progress(isOpen: Bool, translation: CGFloat, width: CGFloat) -> CGFloat {
+        min(1, max(0, (isOpen ? 1 : 0) + translation / max(width, 1)))
     }
 
     static func direction(isOpen: Bool, rightToLeft: Bool) -> PhoneSwipe.Direction {
@@ -34,7 +62,7 @@ enum DrawerSwipe {
     /// buttons and rows by the edge keep their taps, and scrolling waits only for a touch that
     /// could be this swipe.
     struct DrawerPan: UIGestureRecognizerRepresentable {
-        let isOn: Bool
+        let start: DrawerSwipe.Start
         let isOpen: Bool
         let rightToLeft: Bool
         /// The finger's sideways distance, negative to the left.
@@ -75,14 +103,16 @@ enum DrawerSwipe {
             var pan: DrawerPan?
 
             func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-                guard let pan, pan.isOn, let window = touch.window else { return false }
+                guard let pan, pan.isOpen || pan.start != .nowhere, let window = touch.window else { return false }
+                let keys = window.keyboardLayoutGuide.layoutFrame
                 return DrawerSwipe.starts(
-                    at: touch.location(in: window).x, width: window.bounds.width, isOpen: pan.isOpen,
+                    at: touch.location(in: window), width: window.bounds.width,
+                    floor: keys.minY > 0 ? keys.minY : window.bounds.height, from: pan.start, isOpen: pan.isOpen,
                     rightToLeft: pan.rightToLeft)
             }
 
             func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-                guard let pan, pan.isOn, let recognizer = recognizer as? UIPanGestureRecognizer else { return false }
+                guard let pan, let recognizer = recognizer as? UIPanGestureRecognizer else { return false }
                 return PhoneSwipe.outcome(
                     velocity: recognizer.velocity(in: recognizer.view),
                     direction: DrawerSwipe.direction(isOpen: pan.isOpen, rightToLeft: pan.rightToLeft),

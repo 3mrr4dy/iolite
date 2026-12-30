@@ -173,8 +173,8 @@ struct MessageBox: View {
         @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 36
         private var buttonSize: CGFloat { min(scaledButtonSize, 50) }
         private static let inset: CGFloat = 6
-        /// How far the box stands in from its open width while it rests: less on Home, over the tabs.
-        private var restingInset: CGFloat { tools?.centersPrompt == true ? 7 : 22 }
+        /// How far the box stands in from its open width while it rests.
+        private var restingInset: CGFloat { tools?.isHome == true ? 8 : 12 }
         @Environment(\.phoneBoxTools) private var tools
         @State private var picking = ModelPicking()
         @State private var showsModels = false
@@ -211,13 +211,11 @@ struct MessageBox: View {
                 && quotes?.wrappedValue.isEmpty != false && editing?.wrappedValue != true
         }
 
-        /// The model and the Bot beside Send: only while the box is open, and not during a take.
+        /// The model and the Bot beside Send: while the box is open, or at rest on Home, and not
+        /// during a take.
         private var showsTools: Bool {
-            open && panels != nil && !dictation.isActive && !voiceNotes.isRecording
+            (open || tools?.isHome == true) && panels != nil && !dictation.isActive && !voiceNotes.isRecording
         }
-
-        /// On Home, at rest: the words sit in the middle of the box, drawn over the empty field.
-        private var centersPrompt: Bool { tools?.centersPrompt == true && isResting }
 
         /// The buttons have a row to themselves, with room for the model's name.
         private var hasButtonRow: Bool { expanded || !text.isEmpty && fieldHeight > oneLineAndAHalf }
@@ -1128,24 +1126,13 @@ struct MessageBox: View {
                 "", text: $text, selection: $selection,
                 prompt: Text(fieldPrompt).foregroundStyle(Theme.placeholderInk), axis: .vertical
             )
-            .overlay {
-                if centersPrompt {
-                    Text(placeholder).foregroundStyle(Theme.placeholderInk).lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
             .accessibilityLabel(Text(fieldPrompt.isEmpty ? placeholder : fieldPrompt))
             .textInputTint(hidesCursor: transcribing || barDraws)
         #endif
     }
 
     private var fieldPrompt: String {
-        #if os(iOS)
-            if centersPrompt { return "" }
-        #endif
-        return transcribing || dictation.isActive
+        transcribing || dictation.isActive
             ? "" : chips?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder
     }
 
@@ -1365,7 +1352,7 @@ struct MessageBox: View {
             } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
                 // iPhone: in a chat, the call button holds the spot Send takes over once there's
                 // something to send.
-                if let startCall, !isRunning, !open {
+                if let startCall = startCall ?? tools?.startCall, !isRunning, !open {
                     CallStartButton(action: startCall)
                         .testFrame("call")
                 }

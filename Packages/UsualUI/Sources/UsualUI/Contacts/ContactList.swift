@@ -281,6 +281,15 @@ struct ContactList: View {
             .railHoverVisible(compact)
         #else
             List(selection: $selection) {
+                if overTabBar {
+                    Section {
+                        PhonePageTitle(tab: .bots)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                }
                 Group {
                     if let report = crashOffer.shown {
                         Section {
@@ -301,20 +310,27 @@ struct ContactList: View {
                         }
                     }
                     if isFiltering {
-                        Section { filterBar }
+                        Section { filterBar.listRowBackground(overTabBar ? Theme.card : nil) }
                     }
                     ForEach(blocks.filter { !isFiltering || !$0.contacts.isEmpty }) { block in
                         if block.isPinned {
                             Section {
                                 pinnedTiles(block, byID: byID)
-                                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                    .listRowInsets(
+                                        EdgeInsets(
+                                            top: overTabBar ? 0 : 8, leading: overTabBar ? 0 : 16,
+                                            bottom: overTabBar ? 0 : 8, trailing: overTabBar ? 0 : 16)
+                                    )
                                     .listRowSeparator(.hidden)
+                                    .listRowBackground(overTabBar ? Color.clear : nil)
                                     .selectionDisabled()
                             }
                         } else {
                             Section {
                                 if !isFolded(block) {
-                                    if showsHeadings, block.contacts.isEmpty { emptyHint(.phone) }
+                                    if showsHeadings, block.contacts.isEmpty {
+                                        emptyHint(.phone).listRowBackground(overTabBar ? Theme.card : nil)
+                                    }
                                     ForEach(block.contacts) { contact in phoneRow(contact, byID: byID) }
                                 }
                             } header: {
@@ -333,12 +349,9 @@ struct ContactList: View {
                     }
                     if searchesMessages { messageSection(byID: byID) }
                 }
-                // iPhone's rows stand on the pane, with nothing between them.
-                .listRowBackground(overTabBar ? Color.clear : nil)
-                .listRowSeparator(overTabBar ? .hidden : .automatic)
+                .listRowSeparatorTint(overTabBar ? Theme.hairline : nil)
             }
-            // Full-width rows, like Messages' list of conversations.
-            .listStyle(.plain)
+            .modifier(PhoneListLook(isCards: overTabBar))
             .animation(.smooth(duration: 0.2), value: crashOffer.shown?.id)
         #endif
     }
@@ -348,6 +361,8 @@ struct ContactList: View {
         private func phoneRow(_ contact: Contact, byID: [Contact.ID: Contact]) -> some View {
             ContactRow(contact: contact, members: Self.members(of: contact, in: byID))
                 .tag(contact.id)
+                // iPhone's rows are on cards, a section to each.
+                .listRowBackground(overTabBar ? Theme.card : nil)
                 .contextMenu { rowMenu(contact) }
                 .modifier(
                     SidebarSwipes(
@@ -614,3 +629,23 @@ struct ContactList: View {
         return memberIDs.compactMap { byID[$0] }
     }
 }
+
+#if os(iOS)
+    /// iPhone's Bots tab, in cards on the pane. iPad's column has full-width rows, like Messages'
+    /// list of conversations.
+    private struct PhoneListLook: ViewModifier {
+        let isCards: Bool
+
+        func body(content: Content) -> some View {
+            if isCards {
+                content.listStyle(.insetGrouped)
+                    .listSectionSpacing(14)
+                    .contentMargins(.top, 0, for: .scrollContent)
+                    .scrollContentBackground(.hidden)
+                    .softScrollEdges()
+            } else {
+                content.listStyle(.plain)
+            }
+        }
+    }
+#endif

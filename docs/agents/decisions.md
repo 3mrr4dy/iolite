@@ -1554,20 +1554,28 @@ read at Hermes `2bd378ed1b`.
 
 ## iPhone's frame
 
-- **Three places under bare icons, and sessions in a drawer** (December 2026, the owner's call, after
+- **Three places on one glass bar, and sessions in a drawer** (December 2026, the owner's call, after
   Claude's and ChatGPT's apps): Home, Bots, Routines (`PhoneFrame`). Sessions aren't a tab: they're
-  many, so they sit beside every place (`PhoneDrawer`), with the pinned Bots over them. There's no
+  many, so they sit beside every place (`PhoneDrawer`), by day, with the pinned Bots over them. There's no
   Activity screen; what waits on you is on Home. iPad keeps its tabs and split views, and its
   window made narrow gets the iPhone's frame.
 - **Home is New Session.** They're one page and one selection (`SessionRef.newID`), so a session
   always starts in the same box and closing one lands there.
-- **The box shows least at rest.** No model or Bot in it until it's open, and no model in a chat's
-  bar. The box's menus are our own panels (`PhonePanels`), not `Menu`: the system's drops the
+- **The box shows least at rest,** except on Home, which is there for it: the model and the call are
+  one tap away, and the Bot is the bar's title. A chat's box has its model once it's open, and a
+  chat's bar has none. The box's menus are our own panels (`PhonePanels`), not `Menu`: the system's drops the
   keyboard and can't hold the thinking slider. They're drawn over the page by the shell, so a
   sheet's box must clear `phonePanels` and gets the system's menu.
 - **The tab selection follows the finger.** The glass moves during a drag. Releasing it changes the
-  page once. Keep the drawer's pan and search state separate from the open conversation. The drawer
-  fills the screen, with shortcuts above pins and sessions and New, Search and Settings at the bottom.
+  page once. Keep the drawer's pan and search state separate from the open conversation.
+- **The drawer sits beside the page, which moves aside for it** (the owner's call, after a drawer
+  that covered the screen). The page keeps a strip in sight to go back to, and only searching takes
+  the whole width. One number moves (`PhoneShell.shown`), so nothing in the page or the drawer joins
+  the animation, and the page's round corners are drawn over it rather than masked. A swipe from
+  anywhere opens it on Home and Routines. Bots' rows and a session's messages have swipes of their
+  own, so there it starts at the edge.
+- **Black, with ink for buttons.** The page is black, cards are a step up, and buttons are near-white,
+  as on the Mac. The app's lilac is `Theme.accent`: the caret, the NEW line, Io.
 - **Bot chats and sessions both stream on iPhone.** The latest question stays visible while the answer
   grows. Keep the reply on the page with quick actions under the last finished answer. Earlier answers
   retain the long-press menu. The Mac keeps its Bot bubbles. Rooms keep their own presentation.

@@ -892,7 +892,7 @@ struct ContactsSplitView<Footer: View>: View {
                         }
                     }
                     // The tab you're in. What's in the tabs keeps the ink.
-                    .tint(Theme.primary)
+                    .tint(Theme.accent)
                 } else {
                     phoneBots
                 }
@@ -992,7 +992,7 @@ struct ContactsSplitView<Footer: View>: View {
                 selection = id
                 Task {
                     // Once the drawer or the chat over Home is out of the way.
-                    try? await Task.sleep(for: .seconds(0.4))
+                    try? await Task.sleep(for: .seconds(0.25))
                     if selection == id { composeAsks += 1 }
                 }
             } else if id == selection, !SessionRef.isSession(id) {

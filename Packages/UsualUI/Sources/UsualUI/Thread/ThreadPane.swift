@@ -1260,7 +1260,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
         private var iPhoneBottomPadding: CGFloat {
             // 30 pt from the screen's edge, or 84 over the tab bar.
             let resting: CGFloat =
-                overTabBar ? homeIndicator > 0 ? 84 - homeIndicator : 67 : homeIndicator > 0 ? 30 - homeIndicator : 12
+                overTabBar ? homeIndicator > 0 ? 94 - homeIndicator : 80 : homeIndicator > 0 ? 30 - homeIndicator : 12
             let keyboard = max(0, bottomInset - homeIndicator)
             return resting + (8 - resting) * min(1, keyboard / 20)
         }

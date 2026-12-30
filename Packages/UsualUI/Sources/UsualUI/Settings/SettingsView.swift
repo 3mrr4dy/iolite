@@ -77,11 +77,21 @@ public struct SettingsView: View {
                     }
                     Section {
                         ForEach([SettingsPage.general, .notifications, .voice, .privacy]) { page in
-                            NavigationLink(value: page) { Text(page.title).foregroundStyle(Theme.ink) }
+                            NavigationLink(value: page) {
+                                HStack(spacing: Self.symbolSpacing) {
+                                    Image(systemName: page.icon)
+                                        .font(.system(size: 18))
+                                        .frame(width: Self.symbolWidth)
+                                        .accessibilityHidden(true)
+                                    Text(page.title)
+                                }
+                                .foregroundStyle(Theme.ink)
+                            }
                         }
                     }
                     about
                 }
+                .phoneSheetGround()
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: SettingsPage.self) { page in
@@ -277,6 +287,7 @@ public struct SettingsView: View {
         #if os(iOS)
             // The Mac's cards are the shell's (`SettingsCardsStyle`).
             .formStyle(.grouped)
+            .phoneSheetGround()
         #endif
     }
 

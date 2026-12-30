@@ -25,7 +25,7 @@
         ) {
             let panel = Panel(anchor: anchor, box: box, width: width, label: label, content: AnyView(content()))
             withAnimation(
-                UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.12)
+                UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.12) : .spring(duration: 0.34, bounce: 0.18)
             ) { shown = panel }
         }
 
@@ -140,7 +140,7 @@
             if reduceMotion { return .opacity }
             // The frame is the screen's width, so the point is measured across it.
             let point = UnitPoint(x: (anchor.midX - x) / max(screen, 1), y: 1)
-            return .scale(scale: 0.78, anchor: point).combined(with: .opacity)
+            return .scale(scale: 0.55, anchor: point).combined(with: .opacity)
         }
     }
 

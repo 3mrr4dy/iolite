@@ -31,7 +31,14 @@ struct DraftEditor: View {
     @FocusState private var focused: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.chatContact) private var contact
-    private var accent: Color { contact?.accent ?? Theme.primary }
+    /// iPhone's Send is the message box's, in ink in every chat (`ComposerGlass`).
+    #if os(iOS)
+        private var accent: Color { Theme.primary }
+        private var accentInk: Color { Theme.primaryInk }
+    #else
+        private var accent: Color { contact?.accent ?? Theme.primary }
+        private var accentInk: Color { .white }
+    #endif
 
     var body: some View {
         #if os(iOS)
@@ -85,11 +92,11 @@ struct DraftEditor: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         // Same confirming style as the composer Send and the iPhone sheets:
-                        // prominent glass. The Bot's accent tints it, as the composer Send does.
+                        // prominent glass, in the composer Send's colour.
                         Button(action: send) {
                             Image(systemName: "arrow.up")
                                 .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(accentInk)
                                 .frame(minWidth: 44, minHeight: 44)
                         }
                         .buttonStyle(.glassProminent)
@@ -134,7 +141,7 @@ struct DraftEditor: View {
                     Button(action: send) {
                         Image(systemName: "arrow.up")
                             .zoomedFont(size: 12, weight: .bold)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(accentInk)
                             .zoomedFrame(width: 30, height: 30)
                             .background(accent, in: Circle())
                     }

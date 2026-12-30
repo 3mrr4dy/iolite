@@ -794,17 +794,19 @@ back to that Bot, so it writes to it rather than to you.
 
 ### Finding your way on iPhone
 
-Three icons at the bottom are the app's places: **Home**, **Bots** and **Routines**. An amber count
-on Bots says how many chats wait on you.
+The bar at the bottom has the app's places: **Home**, **Bots** and **Routines**. An amber count on
+Bots says how many chats wait on you. The magnifying glass beside it searches Bots, rooms, sessions
+and messages.
 
-- **Home** says whether anything needs you, and lets you answer the first of it there. Its message
-  box starts a new session: tap it, then choose the Bot by its face and the model by its logo,
-  beside Send. The waveform at the top right calls that Bot.
-- **Sessions** are in the drawer at the side: tap the menu button at the top left, or swipe from the
-  left edge. Your pinned Bots are at its top, then your sessions by day, with **Archived** folded at
-  the end. Touch and hold a session to rename, pin or archive it. The search there finds Bots,
-  rooms, sessions and messages, and the pencil starts a new session.
-- **Settings** is the gear at the foot of the drawer, beside your gateway and its connection.
+- **Home** starts a new session. Tap the Bot's name at the top to choose another, and the logo in the
+  message box to choose the model. The waveform in the box calls that Bot. Over the box are the first
+  thing waiting on you, answered there, and your latest sessions. The tray at the top right lists
+  everything that waits.
+- **Sessions** are in the drawer at the side: tap the menu button at the top left, or swipe across
+  Home. Your pinned Bots are near its top, then your sessions by day, with **Archived** folded at the
+  end. Touch and hold a session to rename, pin or archive it. Search is at the top, and the pencil
+  beside it starts a new session. Tap the page beside the drawer to go back to it.
+- **Settings** is at the foot of the drawer: tap your gateway or the gear.
 
 The message box is one row at rest. Tap it and the model's logo shows beside Send. **+** adds files
 and also has your saved prompts, the Bot's skills and side questions. Replies in a session are plain

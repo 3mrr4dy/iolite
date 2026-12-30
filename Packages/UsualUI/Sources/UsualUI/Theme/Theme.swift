@@ -13,31 +13,41 @@ public enum Theme {
     #if os(macOS)
         public static let window = DesktopTokens.window
     #else
-        public static let window = Color(light: 0xF5F5F5, dark: 0x070709)
+        public static let window = Color(light: 0xF5F5F7, dark: 0x0A0A0C)
     #endif
     /// The chat pane.
     #if os(macOS)
         public static let pane = DesktopTokens.pane
     #else
-        public static let pane = Color(light: 0xFFFFFF, dark: 0x030305)
+        public static let pane = Color(light: 0xFFFFFF, dark: 0x000000)
     #endif
     /// The agent's bubbles and the cards in a conversation.
     #if os(macOS)
         static let bubble = DesktopTokens.bubble
     #else
-        static let bubble = Color(light: 0xF0F0F0, dark: 0x18181C)
+        static let bubble = Color(light: 0xF0F0F2, dark: 0x161618)
     #endif
     /// What floats over a conversation: the message box, the name pill and their kin.
     #if os(macOS)
         static let surface = DesktopTokens.surface
     #else
-        static let surface = Color(light: 0xFFFFFF, dark: 0x151518)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x111113)
     #endif
     /// What floats over a message's own words and has to hide them: a step lighter than `bubble`.
     #if os(macOS)
         static let floating = DesktopTokens.floating
     #else
-        static let floating = Color(light: 0xFFFFFF, dark: 0x202024)
+        static let floating = Color(light: 0xFFFFFF, dark: 0x1C1C1F)
+    #endif
+    #if os(iOS)
+        /// A group of rows on the pane, such as a day's routines. A sheet's are the same, on `window`.
+        static let card = Color(light: 0xF4F4F6, dark: 0x121214)
+        /// The hairline between a card's rows and around it: enough to find its edge on black.
+        static let hairline = Color(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.075)
+        /// The app's own lilac, kept for what is new, picked or being typed. Buttons are `primary`.
+        static let accent = Color(light: Brand.deep, dark: Brand.lilac)
+        /// The corners of a card of rows.
+        static let groupRadius: CGFloat = 24
     #endif
     /// Between a conversation's rows, before what a row adds of its own.
     static let rowSpacing: CGFloat = 12
@@ -115,7 +125,7 @@ public enum Theme {
     #if os(macOS)
         public static let border = DesktopTokens.border
     #else
-        public static let border = Color(light: 0xE6E6E6, dark: 0x26262B)
+        public static let border = Color(light: 0xE6E6E8, dark: 0x222226)
     #endif
     /// The buttons at the top of a Mac profile, under the pointer.
     static let barHover = Color(light: 0xE4E4E4, dark: 0x3A3A3A)
@@ -194,15 +204,15 @@ public enum Theme {
     #if os(macOS)
         public static let selection = DesktopTokens.selection
     #else
-        public static let selection = Color(light: 0xEBEBEB, dark: 0x222227)
+        public static let selection = Color(light: 0xEBEBED, dark: 0x1E1E21)
     #endif
     /// Primary buttons and unread badges.
     #if os(macOS)
         public static let primary = Color(light: 0x111111, dark: 0xFFFFFF)
         public static let primaryInk = Color(light: 0xFFFFFF, dark: 0x111111)
     #else
-        public static let primary = Color(light: Brand.deep, dark: Brand.lilac)
-        public static let primaryInk = Color(light: 0xFFFFFF, dark: Brand.ink)
+        public static let primary = Color(light: 0x111113, dark: 0xF5F5F7)
+        public static let primaryInk = Color(light: 0xFFFFFF, dark: 0x0A0A0C)
     #endif
     /// A Bot's bubble on the Mac's pane, top to bottom, and its edge (`BotBubble`).
     #if os(macOS)
@@ -225,7 +235,7 @@ public enum Theme {
     #if os(macOS)
         public static let userBubble = DesktopTokens.userBubble
     #else
-        public static let userBubble = Color(light: 0x1C1C1C, dark: 0x26262B)
+        public static let userBubble = Color(light: 0x1C1C1E, dark: 0x27272B)
     #endif
     #if os(macOS)
         public static let userBubbleInk = DesktopTokens.userBubbleInk
@@ -253,7 +263,7 @@ public enum Theme {
     #if os(macOS)
         static let newLine = DesktopTokens.newLine
     #else
-        static let newLine = primary
+        static let newLine = accent
     #endif
     /// The pill counting new messages below, in the NEW line's colour, and its words: ink on the
     /// Mac's lilac in dark mode, where white would be too faint.
@@ -445,7 +455,7 @@ extension View {
         #if os(macOS)
             tint(hidesCursor ? .clear : Color(nsColor: .controlAccentColor))
         #else
-            tint(hidesCursor ? .clear : Theme.primary)
+            tint(hidesCursor ? .clear : Theme.accent)
         #endif
     }
 

@@ -106,6 +106,7 @@ struct ProfilePanel: View {
             // top, then Settings rows. Its name moves into the bar once the top scrolls away.
             List { overview }
                 .listStyle(.insetGrouped)
+                .phoneSheetGround()
                 .animation(.smooth(duration: 0.2), value: thread?.runningProcesses.isEmpty)
                 // Next Up's switches: the app's ink tint draws them white in dark mode.
                 .toggleStyle(.systemSwitch)

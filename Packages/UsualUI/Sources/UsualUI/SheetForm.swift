@@ -90,6 +90,7 @@ struct SheetForm<Content: View, Extra: View>: View {
             NavigationStack {
                 content()
                     .formStyle(.grouped)
+                    .phoneSheetGround()
                     .thinScroller()
                     .navigationTitle(title)
                     .navigationBarTitleDisplayMode(.inline)

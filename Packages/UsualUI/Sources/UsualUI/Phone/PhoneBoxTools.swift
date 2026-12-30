@@ -7,8 +7,10 @@
     @MainActor struct PhoneBoxTools {
         var model: PhoneModelSource? = nil
         var bot: PhoneBotChoice? = nil
-        /// On Home, at rest: the words sit in the middle of the box.
-        var centersPrompt = false
+        /// Home's box, which is what the page is for: at its full width at rest, with the model
+        /// one tap away, and the voice call the bar would have.
+        var isHome = false
+        var startCall: (() -> Void)? = nil
         /// Goes up when something outside asks for the keyboard, as New Session does.
         var focusAsks = 0
     }

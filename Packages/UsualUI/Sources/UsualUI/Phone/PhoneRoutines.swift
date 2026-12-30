@@ -21,6 +21,7 @@
             let groups = RoutineGroup.ordered(model.routineGroups)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    PhonePageTitle(tab: .routines).padding(.leading, 4)
                     if model.inbox.isAvailable { picker }
                     if !isOnline {
                         Label("Offline. These may be out of date.", systemImage: "wifi.slash")
@@ -30,8 +31,9 @@
                     }
                     if showsInbox { inbox(groups) } else { upcoming(groups) }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.bottom, 24)
+                .animation(.smooth(duration: 0.25), value: showsInbox)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
@@ -78,7 +80,9 @@
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.top, 8)
+            .controlSize(.large)
+            .padding(.top, 14)
+            .sensoryFeedback(.selection, trigger: showsInbox)
         }
 
         // MARK: - Upcoming
@@ -93,10 +97,14 @@
                 ForEach(RoutineWeekView.days(groups).filter { !$0.entries.isEmpty }, id: \.start) { day in
                     heading(Text(verbatim: RoutineWeekView.title(day.start)))
                     // A routine is there once a day: under the same ID, one of the rows stayed blank.
-                    ForEach(day.entries.map { DayEntry(day: day.start, entry: $0) }) { entryRow($0.entry) }
+                    PhoneCard(ruleInset: 60) {
+                        ForEach(day.entries.map { DayEntry(day: day.start, entry: $0) }) { entryRow($0.entry) }
+                    }
                 }
-                heading(Text("On and off"))
-                ForEach(all, id: \.routine.id) { item in switchRow(item.routine, item.group) }
+                heading(Text("All routines"))
+                PhoneCard(ruleInset: 60) {
+                    ForEach(all, id: \.routine.id) { item in switchRow(item.routine, item.group) }
+                }
                 ForEach(groups) { group in
                     if let problem = group.list.problem {
                         Text(verbatim: problem).scaledFont(size: 14).foregroundStyle(Theme.danger).padding(.top, 8)
@@ -113,10 +121,11 @@
 
         private func heading(_ title: Text) -> some View {
             title
-                .scaledFont(size: 14, weight: .medium)
+                .scaledFont(size: 15, weight: .semibold)
                 .foregroundStyle(Theme.secondaryInk)
+                .padding(.leading, 16)
                 .padding(.top, 26)
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
                 .accessibilityAddTraits(.isHeader)
         }
 
@@ -163,7 +172,10 @@
                 .disabled(isStopping || !isOnline)
             }
             .padding(14)
-            .background(Theme.floating, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.groupRadius, style: .continuous).strokeBorder(Theme.hairline)
+            }
             .padding(.top, 16)
         }
 
@@ -172,12 +184,8 @@
             return Button {
                 show(entry.routine, entry.group)
             } label: {
-                HStack(spacing: 14) {
-                    Text(verbatim: entry.first.formatted(date: .omitted, time: .shortened))
-                        .scaledFont(size: 14)
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.secondaryInk)
-                        .zoomedFrame(minWidth: 66, alignment: .leading)
+                HStack(spacing: 12) {
+                    AgentAvatar(contact: entry.group.contact.withoutActivity, size: 34).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: entry.routine.title(in: entry.group.list.profile))
                             .scaledFont(size: 17)
@@ -193,33 +201,41 @@
                         .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    AgentAvatar(contact: entry.group.contact.withoutActivity, size: 32).accessibilityHidden(true)
+                    Text(verbatim: entry.first.formatted(date: .omitted, time: .shortened))
+                        .scaledFont(size: 15)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize()
                 }
-                .padding(.vertical, 9)
-                .contentShape(Rectangle())
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 11)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PhoneRowPress())
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Shows the routine"))
         }
 
         private func switchRow(_ routine: Routine, _ group: RoutineGroup) -> some View {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Button {
                     show(routine, group)
                 } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: routine.title(in: group.list.profile))
-                            .scaledFont(size: 17)
-                            .foregroundStyle(Theme.ink)
-                        RoutineStatus.scheduleText(for: routine, isRunning: group.list.isRunning(routine))
-                            .scaledFont(size: 14)
-                        if !group.list.isRunning(routine), let error = RoutineStatus.errorLine(for: routine) {
-                            Text(verbatim: error).scaledFont(size: 14).foregroundStyle(Theme.danger).lineLimit(3)
+                    HStack(spacing: 12) {
+                        AgentAvatar(contact: group.contact.withoutActivity, size: 34).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: routine.title(in: group.list.profile))
+                                .scaledFont(size: 17)
+                                .foregroundStyle(Theme.ink)
+                            RoutineStatus.scheduleText(for: routine, isRunning: group.list.isRunning(routine))
+                                .scaledFont(size: 14)
+                            if !group.list.isRunning(routine), let error = RoutineStatus.errorLine(for: routine) {
+                                Text(verbatim: error).scaledFont(size: 14).foregroundStyle(Theme.danger).lineLimit(3)
+                            }
                         }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -229,10 +245,11 @@
                     Text(verbatim: routine.title(in: group.list.profile))
                 }
                 .labelsHidden()
-                .tint(Theme.primary)
+                .toggleStyle(.systemSwitch)
                 .disabled(routine.isFinished)
             }
-            .padding(.vertical, 9)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
         }
 
         @ViewBuilder private func empty(_ groups: [RoutineGroup]) -> some View {
@@ -279,26 +296,31 @@
                 .frame(maxWidth: .infinity)
                 .padding(.top, 140)
             }
-            ForEach(model.inbox.results) { result in
-                Button {
-                    _ = model.inbox.open(result)
-                } label: {
-                    InboxRow(
-                        result: result, contact: groups.first { $0.list.profile == result.profile }?.contact
-                    )
-                    .padding(.vertical, 11)
+            if !model.inbox.results.isEmpty {
+                PhoneCard(ruleInset: 32) {
+                    ForEach(model.inbox.results) { inboxRow($0, groups) }
                 }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button(
-                        result.unread ? "Mark as Read" : "Mark as Unread",
-                        systemImage: result.unread ? "envelope.open" : "envelope.badge"
-                    ) {
-                        model.inbox.mark(result, read: result.unread)
-                    }
+                .padding(.top, 18)
+            }
+        }
+
+        private func inboxRow(_ result: InboxResult, _ groups: [RoutineGroup]) -> some View {
+            Button {
+                _ = model.inbox.open(result)
+            } label: {
+                InboxRow(result: result, contact: groups.first { $0.list.profile == result.profile }?.contact)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+            }
+            .buttonStyle(PhoneRowPress())
+            .contextMenu {
+                Button(
+                    result.unread ? "Mark as Read" : "Mark as Unread",
+                    systemImage: result.unread ? "envelope.open" : "envelope.badge"
+                ) {
+                    model.inbox.mark(result, read: result.unread)
                 }
             }
-            .padding(.top, 8)
         }
     }
 
