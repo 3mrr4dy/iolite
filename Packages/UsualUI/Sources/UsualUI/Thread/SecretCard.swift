@@ -24,6 +24,36 @@ struct SecretCard: View {
     }
 
     var body: some View {
+        content
+            .onDisappear { value = "" }
+            // A chat kept out of sight stays built; what you typed goes as if you'd left it.
+            .onChange(of: shown) { if !shown { value = "" } }
+    }
+
+    private var content: some View {
+        #if os(iOS)
+            RequestSlip(
+                symbol: icon, title: Text(verbatim: Self.title(prompt, agentName: DecisionWords.isolated(agentName))),
+                answers: [
+                    SlipAnswer(id: "skip", title: Text("Skip")) {
+                        value = ""
+                        skip()
+                    },
+                    SlipAnswer(
+                        id: "send", title: Text(isUnencrypted ? "Send Unencrypted" : "Send"), isMain: true,
+                        isEnabled: !value.isEmpty, action: send),
+                ]
+            ) {
+                details
+                field
+                warning
+            }
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text(verbatim: Self.title(prompt, agentName: agentName))
@@ -33,25 +63,8 @@ struct SecretCard: View {
                     .foregroundStyle(Theme.needsYouInk)
             }
             details
-            SecureField(placeholder, text: $value)
-                .textInputTint()
-                .scaledFont(size: 14)
-                .autocorrectionDisabled()
-                .privacySensitive()
-                #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                #endif
-                .onSubmit(send)
-                .cardField()
-            if isUnencrypted {
-                Label(
-                    "Not encrypted: others on your network could read this.",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .scaledFont(size: 13)
-                .foregroundStyle(Theme.needsYouInk)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+            field
+            warning
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 Button("Skip") {
@@ -65,9 +78,37 @@ struct SecretCard: View {
             }
         }
         .cardSurface()
-        .onDisappear { value = "" }
-        // A chat kept out of sight stays built; what you typed goes as if you'd left it.
-        .onChange(of: shown) { if !shown { value = "" } }
+    }
+
+    #if os(iOS)
+        private static let fieldSize: CGFloat = 17
+    #else
+        private static let fieldSize: CGFloat = 14
+    #endif
+
+    private var field: some View {
+        SecureField(placeholder, text: $value)
+            .textInputTint()
+            .scaledFont(size: Self.fieldSize)
+            .autocorrectionDisabled()
+            .privacySensitive()
+            #if os(iOS)
+                .textInputAutocapitalization(.never)
+            #endif
+            .onSubmit(send)
+            .cardField()
+    }
+
+    @ViewBuilder private var warning: some View {
+        if isUnencrypted {
+            Label(
+                "Not encrypted: others on your network could read this.",
+                systemImage: "exclamationmark.triangle"
+            )
+            .scaledFont(size: 13)
+            .foregroundStyle(Theme.needsYouInk)
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// The gateway's own words, never read as Markdown or links.

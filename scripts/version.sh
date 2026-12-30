@@ -44,7 +44,7 @@ if [ "$mode" = --tag ]; then
     case "$3" in '' | *[!0-9]*) echo "The build is a number, not $3." >&2; exit 2 ;; esac
     is_version "$2" || { echo "$2 isn't X.Y.Z." >&2; exit 2; }
     # The Web image workflow reads the build from this message.
-    git tag -a "$prefix$2" -m "Usual Bot $2 ($3)" HEAD
+    git tag -a "$prefix$2" -m "iolite $2 ($3)" HEAD
     echo "$prefix$2"
     exit 0
 fi
@@ -127,5 +127,5 @@ if [ "$mode" = --dry-run ]; then
     fi
     exit 0
 fi
-echo "Usual Bot $next is the next $bump version: $reason." >&2
+echo "iolite $next is the next $bump version: $reason." >&2
 echo "$next"

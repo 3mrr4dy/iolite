@@ -2,7 +2,7 @@ import HermesKit
 import SwiftUI
 import UsualUI
 
-/// Usual Bot in the system share sheet (iPhone) and Share menu (Mac): you pick a Bot or room and it
+/// iolite in the system share sheet (iPhone) and Share menu (Mac): you pick a Bot or room and it
 /// sends, from here on iPhone and through the app on the Mac. All of it is `ShareView`; this only
 /// hosts it, passes the Bot a suggestion picked, and hands items to the app.
 #if os(iOS)

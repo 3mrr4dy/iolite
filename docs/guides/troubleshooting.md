@@ -24,7 +24,7 @@ The device can't open a connection to the address you entered.
 
 ### "… is on the public internet, so use https:// to keep your sign-in private."
 
-You entered `http://` with a public address. Usual Bot only sends a sign-in over plain `http` to
+You entered `http://` with a public address. iolite only sends a sign-in over plain `http` to
 private and Tailscale addresses. Put the gateway behind `https`, or reach it over Tailscale.
 
 ### "This gateway has no browser sign-in. Update Hermes."
@@ -37,7 +37,7 @@ gateway is too old, or it has no interactive sign-in set up (a username and pass
 
 The browser didn't hand the sign-in back. Try again, and finish signing in on the gateway's page.
 On the Mac, the page opens in your default browser; when it says you can close the tab, switch back
-to Usual Bot. Security software that blocks apps from listening on `127.0.0.1` can also stop it.
+to iolite. Security software that blocks apps from listening on `127.0.0.1` can also stop it.
 
 ### "Your sign-in expired. Sign in again."
 
@@ -48,7 +48,7 @@ time offline, or the gateway's sign-in settings changed. Sign in again.
 
 You're signed in to the Hermes dashboard (`hermes dashboard`). Chats work, but the dashboard holds
 your Bot Chats itself, so the gateway can't deliver into them: a routine whose results go to the
-chat, or a message from another Bot, never arrives while Usual Bot is connected. Turn on the
+chat, or a message from another Bot, never arrives while iolite is connected. Turn on the
 gateway's Webapp and sign in with its address instead
 ([Get your gateway ready](getting-started.md#2-get-your-gateway-ready)).
 
@@ -64,7 +64,7 @@ After the first signed build, macOS asks once more; then it stops.
 
 ### The Dock shows a blank icon
 
-macOS caches an app's icon from the first time it saw that copy. Quit Usual Bot, then:
+macOS caches an app's icon from the first time it saw that copy. Quit iolite, then:
 
 ```sh
 touch path/to/UsualBot.app
@@ -74,9 +74,9 @@ killall Dock
 
 ### ⌥Space doesn't open the quick message panel
 
-If another app holds ⌥Space (some launchers and input-source switchers do), Usual Bot uses ⌃⌥Space;
+If another app holds ⌥Space (some launchers and input-source switchers do), iolite uses ⌃⌥Space;
 the menu bar shows which one it got. Pick your own combination in Settings › Quick Message, or open
-Quick Message from the menu bar. Usual Bot has to be running; it stays in the menu bar after you close its window.
+Quick Message from the menu bar. iolite has to be running; it stays in the menu bar after you close its window.
 
 ## Chats
 
@@ -85,7 +85,7 @@ Quick Message from the menu bar. Usual Bot has to be running; it stays in the me
 Hermes can't retry a message that had an image or file attached. Send the message again with the
 attachment instead.
 
-### "The answer was lost while Usual Bot was offline. Ask again."
+### "The answer was lost while iolite was offline. Ask again."
 
 When the connection drops, the app catches up on what it missed when it reconnects. If the gateway
 restarted or dropped the chat's live session in between, a side answer or reply can't be
@@ -100,10 +100,10 @@ save the image again.
 
 ## Voice
 
-### "The microphone is off for Usual Bot"
+### "The microphone is off for iolite"
 
 Allow the microphone in **System Settings › Privacy & Security › Microphone** on the Mac, or
-**Settings › Usual Bot** on iPhone. Dictation also needs **Speech Recognition**.
+**Settings › iolite** on iPhone. Dictation also needs **Speech Recognition**.
 
 ### GPT-Live isn't offered, or "GPT-Live can't start"
 
@@ -117,8 +117,8 @@ If no words come back within about 12 seconds of the greeting or of you first sp
 ends and says so. A sign-in error or a limit error before GPT-Live has said anything also ends
 the call; a refused request does not. Until GPT-Live shows the call is live, you hear nothing
 from it, not even background hiss. Sign in again, try later, or choose another engine in call
-settings. "A voice protocol Usual Bot doesn't know" means the gateway's Hermes is newer than
-this app: update Usual Bot.
+settings. "A voice protocol iolite doesn't know" means the gateway's Hermes is newer than
+this app: update iolite.
 
 ### A call doesn't hear you
 
@@ -140,7 +140,7 @@ and if it keeps happening, check the text-to-speech provider set up in Hermes.
 If you use a coding agent, it can investigate with you. Paste this into a new session:
 
 ```text
-Help me with a problem in Usual Bot. Follow this playbook:
+Help me with a problem in iolite. Follow this playbook:
 https://raw.githubusercontent.com/usual-labs/usual-bot/main/.github/triage/PLAYBOOK.md
 ```
 

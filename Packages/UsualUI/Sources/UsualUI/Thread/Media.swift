@@ -246,7 +246,7 @@ enum ReplyImageLoading {
         do {
             let data = try await MediaLoading.data(source, store: store, profile: profile)
             guard let decoded = await MediaLoading.decodedAway(data, maxPixels: maxPixels) else {
-                return .failed(String(localized: "This isn't an image Usual Bot can show."))
+                return .failed(String(localized: "This isn't an image iolite can show."))
             }
             DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)
             return .loaded(data, decoded.image, decoded.pixels)

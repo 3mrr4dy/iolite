@@ -278,7 +278,8 @@ extension ChatThread {
                     "config.set",
                     params: ["session_id": .string(sessionID), "key": "reasoning", "value": .string(level.setting)])
             } catch {
-                model = before
+                // A model switched to meanwhile stays.
+                if model?.name == before?.name, model?.provider == before?.provider { model = before }
                 state.addNotice(String(localized: "Couldn't change thinking: \(AppModel.describe(error))"))
             }
         }

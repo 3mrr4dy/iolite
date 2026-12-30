@@ -5,7 +5,7 @@ PRODUCT_NAME = UsualBotNotifications
 PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).UsualBot.NotificationService
 INFOPLIST_FILE = Config/NotificationService-Info.plist
 INFOPLIST_FILE[sdk=macosx*] = Config/NotificationService-Info-macOS.plist
-INFOPLIST_KEY_CFBundleDisplayName = Usual Bot Notifications
+INFOPLIST_KEY_CFBundleDisplayName = iolite Notifications
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*] = NO
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*] =
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*] =

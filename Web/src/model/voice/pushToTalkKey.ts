@@ -3,7 +3,7 @@
  * a page: which key you hold, how long before it counts, what cancels it, and who hears you.
  *
  * The Mac hears the key in any app, with Input Monitoring. A page hears keys only while it has the
- * keyboard, so here push to talk works only while Usual Bot's tab or window is in front. Browsers
+ * keyboard, so here push to talk works only while iolite's tab or window is in front. Browsers
  * don't see Fn, and the Windows key is the system's, so those aren't offered.
  */
 import { local } from '@/lib/storage'

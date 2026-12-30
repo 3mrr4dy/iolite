@@ -42,10 +42,9 @@
             // macOS remembers an item that was taken out of the menu bar and brings the next
             // one back hidden. The app has no setting that would show it again.
             item.isVisible = true
-            // Named, or VoiceOver reads the symbol's name, "Conversation".
-            let name = String(localized: "Usual Bot")
-            item.button?.image = NSImage(
-                systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: name)
+            // Io's outline, a template the system tints. Named, or VoiceOver reads the image's name.
+            let name = String(localized: "iolite")
+            item.button?.image = NSImage(named: "MenuBarMark")
             item.button?.setAccessibilityLabel(name)
             self.item = item
             showCount()
@@ -58,12 +57,12 @@
             talkHint.isHidden = true
             menu.addItem(talkHint)
             self.talkHint = talkHint
-            menu.addItem(entry(String(localized: "Open Usual Bot"), #selector(showMainWindow)))
+            menu.addItem(entry(String(localized: "Open iolite"), #selector(showMainWindow)))
             menu.addItem(entry(String(localized: "Settings"), #selector(showSettings)))
             menu.addItem(entry(String(localized: "Report a Problem"), #selector(reportProblem)))
             menu.addItem(.separator())
             let quit = NSMenuItem(
-                title: String(localized: "Quit Usual Bot"), action: #selector(NSApplication.terminate(_:)),
+                title: String(localized: "Quit iolite"), action: #selector(NSApplication.terminate(_:)),
                 keyEquivalent: "q")
             quit.target = NSApp
             menu.addItem(quit)
@@ -108,7 +107,7 @@
             button.imagePosition = waitingCount > 0 ? .imageLeading : .imageOnly
             button.setAccessibilityLabel(
                 waitingCount > 0
-                    ? String(localized: "Usual Bot, \(waitingCount) waiting on you") : String(localized: "Usual Bot"))
+                    ? String(localized: "iolite, \(waitingCount) waiting on you") : String(localized: "iolite"))
         }
 
         private func waitingSection() -> [NSMenuItem] {

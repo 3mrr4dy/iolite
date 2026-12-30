@@ -71,7 +71,7 @@ extension ChatThread {
             case .restarted: state.addNotice(String(localized: "Hermes restarted."))
             case .alreadyRestarting: state.addNotice(String(localized: "Already restarting."))
             case .cantFromHere:
-                state.addNotice(String(localized: "Usual Bot can't restart this Hermes. Restart it where it runs."))
+                state.addNotice(String(localized: "iolite can't restart this Hermes. Restart it where it runs."))
             case .failed(let problem): state.addNotice(problem)
             }
         }

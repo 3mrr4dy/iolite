@@ -286,17 +286,16 @@ struct VaultRedactionTests {
         }
     }
 
-    /// One at a time: the recorder's observer is shared, and these tests check what it saw.
+    /// One at a time: the recorder's lines are shared, and these tests check what it saw.
     @MainActor
     @Suite(.serialized)
     struct VaultRecordingTests {
         /// Lines the recorder would write while `body` ran. Other suites' frames may be among them.
         private func recorded(during body: () async throws -> Void) async rethrows -> [String] {
-            let lines = Mutex<[String]>([])
-            FrameRecorder.observer.withLock { $0 = { text in lines.withLock { $0.append(text) } } }
-            defer { FrameRecorder.observer.withLock { $0 = nil } }
+            FrameRecorder.observed.withLock { $0 = [] }
+            defer { FrameRecorder.observed.withLock { $0 = nil } }
             try await body()
-            return lines.withLock { $0 }
+            return FrameRecorder.observed.withLock { $0 ?? [] }
         }
 
         @Test func secretsAndTheirRepliesAreNeverRecorded() async throws {
@@ -338,6 +337,18 @@ struct VaultRedactionTests {
             #expect(gateway.socket.sent[0]["result"] == ["value": "answer-marker-test"])  // Sent as typed.
             #expect(lines.contains { $0.contains("srq-record") })
             #expect(!lines.contains { $0.contains("answer-marker-test") })
+        }
+
+        /// A closure in the recorder's `Mutex` once grew with every frame until it overflowed the
+        /// stack. Off the main actor, whose larger stack hides it.
+        @Test func recordingManyFramesKeepsTheStackFlat() async {
+            let count = 20_000
+            let lines = await recorded {
+                await Task.detached {
+                    for _ in 0..<count { FrameRecorder.record("in", #"{"id":"many-frames-test"}"#) }
+                }.value
+            }
+            #expect(lines.count { $0.contains("many-frames-test") } == count)
         }
     }
 #endif

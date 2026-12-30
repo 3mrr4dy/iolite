@@ -483,6 +483,6 @@ struct RestartCommandTests {
         try await waitUntilOnMain { thread.state.items.count == 3 }
         #expect(
             thread.state.items.last?.content
-                == .notice("Usual Bot can't restart this Hermes. Restart it where it runs."))
+                == .notice("iolite can't restart this Hermes. Restart it where it runs."))
     }
 }

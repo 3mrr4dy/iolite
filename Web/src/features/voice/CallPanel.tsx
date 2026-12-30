@@ -194,7 +194,7 @@ async function begin(gateway: GatewayModel, profile: string, contactId: string):
   if (gateway.isDemo) return { call: new DemoCall(BrowserVoice.isAvailable ? new BrowserVoice() : null), engine: 'demo', liveStatus: null }
   const unavailable = microphoneUnavailable()
   if (unavailable) return { call: null, engine: null, liveStatus: null, problem: unavailable }
-  if (!gateway.onlineLink) return { call: null, engine: null, liveStatus: null, problem: 'Usual Bot isn’t connected to the gateway, so the call can’t start. Try again once it’s back.' }
+  if (!gateway.onlineLink) return { call: null, engine: null, liveStatus: null, problem: 'iolite isn’t connected to the gateway, so the call can’t start. Try again once it’s back.' }
   const services = voiceServices(gateway)
   const choice = voicePreferences.engine
   const liveStatus = choice === 'gateway' ? null : await services.live.status(profile).catch(() => null)

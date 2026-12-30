@@ -22,16 +22,17 @@
         private static let secretParams = [
             "vault.add": ["secret"], "vault.update": ["secret"], "vault.unlock": ["password"],
         ]
-        /// Tests: sees every line as it would be written.
-        static let observer = Mutex<(@Sendable (String) -> Void)?>(nil)
+        /// Tests: every line as it would be written, while not `nil`. Lines and not a callback: each
+        /// access to a closure in a `Mutex` wraps it once more, until calling it overflows the stack.
+        static let observed = Mutex<[String]?>(nil)
 
         static func record(_ direction: String, _ text: String) {
-            let observing = observer.withLock { $0 != nil }
+            let observing = observed.withLock { $0 != nil }
             guard fileURL != nil || observing else { return }
             let frame = (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .string(text)
             let entry: JSONValue = ["dir": .string(direction), "frame": direction == "out" ? redacted(frame) : frame]
             guard var line = try? JSONEncoder().encode(entry) else { return }
-            observer.withLock { $0?(String(decoding: line, as: UTF8.self)) }
+            observed.withLock { $0?.append(String(decoding: line, as: UTF8.self)) }
             guard let fileURL else { return }
             line.append(0x0A)
             lock.withLock { _ in

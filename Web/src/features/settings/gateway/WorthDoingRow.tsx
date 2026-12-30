@@ -48,7 +48,7 @@ function subtitle(checkup: GatewayCheckup, row: WorthDoing): [string, Tone] | nu
   switch (row.kind) {
     case 'notifications': {
       const progress = checkup.pluginProgress
-      if (!progress) return [row.isUpdate ? 'The Usual Bot plugin has an update' : 'Needs the Usual Bot plugin', 'secondary']
+      if (!progress) return [row.isUpdate ? 'The iolite plugin has an update' : 'Needs the iolite plugin', 'secondary']
       if (progress.kind === 'installing') return [row.isUpdate ? 'Updating the plugin…' : 'Installing the plugin…', 'secondary']
       if (progress.kind === 'restarting') return ['Restarting Hermes…', 'secondary']
       if (progress.kind === 'needsRestart') return ['Installed. Restart Hermes to finish.', 'needsYou']
@@ -153,7 +153,7 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
   }
 
   const confirmTitle =
-    row.kind === 'notifications' ? (row.isUpdate ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?') : `Update Hermes on ${name}?`
+    row.kind === 'notifications' ? (row.isUpdate ? 'Update the iolite plugin?' : 'Install the iolite plugin?') : `Update Hermes on ${name}?`
   const confirmMessage =
     row.kind === 'notifications'
       ? 'Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.'

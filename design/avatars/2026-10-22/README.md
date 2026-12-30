@@ -1,4 +1,4 @@
-# Usual Bot avatar collection
+# iolite avatar collection
 
 50 original assistant characters inspired by the supplied reference sheets. Generated with the built-in image-generation tool, one image per character. The original RGBA PNGs are preserved without resizing, recoloring, or post-processing.
 

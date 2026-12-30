@@ -28,13 +28,14 @@ private struct ModelListPopover: ViewModifier {
     func body(content: Content) -> some View {
         content
             .desktopPopover(isPresented: $isPresented, edge: edge, alignment: alignment) {
-                ModelList(thread: thread, agentName: agentName, agentDefault: nil, picking: picking) {
-                    isPresented = false
-                }
                 #if os(iOS)
-                    .presentationDetents([.medium, .large])
+                    PhoneChatModelSheet(thread: thread, agentName: agentName)
+                #else
+                    ModelList(thread: thread, agentName: agentName, agentDefault: nil, picking: picking) {
+                        isPresented = false
+                    }
+                    .task { await thread.loadModels() }
                 #endif
-                .task { await thread.loadModels() }
             }
             .modelPickingAlerts(picking, thread: thread)
     }

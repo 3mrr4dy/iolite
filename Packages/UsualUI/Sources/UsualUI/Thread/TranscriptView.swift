@@ -104,7 +104,12 @@ struct TranscriptView: View, @MainActor Equatable {
                 #endif
             },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads,
-            earlierAnchor: { window.firstID }
+            earlierAnchor: { window.firstID }, keepsPlace: { resumesAt != nil },
+            rested: { rest in
+                #if os(iOS)
+                    ReadingPlaces.shared.rested(rest, in: thread, items: thread.state.items)
+                #endif
+            }
         ) {
             if let banner = thread.banner {
                 NoticeLine(text: banner)
@@ -117,6 +122,9 @@ struct TranscriptView: View, @MainActor Equatable {
                 for: showsTools && tools.told.isEmpty
                     ? items
                     : items.filter { !$0.isHidden(showingTools: showsTools, keeping: kept, beside: tools.told) })
+            #if os(iOS)
+                let resumes = resumesAt
+            #endif
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
             ForEach(rows, id: \.id) { row in
@@ -131,6 +139,13 @@ struct TranscriptView: View, @MainActor Equatable {
                     }
                 }
                 .modifier(RowHighlight(ids: row.items.map { items[$0].map(\.id) } ?? []))
+                #if os(iOS)
+                    .modifier(
+                        ReportsRowPlace(
+                            row: row.message(in: items),
+                            resumesBelow: resumes?.row == row.id ? resumes?.below : nil,
+                            load: thread.transcriptLoad))
+                #endif
                 .growsIn(row.isVoiceCall(in: items))
                 .row(of: row.id)
             }
@@ -141,7 +156,10 @@ struct TranscriptView: View, @MainActor Equatable {
             }
         }
         .environment(\.waitingAsks, thread.waitingAsks)
-        .onAppear { window.hold(items) }
+        .onAppear {
+            window.hold(items)
+            reachPlace()
+        }
         .onDisappear {
             BuiltTranscripts.forget(thread.contactID)
             #if os(macOS)
@@ -188,6 +206,10 @@ struct TranscriptView: View, @MainActor Equatable {
         .onChange(of: items.isEmpty) { resetWindow() }
         .onChange(of: jump ?? returnJump, initial: true) { _, jump in
             guard let jump else { return }
+            #if os(iOS)
+                // Where you were before a search took you elsewhere isn't gone back to.
+                ReadingPlaces.shared.rested(.end, in: thread, items: items)
+            #endif
             target = jump.itemID
             targetLoad = thread.transcriptLoad
             goToTarget()
@@ -211,8 +233,24 @@ struct TranscriptView: View, @MainActor Equatable {
             }
         #else
             window.reset(items)
+            reachPlace()
         #endif
         goToTarget()
+    }
+
+    /// iPhone: the message this chat was left at, to open at or go back to after a load. New
+    /// replies and a jump come first: the chat opens at those.
+    private var resumesAt: (row: Int, below: CGFloat)? {
+        #if os(iOS)
+            guard jump == nil, returnJump == nil, thread.newLine == nil, thread.openingLine == nil else { return nil }
+            return ReadingPlaces.shared.place(in: thread, items: items)
+        #else
+            nil
+        #endif
+    }
+
+    private func reachPlace() {
+        if let resumesAt { window.reach(resumesAt.row, in: items) }
     }
 
     private func goToTarget() {
@@ -251,7 +289,9 @@ struct TranscriptView: View, @MainActor Equatable {
     private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
         guard jump == nil, returnJump == nil else { return nil }
         let edits = drafts?.edits(of: thread.contactID) ?? 0
-        guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
+        guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else {
+            return resumesAt.map { ConversationOpening.Spot(row: $0.row) }
+        }
         let lineID = line.itemID(in: items)
         #if os(macOS)
             // The shown-again report runs before SwiftUI hears the sight change, so the window
@@ -335,6 +375,13 @@ struct TranscriptView: View, @MainActor Equatable {
                 case .voiceCall = items[index].content
             else { return false }
             return true
+        }
+
+        /// The message it shows, if it's one a place in the chat can be kept by.
+        func message(in items: [TranscriptItem]) -> Int? {
+            guard case .item(let index, let id) = self, items.indices.contains(index), items[index].isLinkable
+            else { return nil }
+            return id
         }
 
         /// The items it shows.
@@ -445,13 +492,23 @@ struct TranscriptView: View, @MainActor Equatable {
                 spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
                 working: isLast ? working : nil,
                 isWriting: isLast && thread.state.isRunning,
-                used: tools.marks[item.id]
+                used: tools.marks[item.id], isNewest: isNewestReply(at: index, in: items)
             )
             .equatable()
             .transition(arrival(of: item))
             .accessibilityElement(children: .contain)
             .testFrame("item \(item.id)")
         }
+    }
+
+    /// iPhone: the finished reply you'd act on next, whose actions are spelled out under it. None
+    /// while the next one is being written.
+    private func isNewestReply(at index: Int, in items: [TranscriptItem]) -> Bool {
+        #if os(iOS)
+            !thread.state.isRunning && items[index].isReply && !items[(index + 1)...].contains(where: \.isReply)
+        #else
+            false
+        #endif
     }
 
     /// On the Mac the line of a session's work stands as near its answer as two messages that join;
@@ -486,14 +543,9 @@ struct TranscriptView: View, @MainActor Equatable {
         )
     }
 
-    /// On the Mac a session's answer shows as it's written. A Bot's reply shows whole when it's done.
-    private var streamsAnswer: Bool {
-        #if os(macOS)
-            thread.isWorkspaceSession
-        #else
-            false
-        #endif
-    }
+    /// Whether an answer shows as it's written, here for the Mac's `StreamedAnswer` and iPhone's
+    /// `PhoneLiveReply`. A Bot's on the Mac shows whole when it's done.
+    private var streamsAnswer: Bool { thread.showsWordsAsWritten }
 
     /// An answer you watched being written is there already: fading it in would blink.
     private func arrival(of item: TranscriptItem) -> AnyTransition {
@@ -521,9 +573,16 @@ struct TranscriptView: View, @MainActor Equatable {
                 }
             #endif
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
-            // iPhone has no working row: the line under the Bot's name says Working or Typing, and
-            // VoiceOver hears it there with the name. A row kept only for VoiceOver still took the
-            // stack's spacing, so the chat's end moved as a reply started.
+            #if os(iOS)
+                if thread.state.isRunning {
+                    let kept = keptFailures
+                    let told = tools.told
+                    let above = items.last { !$0.isHidden(showingTools: showsTools, keeping: kept, beside: told) }
+                    PhoneLiveReply(
+                        thread: thread, agentName: agentName, joinsAbove: above?.isReply == true,
+                        showsProgress: working != nil)
+                }
+            #endif
         }
     }
 
@@ -747,6 +806,8 @@ struct ItemView: View, Equatable {
     var isWriting = false
     /// The tools behind it, for a Bot's reply.
     var used: ReplyTools? = nil
+    /// iPhone: the chat's newest finished reply (`MessageRow.isNewest`).
+    var isNewest = false
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     #if os(macOS)
@@ -762,6 +823,7 @@ struct ItemView: View, Equatable {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
             && lhs.author == rhs.author && lhs.isWriting == rhs.isWriting && lhs.used == rhs.used
+            && lhs.isNewest == rhs.isNewest
     }
 
     var body: some View {
@@ -773,6 +835,10 @@ struct ItemView: View, Equatable {
             #if os(macOS)
                 // After a session's reply there's more, the room it leaves for its hover bar.
                 .fixedPadding(.top, Theme.rowRoom(joins: joinsAbove, bubbles: withBots, for: dynamicTypeSize))
+            #else
+                // What you say starts a new passage; the answer belongs to it, so it stands nearer.
+                .padding(
+                    .top, drawsBubble || joinsAbove ? 0 : item.isYours ? 24 : item.isReply ? Theme.turnSpacing : 0)
             #endif
             // Behind the row, not over it. A message is outlined round its bubble instead: a box
             // the column's width left a short one sitting at one end.
@@ -815,7 +881,8 @@ struct ItemView: View, Equatable {
         case .assistant(let text):
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
-                detectsText: !isWriting, isWriting: isWriting, used: used
+                detectsText: !isWriting, isWriting: isWriting, used: used, showsBar: !isWriting && !joinsBelow,
+                isNewest: isNewest
             ) {
                 let parts = MessageParts.stack(spacing: 8, endsWithCard: SplitReply.endsWithCard(text))
                 parts {
@@ -990,7 +1057,6 @@ struct UserBubbleContent: View {
                                     text: shown, ink: Theme.userBubbleInk, mine: true,
                                     highlight: foundWords.highlight
                                 )
-                                .naturalTextDirection()
                                 .messageFont()
                                 .tint(Theme.userBubbleInk)
                                 .detectedTextActions(found)
@@ -1015,7 +1081,11 @@ struct UserBubbleContent: View {
                     isMine: true, joinsAbove: joinsAbove, joinsBelow: joinsBelow, zoom: zoom),
                 yours: chatContact?.accent ?? Theme.userBubble)
         } else {
-            RoundedRectangle(cornerRadius: Theme.zoomed(18, for: zoom)).fill(Theme.userBubble)
+            #if os(iOS)
+                PhoneNote.shape(joinsAbove: joinsAbove).fill(Theme.userBubble)
+            #else
+                RoundedRectangle(cornerRadius: Theme.zoomed(18, for: zoom)).fill(Theme.userBubble)
+            #endif
         }
     }
 

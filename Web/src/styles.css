@@ -5,7 +5,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Usual Bot's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
+ * iolite's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
  * components pick them up. Keep the two in step: a colour changed on the Mac changes here too.
  * The light greys are a little warm, and the panes, bubbles and column are the web's own.
  * Near-black and off-white on purpose, never pure black or white text in dark mode.
@@ -40,6 +40,11 @@
   --field: #ffffff;
   --segment: #ffffff;
   --danger-fill: #c9291c;
+  /* What a swiped row uncovers. White words sit on all four, in light and dark alike. */
+  --swipe-read: var(--io-deep);
+  --swipe-hide: #5f5a54;
+  --swipe-snooze: #4b51c4;
+  --swipe-pin: #a9500b;
   --needs-you-fill: #fff1d6;
   --needs-you-ink: #8a5300;
   --new-line: var(--io-deep);
@@ -143,6 +148,15 @@
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
 }
 
+/* Until appearance.ts has run, follow the device: a dark start mustn't open on a white page. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance]) {
+    color-scheme: dark;
+    --window: #0e0e0e;
+    --ink: #f0f0f0;
+  }
+}
+
 @theme inline {
   --font-sans: 'WhatsApp Sans Arabic', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -189,6 +203,10 @@
   --color-field: var(--field);
   --color-segment: var(--segment);
   --color-danger-fill: var(--danger-fill);
+  --color-swipe-read: var(--swipe-read);
+  --color-swipe-hide: var(--swipe-hide);
+  --color-swipe-snooze: var(--swipe-snooze);
+  --color-swipe-pin: var(--swipe-pin);
   --color-needs-you-fill: var(--needs-you-fill);
   --color-needs-you-ink: var(--needs-you-ink);
   --color-new-line: var(--new-line);
@@ -340,8 +358,18 @@
   }
 }
 
+/* The keyboard's place. At half strength, as shadcn draws it, the ring is 2.3:1 on a light page;
+   it needs 3:1. A field with a problem keeps its own. */
+[class*='focus-visible:ring-ring/50']:focus-visible:not([aria-invalid='true']) {
+  --tw-ring-color: color-mix(in srgb, var(--ring) 80%, transparent);
+}
+
 /* More contrast asked for: flat fills and an edge you can see. */
 @media (prefers-contrast: more) {
+  :focus-visible:not([role='dialog'], [role='alertdialog'], [role='menu'], [role='group'], [role='log'], main) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
   :root {
     --bubble-stroke: var(--secondary-ink);
     --border: #8a847b;
@@ -357,8 +385,12 @@
     background-image: none;
   }
 }
-/* Forced colours drop fills and shadows, so a border draws the bubble. */
+/* Forced colours drop fills and shadows, so a border draws the bubble, and an outline the focus. */
 @media (forced-colors: active) {
+  :focus-visible:not([role='dialog'], [role='alertdialog'], [role='menu'], [role='group'], [role='log'], main) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
   .bubble-incoming,
   .message-text.bg-user-bubble {
     border: 1px solid CanvasText;
@@ -367,7 +399,7 @@
 
 /* An occluded Mac window can load a chat before the compositor starts its
    timeline. Never leave essential content on the transparent first frame. */
-:root[data-mac-occluded] :is(.session-pane, .session-tab, .session-fade, .chat-name-content, .card-settle, .row-rise, .activity-words, .activity-words-out, .activity-rows, .activity-step) {
+:root[data-mac-occluded] :is(.session-pane, .session-tab, .session-fade, .chat-name-content, .card-settle, .row-rise, .activity-words, .activity-words-out, .activity-rows, .activity-step, .activity-panel, .live-step, .live-step-mark) {
   animation-duration: 0s;
   animation-delay: 0s;
 }

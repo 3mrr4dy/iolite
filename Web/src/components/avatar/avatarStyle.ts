@@ -5,7 +5,7 @@
  * looks the same on every launch, on every device and in the Mac and iPhone apps.
  */
 
-/** The 50 Usual Bot characters, in catalogue order (`design/avatars`); each is `Avatars/avatar-<slug>.png`. */
+/** The 50 iolite characters, in catalogue order (`design/avatars`); each is `Avatars/avatar-<slug>.png`. */
 export const avatarCharacters = [
   'pip', 'mallow', 'rook', 'tinker', 'orbit', 'moss', 'quill', 'nori', 'pebble', 'zippy',
   'tempo', 'lumen', 'bento', 'fable', 'tally', 'echo', 'patch', 'sprocket', 'puddle', 'seal',

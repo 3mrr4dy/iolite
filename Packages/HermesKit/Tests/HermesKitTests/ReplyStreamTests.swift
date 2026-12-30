@@ -1,3 +1,5 @@
+import Observation
+import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -14,6 +16,24 @@ import Testing
         thread.apply(event("message.start"))
         thread.apply(event("message.delta", "Hello there."))
         #expect(!thread.streaming.wroteThisTurn)
+    }
+
+    /// Nothing draws the words of the reasoning, so more of them mustn't redraw the conversation.
+    @Test func moreReasoningIsKeptWithoutTellingTheConversation() {
+        let thread = ChatThread(contactID: "scout", channel: { nil })
+        thread.apply(event("message.start"))
+        thread.apply(event("reasoning.delta", "First"))
+        let told = Mutex(0)
+        withObservationTracking {
+            _ = thread.state
+        } onChange: {
+            told.withLock { $0 += 1 }
+        }
+        thread.apply(event("reasoning.delta", ", the logs."))
+        #expect(thread.state.live.thought == "First, the logs.")
+        #expect(told.withLock { $0 } == 0)
+        thread.apply(event("tool.start"))
+        #expect(told.withLock { $0 } == 1)
     }
 
     @Test func aTurnThatStreamedSaysSoUntilTheNext() {

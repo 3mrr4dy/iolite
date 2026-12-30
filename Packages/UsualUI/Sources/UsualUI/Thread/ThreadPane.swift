@@ -24,7 +24,7 @@ struct ThreadPane: View {
     /// rooms. On iPhone the box reaches a little wider than the messages, so the text has room.
     #if os(iOS)
         static let composerMargin: CGFloat = 12
-        static let contentMargin: CGFloat = 16
+        static let contentMargin: CGFloat = 20
     #else
         static let composerMargin: CGFloat = 20
         static let contentMargin: CGFloat = 20
@@ -49,6 +49,9 @@ struct ThreadPane: View {
         static let composerTopRoomUnderBars: CGFloat = 8
     #endif
 
+    #if os(iOS)
+        @Environment(\.newSession) private var newSession
+    #endif
     /// Files waiting to go with the next message.
     @State private var attachments: [Attachment] = []
     /// What a drop left out, under the message box.
@@ -174,6 +177,7 @@ struct ThreadPane: View {
                 #else
                     browserButton
                     computerButton
+                    newSessionButton
                     moreMenu
                 #endif
             } bottom: {
@@ -550,7 +554,7 @@ struct ThreadPane: View {
     /// `chatBars`'s actions show them.
     private var trailingButtons: Int {
         #if os(iOS)
-            (browser?.isAvailable == true ? 1 : 0) + (screen?.hasScreen == true ? 1 : 0) + 1
+            [showsBrowserButton, showsComputerButton, newSession != nil, true].count(where: \.self)
         #else
             0
         #endif
@@ -620,7 +624,35 @@ struct ThreadPane: View {
         /// so the bar doesn't show it as a button of its own. On the Mac they're in the Bot's
         /// profile, and in the name's menu.
         private var moreMenu: some View {
-            Menu("More", systemImage: "ellipsis") { moreItems }
+            Menu("More", systemImage: "ellipsis") {
+                if browser?.isAvailable == true || screen?.hasScreen == true {
+                    Section {
+                        if screen?.hasScreen == true {
+                            Button("Computer", systemImage: "display", action: openComputer)
+                        }
+                        if browser?.isAvailable == true {
+                            Button("Browser", systemImage: "globe") { showsBrowser = true }
+                        }
+                    }
+                }
+                moreItems
+            }
+        }
+
+        /// A fresh page from wherever you are, as in the chat apps people know.
+        @ViewBuilder private var newSessionButton: some View {
+            if let newSession {
+                Button("New Session", systemImage: "square.and.pencil", action: newSession)
+            }
+        }
+
+        /// In the bar only while the Bot is using them: otherwise they're in •••.
+        private var showsBrowserButton: Bool {
+            browser?.isAvailable == true && thread?.state.isUsingBrowser == true
+        }
+
+        private var showsComputerButton: Bool {
+            screen?.hasScreen == true && thread?.state.isUsingComputer == true
         }
     #endif
 
@@ -648,31 +680,25 @@ struct ThreadPane: View {
     }
 
     #if os(iOS)
-        /// Opens the agent's computer, full screen. A dot shows while the agent is using it. The
+        /// Opens the agent's computer, full screen, while the agent is using it. The
         /// Mac's is in the profile (`ChatActions`).
         @ViewBuilder private var computerButton: some View {
-            if let screen, screen.hasScreen {
-                let working = thread?.state.isUsingComputer == true
-                LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
+            if showsComputerButton {
+                LiveButton("Computer", systemImage: "display", working: true, action: openComputer)
                     .tip("Computer", hint: false)
-                    .accessibilityHint(
-                        working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
-                    )
+                    .accessibilityHint(Text("\(contact.name) is using its computer"))
                     .accessibilityLabel(Text("\(contact.name)'s Computer"))
 
             }
         }
 
         /// Opens the agent's browser, full screen, for an agent that browses with your real browser
-        /// profile. A dot shows while the agent is browsing.
+        /// profile, while it's browsing.
         @ViewBuilder private var browserButton: some View {
-            if let browser, browser.isAvailable {
-                let working = thread?.state.isUsingBrowser == true
-                LiveButton("Browser", systemImage: "globe", working: working) { showsBrowser = true }
+            if showsBrowserButton {
+                LiveButton("Browser", systemImage: "globe", working: true) { showsBrowser = true }
                     .tip("Browser", hint: false)
-                    .accessibilityHint(
-                        working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser")
-                    )
+                    .accessibilityHint(Text("\(contact.name) is browsing"))
                     .accessibilityLabel(Text("\(contact.name)'s Browser"))
 
             }
@@ -824,8 +850,30 @@ extension View {
     #endif
 }
 
+#if os(iOS)
+    extension View {
+        /// iPhone: the page itself behind the status bar and the name, solid, so the bar reads as the
+        /// head of the conversation and not as pieces floating over it. The messages fade out just
+        /// under it.
+        fileprivate func paperHeader() -> some View {
+            overlay(alignment: .top) {
+                // The pane's own colour gone clear: plain `.clear` greys the middle in light mode.
+                LinearGradient(colors: [Theme.pane, Theme.pane.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 12)
+                    // No height of its own, grown up through the safe area: measured with a reader,
+                    // the safe area came back empty and the words showed through the bar.
+                    .overlay(alignment: .top) {
+                        Theme.pane.ignoresSafeArea(.container, edges: .top).frame(height: 0)
+                    }
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+#endif
+
 /// The name at the top of a chat or room: avatar and name, which opens the profile or the room's
-/// details when there's an `action`, in a capsule. On iPhone it's the navigation bar's title item.
+/// details when there's an `action`, in a capsule on the Mac. On iPhone it's the navigation bar's title item.
 struct NamePill: View {
     let contact: Contact
     let members: [Contact]
@@ -847,8 +895,9 @@ struct NamePill: View {
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     /// iPhone: the room between the bar's buttons, which the pill never goes past.
     @Environment(\.namePillRoom) private var room
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the web's
+    /// On iPhone the bar's own height, its words straight on the page. On the Mac it's the web's
     /// capsule: a 23 pt avatar and the name, with a line under it only while there's something to
     /// say. A session there is its title alone, at the bar's left.
     struct Metrics {
@@ -860,7 +909,7 @@ struct NamePill: View {
         var leading: CGFloat
         var trailing: CGFloat
 
-        static let phone = Metrics(onPhone: true, nameSize: 17, leading: 6, trailing: 18)
+        static let phone = Metrics(onPhone: true, nameSize: 18, leading: 0, trailing: 8)
         static let mac = Metrics(
             onPhone: false, height: 41, avatar: 23, nameSize: 15, noteSize: 11, leading: 9, trailing: 16)
         static var here: Metrics { ComposerBar.onPhone ? phone : mac }
@@ -892,7 +941,7 @@ struct NamePill: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityShowsLargeContentViewer()
         .delayedLinkNote(note, into: $shownNote)
-        .animation(.smooth(duration: 0.2), value: line)
+        .animation(reduceMotion && metrics.onPhone ? nil : .smooth(duration: 0.2), value: line)
     }
 
     private var line: NameLine? {
@@ -920,15 +969,9 @@ struct NamePill: View {
                 .contentShape(Capsule())
                 .onHover { isHovered = $0 }
             #else
-                .contentShape(Capsule())
-                // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
-                // was hard to read over a dark bubble scrolling under it. It answers a press as a
-                // button. Behind the label, not around it: glass recolours what it holds, which turned
-                // the status dot a paler green with a lighter crescent where it caught the glass's
-                // light.
-                .background {
-                    Color.clear.glassEffect(action != nil ? .regular.interactive() : .regular, in: Capsule())
-                }
+                // No capsule: the page runs up behind the bar (`paperHeader`), so nothing scrolls
+                // through the words.
+                .contentShape(Rectangle())
             #endif
             .accessibilityElement(children: .combine)
             .testFrame("name")
@@ -975,13 +1018,8 @@ struct NamePill: View {
                     case .reply(let words, let since):
                         ReplyNameLine(words: words, since: since, size: metrics.noteSize)
                             .transition(.opacity)
-                    case nil:
-                        // On iPhone the line is always there for a Bot, so its name doesn't move as a
-                        // reply starts or ends. The Mac's name stands alone at rest.
-                        if metrics.onPhone, let idle = title == nil ? Self.idleWords(contact.kind) : contact.name {
-                            IdleNameLine(
-                                words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
-                        }
+                    // At rest the name stands alone: a line under it means something is happening.
+                    case nil: EmptyView()
                     }
                 }
             }
@@ -992,16 +1030,12 @@ struct NamePill: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.leading, isTitle ? 0 : contact.showsFace ? metrics.leading : 16)
+        .padding(.leading, isTitle ? 0 : contact.showsFace || metrics.onPhone ? metrics.leading : 16)
     }
 
     /// The Mac: a session's title, plain on the bar. With no `action` it's a menu's label.
     private var isTitle: Bool { title != nil && !metrics.onPhone }
 
-    /// iPhone's line at rest: a Bot is Online; a room's pill keeps its room for the name.
-    static func idleWords(_ kind: Contact.Kind) -> String? {
-        kind == .agent ? String(localized: "Online") : nil
-    }
 }
 
 #if os(macOS)
@@ -1096,7 +1130,8 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                         }
                 }
                 .navigationBarTitleDisplayMode(.inline)
-                // The system groups the actions in one glass capsule; the name brings its own.
+                .toolbarBackground(Theme.pane, for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
                 } action: {
@@ -1113,7 +1148,9 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                             .frame(width: room, alignment: .leading)
                     }
                     .sharedBackgroundVisibility(.hidden)
+                    // On the page, like the name: no glass between the bar and the conversation.
                     ToolbarItemGroup(placement: .topBarTrailing) { actions }
+                        .sharedBackgroundVisibility(.hidden)
                 }
                 .environment(\.boxLanding, boxLanding)
         #endif
@@ -1201,17 +1238,19 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
 
     #if os(iOS)
         /// The box is a bar the conversation scrolls under, softly blurred as in Grok's phone app,
-        /// on the pane's colour (`ComposerFloor`); the top edge fades into it under the name and
-        /// buttons. The bar's top `clearance` is the conversation's room above the fade.
+        /// on the pane's colour (`ComposerFloor`); the page covers it under the name and buttons
+        /// (`paperHeader`). The bar's top `clearance` is the conversation's room above the fade.
         private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             conversation
-                .topEdgeScrim()
+                .paperHeader()
                 .paneBar(edge: .bottom) {
                     bar.environment(\.keyboardUp, bottomInset > homeIndicator)
                         .composerFloor()
                         .padding(.top, ComposerFloor.clearance)
                 }
-                .softScrollEdges()
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                // The page covers the top; blurred as well, the first line under the bar was hard to read.
+                .scrollEdgeEffectHidden(true, for: .top)
         }
 
         /// iPhone: with the keyboard down the box reaches a little into the home indicator's area, so

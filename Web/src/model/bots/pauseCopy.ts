@@ -52,7 +52,7 @@ async function read(rpc: RPC, profile: string): Promise<Stored> {
   const list = await rpc.request<unknown>('profiles.list', { include_sessions: false })
   const rows = isObject(list) && Array.isArray(list.profiles) ? list.profiles : null
   const row = rows?.find((item: unknown) => isObject(item) && item.name === profile)
-  if (!isObject(row)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+  if (!isObject(row)) throw new Error('The gateway sent a response iolite doesn’t understand.')
   const revisions = row.ui_meta_revisions
   let revision: number | undefined
   if (isObject(revisions)) {

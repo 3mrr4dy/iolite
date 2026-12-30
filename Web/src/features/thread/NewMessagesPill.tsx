@@ -75,17 +75,17 @@ export function newMessagesText(count: number): string {
   return count === 1 ? '1 new message' : `${count} new messages`
 }
 
-/** Blue, as the NEW line: click it to go down to them, or its × to keep reading where you are. */
+/** In the NEW line's colour: click it to go down to them, or its × to keep reading where you are. */
 export function NewMessagesPill({ count, onJump, onDismiss }: { count: number; onJump: () => void; onDismiss: () => void }) {
   const text = newMessagesText(count)
   return (
-    <div role="group" aria-label={text} className="pointer-events-auto flex h-[26px] items-center rounded-full bg-new-pill text-primary-foreground shadow-float">
+    <div role="group" aria-label={text} className="pointer-events-auto flex h-[26px] items-center rounded-full bg-new-pill pointer-coarse:h-[34px] text-primary-foreground shadow-float">
       <button
         type="button"
         title="Jump to latest message"
         aria-label={`Jump to latest message, ${text}`}
         onClick={onJump}
-        className="flex h-full cursor-pointer items-center gap-1 rounded-l-full pr-1 pl-2.5 text-[12px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative flex h-full cursor-pointer items-center gap-1 rounded-l-full pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[5px] pr-1 pl-2.5 text-[12px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <ArrowDown className="size-3 stroke-[2.5]" aria-hidden="true" />
         {text}
@@ -95,7 +95,7 @@ export function NewMessagesPill({ count, onJump, onDismiss }: { count: number; o
         title="Dismiss"
         aria-label="Dismiss new messages"
         onClick={onDismiss}
-        className="flex h-full cursor-pointer items-center rounded-r-full pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative flex h-full cursor-pointer items-center rounded-r-full pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[5px] pr-2.5 pl-0.5 opacity-80 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <X className="size-3 stroke-[3]" aria-hidden="true" />
       </button>

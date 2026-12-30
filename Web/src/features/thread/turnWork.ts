@@ -4,6 +4,7 @@
  * it said stays a message, and the rest is behind a small mark beside the last one (ReplyTools.tsx).
  * Only those fold. What you wrote or approved, notices, errors, files and the answer keep their own rows.
  */
+import { macAction } from '@/features/thread/macActivity'
 import type { BotExchange } from '@/model/chat/botTalk'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
@@ -158,6 +159,17 @@ export interface WorkLine {
 /** For a session: "Worked for 2m 14s" when the time was measured, and what it did when it wasn't: dates in the history don't say when a turn began. */
 export function workLine(work: TurnWork, items: readonly TranscriptItem[]): WorkLine {
   const tools = usedTools(stepsOf(work, items))
+  // Only label the entire turn as Mac work when it involved no other services.
+  if (tools.length && tools.every(({ tool }) => macAction(tool))) {
+    const count = tools.reduce((total, tool) => total + tool.count, 0)
+    if (work.time || count > 1) {
+      const note = failedNote(tools.reduce((total, tool) => total + tool.failed, 0))
+      const label = count === 1 ? '1 Mac action' : `${count} Mac actions`
+      const title = work.time ? `${label} · ${shownSeconds(work.time.seconds)}` : label
+      const spoken = work.time ? `${label} in ${spokenSeconds(work.time.seconds)}` : label
+      return { title, note, spoken: note ? `${spoken}, ${note}` : spoken }
+    }
+  }
   if (work.time) {
     const note = failedNote(tools.reduce((sum, tool) => sum + tool.failed, 0))
     const spoken = `Worked for ${spokenSeconds(work.time.seconds)}`

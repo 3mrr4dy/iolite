@@ -157,7 +157,7 @@ final class CrashReportStore: @unchecked Sendable {
             format:
                 "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits)",
             timeZone: timeZone, calendar: Calendar(identifier: .gregorian))
-        return "Usual Bot crash report \(crashedAt.formatted(format)).json"
+        return "iolite crash report \(crashedAt.formatted(format)).json"
     }
 
     static func id(of data: Data) -> String {

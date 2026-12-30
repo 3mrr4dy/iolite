@@ -392,7 +392,7 @@ private struct TraySettings: View {
                                 .background(Circle().fill(Theme.bubble))
                                 .contentShape(Circle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.clickable)
                         .frame(width: 44, height: 44)
                         .accessibilityLabel(Text("Close"))
                     }

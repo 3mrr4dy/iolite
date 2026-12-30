@@ -7,13 +7,13 @@ import { ApiFailure } from '@/api'
 
 /** The words for the errors the link and the model raise themselves. */
 export const errorWords = {
-  invalidResponse: 'The gateway sent a response Usual Bot doesn’t understand.',
+  invalidResponse: 'The gateway sent a response iolite doesn’t understand.',
   signInRequired: 'Your sign-in expired. Sign in again.',
   timedOut: 'The gateway took too long to answer.',
   disconnected: 'The connection to the gateway closed.',
   notConnected: 'Not connected to the gateway. Try again once it’s back.',
-  serverUnreachable: 'Can’t reach the Usual Bot server. Check your connection.',
-  noNetwork: 'This device is offline. Usual Bot reconnects when the network is back.'
+  serverUnreachable: 'Can’t reach the iolite server. Check your connection.',
+  noNetwork: 'This device is offline. iolite reconnects when the network is back.'
 } as const
 
 /** A gateway as the words need it: its own name, and the address our server dials. */
@@ -58,9 +58,9 @@ export function isTimeout(error: unknown): boolean {
 export function unreachableWords(gateway: NamedGateway): string {
   const name = gateway.name || displayAddress(gateway.address)
   if (isTailnet(gateway.address)) {
-    return `Can’t reach ${name}. It’s a Tailscale address, so check that Tailscale is on and signed in where the Usual Bot server runs.`
+    return `Can’t reach ${name}. It’s a Tailscale address, so check that Tailscale is on and signed in where the iolite server runs.`
   }
-  return `Can’t reach ${name}. Check that it’s running and that the Usual Bot server can reach it.`
+  return `Can’t reach ${name}. Check that it’s running and that the iolite server can reach it.`
 }
 
 /** An error in words for the page. `gateway`, when known, makes "can't reach" specific. */

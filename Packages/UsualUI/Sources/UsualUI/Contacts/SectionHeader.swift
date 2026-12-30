@@ -64,11 +64,11 @@ struct SectionHeader<Actions: View>: View {
     private var label: some View {
         HStack(spacing: 8) {
             Text(verbatim: title)
-                .scaledFont(size: Self.titleSize, weight: Self.titleWeight)
-                .foregroundStyle(Theme.secondaryInk)
+                .scaledFont(size: Self.titleSize, weight: Self.titleWeight, design: SectionNameField.titleDesign)
+                .foregroundStyle(Self.titleInk)
                 .lineLimit(1, accessibility: 3)
             #if os(iOS)
-                // Grok's phone app: the arrow follows the name.
+                // The arrow follows the name.
                 chevron
             #endif
             Spacer(minLength: 0)
@@ -92,8 +92,8 @@ struct SectionHeader<Actions: View>: View {
             .zoomedFrame(minHeight: 30)
             .hoverHighlight(in: RoundedRectangle(cornerRadius: 10))
         #else
-            // The list's header insets place it.
-            .zoomedFrame(minHeight: 30)
+            // The list's insets place it.
+            .zoomedFrame(minHeight: 44)
         #endif
         .contentShape(RoundedRectangle(cornerRadius: 10))
     }
@@ -112,14 +112,15 @@ struct SectionHeader<Actions: View>: View {
     private static var titleWeight: Font.Weight? { SectionNameField.titleWeight }
 
     #if os(macOS)
+        private static var titleInk: Color { Theme.secondaryInk }
         private static var chevronSize: CGFloat { 10 }
         private static var chevronWeight: Font.Weight { .semibold }
         private static var chevronOpacity: Double { 1 }
     #else
-        // Grok's phone headings: larger, with a thin, quieter arrow.
-        private static var chevronSize: CGFloat { 13 }
-        private static var chevronWeight: Font.Weight { .regular }
-        private static var chevronOpacity: Double { 0.7 }
+        private static var titleInk: Color { Theme.ink }
+        private static var chevronSize: CGFloat { 12 }
+        private static var chevronWeight: Font.Weight { .semibold }
+        private static var chevronOpacity: Double { 1 }
     #endif
 
     /// With no pointer to hover, iPhone always shows it. Folded, it's the sign there's more.
@@ -173,7 +174,7 @@ struct SectionNameField: View {
         TextField(prompt, text: $draft, selection: $selection)
             .textFieldStyle(.plain)
             .textInputTint()
-            .scaledFont(size: Self.titleSize, weight: Self.titleWeight)
+            .scaledFont(size: Self.titleSize, weight: Self.titleWeight, design: Self.titleDesign)
             .foregroundStyle(Theme.ink)
             .focused($isFocused)
             #if os(iOS)
@@ -213,9 +214,11 @@ struct SectionNameField: View {
     #if os(macOS)
         static var titleSize: CGFloat { 12 }
         static var titleWeight: Font.Weight? { nil }
+        static var titleDesign: Font.Design? { nil }
     #else
         static var titleSize: CGFloat { 17 }
-        static var titleWeight: Font.Weight? { nil }
+        static var titleWeight: Font.Weight? { .semibold }
+        static var titleDesign: Font.Design? { .serif }
     #endif
 
     private static var menuCloseDelay: Int {

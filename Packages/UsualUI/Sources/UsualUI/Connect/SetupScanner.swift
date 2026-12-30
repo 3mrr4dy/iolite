@@ -26,7 +26,7 @@
                 VStack(spacing: 8) {
                     scanButton
                     if prominent {
-                        Text("On your Mac: Usual Bot › Add iPhone")
+                        Text("On your Mac: iolite › Add iPhone")
                             .scaledFont(size: 13)
                             .foregroundStyle(Theme.secondaryInk)
                             .multilineTextAlignment(.center)
@@ -46,7 +46,7 @@
                         scanning = false
                     }
                 }
-                .alert("Usual Bot Can't Use the Camera", isPresented: $cameraDenied) {
+                .alert("iolite Can't Use the Camera", isPresented: $cameraDenied) {
                     Button("Open Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                     }
@@ -57,7 +57,7 @@
                 .alert("The Camera Isn't Available", isPresented: $cameraUnavailable) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text("Usual Bot can't use the camera right now. Type the address instead.")
+                    Text("iolite can't use the camera right now. Type the address instead.")
                 }
             }
         }
@@ -140,7 +140,7 @@
         }
 
         private static var hint: String {
-            String(localized: "Point at the code in Usual Bot › Add iPhone on your Mac.")
+            String(localized: "Point at the code in iolite › Add iPhone on your Mac.")
         }
 
         private func read(_ payload: String) {

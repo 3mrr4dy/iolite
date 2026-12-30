@@ -17,13 +17,21 @@ struct ComposerGlyph: View {
     var ink: Color?
     @Environment(\.composerButtonSize) private var size
     @Environment(\.chatContact) private var contact
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var standard: Color {
+        #if os(iOS)
+            // Off, a filled key is an outline (`PhoneKeyStyle`), which its own ink wouldn't show on.
+            prominent ? (isEnabled ? Theme.primaryInk : Theme.secondaryInk) : Theme.ink
+        #else
+            prominent
+                ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk
+        #endif
+    }
 
     var body: some View {
         let side = size - ComposerGlass.inset * 2
-        let ink =
-            self.ink
-            ?? (prominent
-                ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk)
+        let ink = self.ink ?? standard
         Group {
             if spinning {
                 ProgressView().controlSize(.small).tint(ink)
@@ -34,16 +42,26 @@ struct ComposerGlyph: View {
             }
         }
         .frame(width: side, height: side)
+        #if os(iOS)
+            // Stop, while the microphone is on: a drawn key, apart from the bare ✕ that discards and
+            // the filled one that sends.
+            .overlay {
+                if systemImage == "stop.fill", !prominent {
+                    RoundedRectangle(cornerRadius: PhoneComposerMetrics.keyRadius, style: .continuous)
+                    .strokeBorder(Theme.ink.opacity(0.7), lineWidth: 1.5)
+                    .padding(-ComposerGlass.inset)
+                }
+            }
+        #endif
     }
 }
 
-/// The message box's round buttons. The prominent one, Send, Stop or a call, is in the Bot's colour,
-/// or ink in a room: on iPhone a tinted Liquid Glass circle, on the Mac a flat disc as on the web,
-/// since macOS draws tinted glass grey while its window isn't the one you're at. The rest are icons
-/// on a quiet disc, so each reads as a button beside the box's text: as bare icons they read as part
-/// of it.
+/// The message box's buttons. On the Mac the prominent one, Send, Stop or a call, is a flat disc in
+/// the Bot's colour, or ink in a room, as on the web: macOS draws tinted glass grey while its window
+/// isn't the one you're at. The rest are icons on a quiet disc, so each reads as a button beside the
+/// box's text: as bare icons they read as part of it. On iPhone they're `PhoneKeyStyle`'s keys.
 struct ComposerGlass: ViewModifier {
-    /// What the glass style draws around a label, so a button comes out `composerButtonSize` across.
+    /// What the button's style draws around a label, so a button comes out `composerButtonSize` across.
     #if os(iOS)
         static let inset: CGFloat = 7
     #else
@@ -62,19 +80,13 @@ struct ComposerGlass: ViewModifier {
             content.buttonStyle(
                 BareButtonStyle(inset: Self.inset, filled: !bare, fill: prominent ? fill ?? main : fill))
         #else
-            if prominent {
-                content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary)
-                    .buttonBorderShape(.circle)
-            } else {
-                content.buttonStyle(BareButtonStyle(inset: Self.inset, filled: true, fill: fill))
-            }
+            content.buttonStyle(PhoneKeyStyle(fill: prominent ? fill ?? Theme.primary : fill))
         #endif
     }
 }
 
 extension View {
-    /// A round button in the message box: in the Bot's colour if `prominent` (Send, Stop, a call),
-    /// an icon on a quiet disc otherwise.
+    /// A button in the message box: filled if `prominent` (Send, Stop, a call), quiet otherwise.
     func composerGlass(prominent: Bool = false, fill: Color? = nil, bare: Bool = false) -> some View {
         modifier(ComposerGlass(prominent: prominent, fill: fill, bare: bare))
     }

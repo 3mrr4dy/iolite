@@ -165,7 +165,7 @@ function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Ext
         </>
       )
     case 'other':
-      return <Note text="Usual Bot can’t show this kind of file. Download it to open it in another app." />
+      return <Note text="iolite can’t show this kind of file. Download it to open it in another app." />
   }
 }
 

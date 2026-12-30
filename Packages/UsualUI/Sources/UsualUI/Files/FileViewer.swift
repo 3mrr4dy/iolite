@@ -225,7 +225,7 @@ struct FileViewer: View {
                 let url = try await localCopy()
                 copy = url
                 guard let document = PDFDocument(url: url) else {
-                    phase = .failed(String(localized: "Usual Bot can't open this PDF. You can still share it."))
+                    phase = .failed(String(localized: "iolite can't open this PDF. You can still share it."))
                     return
                 }
                 guard !document.isLocked else {
@@ -238,7 +238,7 @@ struct FileViewer: View {
                 let data = try await bytes()
                 copy = MediaLoading.temporaryFile(data, name: file.name)
                 guard let image = await MediaLoading.image(data, maxPixels: 4096) else {
-                    phase = .failed(String(localized: "Usual Bot can't show this image."))
+                    phase = .failed(String(localized: "iolite can't show this image."))
                     return
                 }
                 phase = .image(image)

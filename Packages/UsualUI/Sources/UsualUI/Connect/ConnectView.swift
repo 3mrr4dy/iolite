@@ -213,7 +213,7 @@ struct ConnectView<Options: View>: View {
                 cancelButton.frame(maxWidth: .infinity, alignment: .leading)
             }
             if !typing {
-                HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
+                IoMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
             }
             Text(isAdding ? "Add a Gateway" : "Find your Hermes")
                 .scaledFont(size: 22, weight: .semibold)
@@ -364,27 +364,13 @@ struct ConnectNote {
     var link: (title: LocalizedStringKey, url: URL)?
 }
 
-/// The app's mark, without a background: Io on iPhone, the Hermes doodle on the Mac.
-struct HermesMark: View {
-    var body: some View {
-        #if os(iOS)
-            IoMark()
-        #else
-            (AvatarArt.resource("hermes-mark") ?? Image(systemName: "person.crop.circle"))
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .accessibilityHidden(true)
-        #endif
-    }
-}
-
 /// What shows while the app reads the saved sign-in at launch: the mark on the window colour,
-/// where the iPhone launch screen put it, so launching looks like one still picture.
+/// where the iPhone launch screen put it, so launching looks like one still picture. That one is
+/// always 120 pt, so this doesn't grow with the zoom either.
 struct SplashView: View {
     var body: some View {
-        HermesMark()
-            .zoomedFrame(width: 120, height: 120)
+        IoLaunchMark()
+            .frame(width: 120, height: 120)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.window)
             .ignoresSafeArea()

@@ -67,7 +67,7 @@ export function StepList({ steps }: { steps: readonly ToolStep[] }) {
   )
 }
 
-const moreButton =
+export const moreButton =
   'relative w-fit cursor-pointer rounded-md text-[12px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:py-2 pointer-coarse:before:absolute pointer-coarse:before:-inset-y-1.5 pointer-coarse:before:inset-x-0'
 
 /** Longer than these, a step's text may not fit the lines it gets on a phone, so it can be opened. */

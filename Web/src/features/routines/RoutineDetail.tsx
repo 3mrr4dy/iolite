@@ -228,7 +228,7 @@ function Overview({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-danger text-on-color hover:bg-danger/90" onClick={() => void remove()}>
+            <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={() => void remove()}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

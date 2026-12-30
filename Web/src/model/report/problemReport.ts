@@ -7,6 +7,7 @@
  *
  * The web takes no screenshot: a page can't capture its own window without asking for the screen.
  */
+import { projectURL } from '@/lib/project'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { parseGatewayStatus } from '@/model/gatewayStatus'
@@ -24,7 +25,7 @@ export interface ReportSection {
 }
 
 export interface ProblemReport {
-  /** "Usual Bot for the web 0.7.0 (202612060217)". */
+  /** "iolite for the web 0.7.0 (202612060217)". */
   app: string
   /** "Chrome on Mac, in a tab, wide layout": a kind of browser, not this one. */
   browser: string
@@ -39,7 +40,7 @@ export interface ProblemReport {
 }
 
 /** Where the repository takes issues. */
-export const issuesURL = 'https://github.com/usual-labs/usual-bot/issues/new'
+export const issuesURL = `${projectURL}/issues/new`
 /** Browsers and GitHub turn away longer links. */
 const issueURLLimit = 7000
 
@@ -97,7 +98,7 @@ export function reportIssue(report: ProblemReport, whatHappened: string): { url:
     const url = issueURL(title, reportText(report, whatHappened, dropped))
     if (url) return { url, carriesReport: true }
   }
-  const paste = 'The report was too long for a link. Usual Bot copied it: paste it here, and read it before you submit.'
+  const paste = 'The report was too long for a link. iolite copied it: paste it here, and read it before you submit.'
   return { url: issueURL(title, paste) ?? issuesURL, carriesReport: false }
 }
 
@@ -192,7 +193,7 @@ export function problemReport(app: AppModel, code: ErrorCode | null, options: { 
   const build = app.info.build
   const gateway = app.showsConnect ? null : app.active
   return {
-    app: `Usual Bot for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
+    app: `iolite for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
     browser: browserLine(),
     gateway: gateway ? gatewayLines(gateway, gateway.isDemo ? '0.23.6' : (options.version ?? gateway.details?.version ?? null)) : null,
     connection: connectionLine(gateway, now),

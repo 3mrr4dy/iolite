@@ -97,7 +97,7 @@ export class MCPServerList extends Observable {
     this.refreshing = true
     try {
       const listing = await http<unknown>(this.path('/api/mcp/servers'))
-      if (!isObject(listing) || !Array.isArray(listing.servers)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+      if (!isObject(listing) || !Array.isArray(listing.servers)) throw new Error('The gateway sent a response iolite doesn’t understand.')
       const loaded = listing.servers.map(parseServer).filter((server): server is MCPServer => server !== null)
       if (JSON.stringify(loaded) !== JSON.stringify(this.servers)) this.servers = loaded
       this.phase = 'ready'
@@ -194,7 +194,7 @@ export class MCPServerList extends Observable {
     if (!http) return
     try {
       const listing = await http<unknown>(this.path('/api/mcp/catalog'))
-      if (!isObject(listing) || !Array.isArray(listing.entries)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+      if (!isObject(listing) || !Array.isArray(listing.entries)) throw new Error('The gateway sent a response iolite doesn’t understand.')
       this.catalog = listing.entries.map(parseCatalogEntry).filter((entry): entry is MCPCatalogEntry => entry !== null)
       // 1.0 keeps the route for old clients and always answers an empty list.
       this.catalogRemoved = this.catalog.length === 0

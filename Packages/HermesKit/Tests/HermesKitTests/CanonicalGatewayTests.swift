@@ -123,6 +123,51 @@ struct CanonicalGatewayTests {
         #expect(submitted["surface"] == nil)
     }
 
+    @Test(arguments: [false, true])
+    func anUnconfirmedApprovalDoesNotGrantAccess(disconnected: Bool) async throws {
+        let recording = try RecordedGatewayTests.Recording("canonical-approval")
+        let (channel, gateway) = try await connect(recording)
+        let thread = ChatThread(contactID: "scout", channel: { channel })
+        let routing = route(channel, to: thread)
+        defer { routing.forEach { $0.cancel() } }
+
+        thread.open(knownID: "local-chat", dialect: .canonical)
+        _ = try await gateway.answer(0, method: "session.resume", result: recording.result(of: "session.resume"))
+        try await waitUntilOnMain { thread.isAttached }
+        let question = try #require(recording.params(of: "prompt.submit")["text"]?.stringValue)
+        thread.send(question)
+        _ = try await gateway.answer(1, method: "prompt.submit", result: recording.result(of: "prompt.submit"))
+
+        let events = try recording.events(after: "prompt.submit")
+        let asking = try #require(events.firstIndex { $0["params"]?["type"] == "approval.request" })
+        for frame in events[...asking] { try gateway.socket.deliver(frame) }
+        try await waitUntilOnMain { !thread.approvals.isEmpty }
+        let approval = try #require(thread.approvals.first)
+        let decision = try #require(thread.answer(approval, with: .session))
+        try await waitUntil { gateway.socket.sent.count == 3 }
+        #expect(thread.answer(approval, with: .session) == nil)
+        #expect(thread.allowedInChat.isEmpty)
+        if disconnected {
+            gateway.socket.close()
+            guard case .failed = await decision.value else {
+                Issue.record("The disconnected gateway never acknowledged this answer")
+                return
+            }
+        } else {
+            _ = try await gateway.answer(2, method: "approval.respond", result: ["status": "already_resolved"])
+            #expect(await decision.value == .settled)
+        }
+        #expect(thread.allowedInChat.isEmpty)
+        #expect(
+            !thread.state.items.contains {
+                if case .approvals = $0.content { return true }; return false
+            })
+        guard case .notice = thread.state.items.last?.content else {
+            Issue.record("The chat must explain why it could not confirm the answer")
+            return
+        }
+    }
+
     @Test func anApprovalAskedAsAnEventIsAnsweredOnTheGateway() async throws {
         let recording = try RecordedGatewayTests.Recording("canonical-approval")
         let (channel, gateway) = try await connect(recording)
@@ -145,13 +190,14 @@ struct CanonicalGatewayTests {
         #expect(approval.command == "rm -rf /tmp/usualbot-fixture-none")
         #expect(thread.activity == .needsYou)
 
-        thread.answer(approval, with: .deny)
+        let decision = try #require(thread.answer(approval, with: .deny))
         try await waitUntil { gateway.socket.sent.count == 3 }
         // Exactly what the gateway took when this was recorded: no reply-to-request frame.
         #expect(gateway.socket.sent[2]["method"] == "approval.respond")
         #expect(gateway.socket.sent[2]["params"] == (try recording.params(of: "approval.respond")))
         _ = try await gateway.answer(2, method: "approval.respond", result: recording.result(of: "approval.respond"))
 
+        #expect(await decision.value == .done)
         for frame in events[(asking + 1)...] { try gateway.socket.deliver(frame) }
         try await waitUntilOnMain { !thread.state.isRunning }
         #expect(thread.approvals.isEmpty)

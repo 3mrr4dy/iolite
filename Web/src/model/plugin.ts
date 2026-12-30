@@ -3,7 +3,7 @@
  * (`refresh`, `settings(on:)`, `pluginVersion`, `needsUpdate`, `tagsGateway`).
  *
  * The `usual-bot` plugin (`Integrations/usual-bot`): push, a Bot's browser, and telling a Bot in the
- * app's chats that it's talking through Usual Bot. Before 0.6.0 it was two plugins, `usual-push`
+ * app's chats that it's talking through iolite. Before 0.6.0 it was two plugins, `usual-push`
  * and `usual-browser`, and a gateway that hasn't updated still answers under their names. This
  * reads which one the gateway runs; registering this browser for notifications builds on it.
  */
@@ -75,7 +75,7 @@ export async function installPlugin(rpc: RPC, profiles: string[], onProfile?: (r
   return restart
 }
 
-/** Tells the plugin the app opened this chat, so its Bot hears it's talking through Usual Bot. An older plugin has no such route. */
+/** Tells the plugin the app opened this chat, so its Bot hears it's talking through iolite. An older plugin has no such route. */
 export async function noteChat(http: GatewayHTTP, sessionId: string): Promise<void> {
   await http(`${UsualPlugin.path}/chats/${encodeURIComponent(sessionId)}`, { method: 'PUT' }).catch(() => undefined)
 }

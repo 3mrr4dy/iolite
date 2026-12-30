@@ -24,7 +24,7 @@ extension GatewayError: LocalizedError {
         case .http(let status, let message):
             return message.map { "\($0) (HTTP \(status))" } ?? String(localized: "The gateway answered HTTP \(status).")
         case .invalidResponse:
-            return String(localized: "The gateway sent a response Usual Bot doesn't understand.")
+            return String(localized: "The gateway sent a response iolite doesn't understand.")
         case .signInUnsupported:
             return String(localized: "This gateway has no browser sign-in. Update Hermes.")
         case .signInRequired:

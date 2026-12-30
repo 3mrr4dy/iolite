@@ -201,7 +201,7 @@
                     ProgressView().controlSize(.small)
                 case .noPlugin:
                     note(
-                        "The usual-bot plugin needs an update for a shell.",
+                        "The iolite plugin needs an update for a shell.",
                         detail: "Update it in Plugins, the puzzle piece in the sidebar, then restart the gateway.")
                 case .sandboxed(let backend):
                     note(

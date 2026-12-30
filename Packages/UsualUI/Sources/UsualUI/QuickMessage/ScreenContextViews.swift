@@ -267,12 +267,12 @@
             case .screenRecording:
                 String(
                     localized:
-                        "macOS will ask to let Usual Bot record the screen. It only takes a picture when you ask."
+                        "macOS will ask to let iolite record the screen. It only takes a picture when you ask."
                 )
             case .accessibility:
                 String(
                     localized:
-                        "macOS will ask to let Usual Bot use Accessibility. It reads the selection only when you ask."
+                        "macOS will ask to let iolite use Accessibility. It reads the selection only when you ask."
                 )
             }
         }
@@ -282,12 +282,12 @@
             case .screenRecording:
                 String(
                     localized:
-                        "Turn on Screen Recording for Usual Bot, then try again."
+                        "Turn on Screen Recording for iolite, then try again."
                 )
             case .accessibility:
                 String(
                     localized:
-                        "Turn on Accessibility for Usual Bot, then try again."
+                        "Turn on Accessibility for iolite, then try again."
                 )
             }
         }

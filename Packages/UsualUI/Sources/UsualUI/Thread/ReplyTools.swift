@@ -160,11 +160,12 @@ struct ReplyToolsIndex: Equatable {
             uniquingKeysWith: { first, _ in first })
         func finish(_ turn: Range<Int>) {
             var turn = turn
-            if isRunning, turn.upperBound > turnStart {
+            // The last one also while nothing of the running turn has come since the chat was opened.
+            if isRunning, turn.upperBound > turnStart || turn.upperBound == items.count {
                 // A chat opened while its turn runs has the turn's first part from history. It's a
                 // finished turn's when it ends in words.
                 guard turn.lowerBound < turnStart else { return }
-                turn = turn.lowerBound..<turnStart
+                turn = turn.lowerBound..<min(turn.upperBound, turnStart)
                 guard items[turn].last(where: { $0.isStep || $0.isSaid })?.isSaid == true else { return }
             }
             add(items[turn], times: times, showsTools: showsTools, isSession: isSession)

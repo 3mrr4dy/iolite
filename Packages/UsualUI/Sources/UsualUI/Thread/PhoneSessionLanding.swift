@@ -2,9 +2,9 @@
     import HermesKit
     import SwiftUI
 
-    /// New Session on iPhone: the tool profile in the navigation bar, one quiet
-    /// line in the empty space, and at the bottom the message box, as in any chat, under the model the
-    /// session will run on. Nothing is made on the gateway until the first message goes
+    /// New Session on iPhone: the Bot it's with in the navigation bar, what you could go back to
+    /// (`PhoneWelcome`), and under that the message box, as in any chat, with the model the session
+    /// will run on. Nothing is made on the gateway until the first message goes
     /// (`AppModel.startSession`); then `open` is told the new session.
     struct PhoneSessionLanding: View {
         let model: AppModel
@@ -19,11 +19,9 @@
         /// page opens when it's back.
         @State private var awaitsSession = false
         @State private var isShown = false
-        /// The question has come in.
-        @State private var hasArrived = false
         @State private var showsModels = false
         @Environment(\.drafts) private var drafts
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.searchConversations) private var search
 
         init(
             model: AppModel, contact: Contact, thread: ChatThread, open: @escaping (Contact.ID) -> Void
@@ -84,18 +82,19 @@
 
         private var page: some View {
             scene
-                .chatBars(chat: contact.id) {
+                .chatBars(chat: contact.id, trailingButtons: search == nil ? 0 : 1) {
                     PhoneSessionBotMenu(model: model, contact: contact, isStarting: isStarting)
+                } actions: {
+                    if let search { PhoneSearchButton(action: search) }
                 } bottom: {
                     VStack(spacing: 0) {
                         status
-                        PhoneStartModelButton(settings: settings, saved: contact.details?.model) {
-                            showsModels = true
-                        }
-                        .disabled(isStarting)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, 8)
                         composer
+                            .environment(
+                                \.phoneModelChip,
+                                PhoneModelChip(
+                                    source: .start(settings, saved: contact.details?.model) { showsModels = true },
+                                    isFixed: isStarting))
                     }
                     .inConversationColumn(margin: ThreadPane.composerMargin)
                     .animation(.smooth(duration: 0.2), value: isStarting)
@@ -144,16 +143,20 @@
             return true
         }
 
-        // MARK: - The empty space
+        // MARK: - Over the message box
 
         private var scene: some View {
             GeometryReader { space in
                 ScrollView {
-                    greeting
-                        .padding(.horizontal, 32)
-                        .padding(.vertical, 24)
-                        // The middle of what the bars and the keyboard leave.
-                        .frame(maxWidth: .infinity, minHeight: space.size.height)
+                    PhoneWelcome(
+                        model: model, bot: contact, isStarting: isStarting,
+                        room: space.size.height - 2 * Self.sceneInset, open: open
+                    )
+                    .padding(.vertical, Self.sceneInset)
+                    // Keep the most recent rows within reach, with some air before the input.
+                    .frame(
+                        maxWidth: .infinity, minHeight: space.size.height,
+                        alignment: Alignment(horizontal: .center, vertical: .center))
                 }
                 .scrollBounceBehavior(.always)
                 .scrollDismissesKeyboard(.interactively)
@@ -161,29 +164,7 @@
             }
         }
 
-        /// Keep sessions neutral. The profile in the bar supplies the tools.
-        private var greeting: some View {
-            VStack(spacing: 14) {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 28, weight: .regular))
-                    .foregroundStyle(Theme.secondaryInk)
-                    .accessibilityHidden(true)
-                Text("What are you working on?")
-                    .scaledFont(size: 22, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            // It steps back while its session is made.
-            .opacity(hasArrived ? (isStarting ? 0.45 : 1) : 0)
-            .scaleEffect(hasArrived || reduceMotion ? 1 : 0.96)
-            .offset(y: hasArrived || reduceMotion ? 0 : 8)
-            .animation(.smooth(duration: 0.25), value: isStarting)
-            .onAppear {
-                withAnimation(.smooth(duration: 0.45)) { hasArrived = true }
-            }
-        }
+        private static let sceneInset: CGFloat = 12
 
         // MARK: - The message box
 
@@ -256,97 +237,6 @@
         private var problem: String? {
             guard !isStarting, case .notice(let words)? = thread.state.items.last?.content else { return nil }
             return words
-        }
-    }
-
-    /// Which Bot a new session is with, where a chat has its name. With one Bot it's only the name.
-    private struct PhoneSessionBotMenu: View {
-        let model: AppModel
-        let contact: Contact
-        let isStarting: Bool
-        @Environment(\.namePillRoom) private var room
-
-        private var bots: [Contact] {
-            model.contacts.filter { $0.kind == .agent }.sorted(by: Contact.rosterOrder)
-        }
-
-        var body: some View {
-            let bots = bots
-            Group {
-                if bots.count > 1 {
-                    Menu {
-                        Picker("Tool profile", selection: choice(among: bots)) {
-                            ForEach(bots) { bot in
-                                row(bot).tag(Self.profile(bot))
-                            }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        pill(choosable: true)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isStarting)
-                    .accessibilityLabel(Text("Tool profile: \(contact.name)"))
-                    .accessibilityHint(Text("Choose the tools and permissions for this session"))
-                } else {
-                    pill(choosable: false)
-                        .accessibilityElement(children: .combine)
-                }
-            }
-            // As the chats' own names, which share the bar with fixed buttons (`NamePill`).
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        }
-
-        /// Each Bot keeps its own unsent words and files.
-        @ViewBuilder private func row(_ bot: Contact) -> some View {
-            Text(verbatim: bot.name)
-            if Self.profile(bot) != model.newSessionProfile, model.hasNewSessionDraft(with: bot) {
-                Text("Draft")
-            } else if let name = Self.modelName(bot) {
-                Text(verbatim: name)
-            }
-        }
-
-        private func choice(among bots: [Contact]) -> Binding<String> {
-            Binding(
-                get: { model.newSessionProfile },
-                set: { profile in
-                    guard profile != model.newSessionProfile,
-                        let bot = bots.first(where: { Self.profile($0) == profile })
-                    else { return }
-                    model.chooseSessionBot(bot)
-                })
-        }
-
-        private func pill(choosable: Bool) -> some View {
-            UpToWidth(maximum: room ?? .infinity) {
-                HStack(spacing: 6) {
-                    Text(verbatim: contact.name)
-                        .scaledFont(size: 16, weight: .semibold)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    if choosable {
-                        Image(systemName: "chevron.down")
-                            .scaledFont(size: 11, weight: .semibold)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .zoomedFrame(height: 44)
-            }
-            .contentShape(Capsule())
-            // Behind the label, as in `NamePill`: glass recolours what it holds.
-            .background {
-                Color.clear.glassEffect(choosable ? .regular.interactive() : .regular, in: Capsule())
-            }
-        }
-
-        private static func profile(_ bot: Contact) -> String { bot.details?.profile ?? bot.id }
-
-        private static func modelName(_ bot: Contact) -> String? {
-            guard let name = bot.details?.model, !name.isEmpty else { return nil }
-            return ModelControls.short(name)
         }
     }
 #endif

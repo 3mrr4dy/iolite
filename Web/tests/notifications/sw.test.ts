@@ -150,7 +150,7 @@ describe('notificationFor', () => {
   it('says which gateway with two, as the Mac’s subtitle does', () => {
     const { api } = worker()
     expect(api.notificationFor({ title: 'Forge', body: 'Done.' }, 'gw', { gw: 'Work', other: 'Home' }).options.body).toBe('Work · Done.')
-    expect(api.notificationFor({}, null, {}).title).toBe('Usual Bot')
+    expect(api.notificationFor({}, null, {}).title).toBe('iolite')
   })
 })
 
@@ -195,7 +195,7 @@ describe('onPush', () => {
   it('shows a push that isn’t JSON as its text', async () => {
     const { api, shown } = worker()
     await api.onPush({ data: { json: () => JSON.parse('not json'), text: () => 'Hello' } })
-    expect(shown[0]).toMatchObject({ title: 'Usual Bot', options: { body: 'Hello' } })
+    expect(shown[0]).toMatchObject({ title: 'iolite', options: { body: 'Hello' } })
   })
 })
 

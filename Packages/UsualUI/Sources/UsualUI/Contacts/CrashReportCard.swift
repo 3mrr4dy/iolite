@@ -35,7 +35,7 @@ struct CrashReportCard: View {
     #if os(iOS)
         private var phoneCard: some View {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Usual Bot quit unexpectedly")
+                Text("iolite quit unexpectedly")
                     .scaledFont(size: 17, weight: .semibold)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -52,7 +52,7 @@ struct CrashReportCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 18))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Usual Bot quit unexpectedly. A report is ready."))
+            .accessibilityLabel(Text("iolite quit unexpectedly. A report is ready."))
             .accessibilityAction(named: Text("Share Report"), share)
             .accessibilityAction(named: Text("Not Now"), notNow)
             .onAppear(perform: appeared)
@@ -90,7 +90,7 @@ struct CrashReportCard: View {
     #if os(macOS)
         private var macCard: some View {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Usual Bot quit unexpectedly")
+                Text("iolite quit unexpectedly")
                     .scaledFont(size: 13, weight: .semibold)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct CrashReportCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.selection, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text("Usual Bot quit unexpectedly. A report is ready."))
+            .accessibilityLabel(Text("iolite quit unexpectedly. A report is ready."))
             .accessibilityAction(named: Text("Share Report"), share)
             .accessibilityAction(named: Text("Not Now"), notNow)
             .onAppear(perform: appeared)

@@ -20,7 +20,7 @@ struct ComputerAskCard: View {
                 Button(action: openScreen) {
                     ScreenStill(screen: screen, height: 72).zoomedFrame(width: 116)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.clickable)
                 .clickable()
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {

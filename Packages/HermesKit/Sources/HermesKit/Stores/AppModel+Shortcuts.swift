@@ -22,9 +22,9 @@ public enum ShortcutProblem: Error, Equatable, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .signedOut:
-            String(localized: "Usual Bot isn't signed in. Open it and sign in, then try again.")
+            String(localized: "iolite isn't signed in. Open it and sign in, then try again.")
         case .offline(let reason):
-            String(localized: "Usual Bot couldn't reach your gateway, so nothing was sent. \(reason)")
+            String(localized: "iolite couldn't reach your gateway, so nothing was sent. \(reason)")
         case .noSuchChat:
             String(localized: "That Bot or room isn't on this gateway any more. Choose another one.")
         case .notABot(let name):

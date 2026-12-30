@@ -43,7 +43,7 @@ describe('alertWords', () => {
 
   it('keeps what was said out with previews off', () => {
     const words = alertWords(alert('needsYou', { preview: 'Can I delete the old backups?' }), forge, false)
-    expect(words.body).toBe('Open Usual Bot to answer.')
+    expect(words.body).toBe('Open iolite to answer.')
     expect(words.body).not.toContain('backups')
   })
 
@@ -79,11 +79,11 @@ describe('the count', () => {
   })
 
   it('leads the title with the count and what waits on you', () => {
-    expect(badgedTitle('Usual Bot', 0)).toBe('Usual Bot')
-    expect(badgedTitle('Usual Bot', 120)).toBe('(99+) Usual Bot')
-    expect(composeTitle('Forge – Usual Bot', 2, 'Scribe needs you')).toBe('(2) Scribe needs you · Forge – Usual Bot')
-    expect(composeTitle('Forge – Usual Bot', 4, '3 waiting on you')).toBe('(4) 3 waiting on you · Forge – Usual Bot')
-    expect(composeTitle('Forge – Usual Bot', 0, null)).toBe('Forge – Usual Bot')
+    expect(badgedTitle('iolite', 0)).toBe('iolite')
+    expect(badgedTitle('iolite', 120)).toBe('(99+) iolite')
+    expect(composeTitle('Forge – iolite', 2, 'Scribe needs you')).toBe('(2) Scribe needs you · Forge – iolite')
+    expect(composeTitle('Forge – iolite', 4, '3 waiting on you')).toBe('(4) 3 waiting on you · Forge – iolite')
+    expect(composeTitle('Forge – iolite', 0, null)).toBe('Forge – iolite')
   })
 })
 

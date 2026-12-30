@@ -126,7 +126,7 @@ import SwiftUI
                     MainActor.assumeIsolated {
                         self?.stopEarly(
                             String(
-                                localized: "Stopped when Usual Bot left the screen. The recording is kept."))
+                                localized: "Stopped when iolite left the screen. The recording is kept."))
                     }
                 },
             ]

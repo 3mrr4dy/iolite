@@ -75,14 +75,14 @@ enum NeedsYou {
         switch row {
         case .pluginMissing(let profiles):
             if profiles.isEmpty || profiles.contains("default") {
-                return String(localized: "No Usual Bot plugin")
+                return String(localized: "No iolite plugin")
             }
             if profiles.count == 1 { return String(localized: "No plugin in \(bot(profiles[0]))") }
             return String(localized: "No plugin in \(profiles.count) Bots")
         case .pluginBroken:
             return String(localized: "Plugin broken")
         case .usualPluginUpdate:
-            return String(localized: "Usual Bot plugin")
+            return String(localized: "iolite plugin")
         case .pluginRestart(let away):
             return away
                 ? String(localized: "Notifications think you're away")
@@ -143,7 +143,7 @@ enum NeedsYou {
             return [
                 String(
                     localized:
-                        "The Usual Bot plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
+                        "The iolite plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
                 ),
                 BotRestart.askForIt,
             ].joined(separator: " ")
@@ -151,7 +151,7 @@ enum NeedsYou {
             return [
                 String(
                     localized:
-                        "Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
+                        "Update the iolite plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
                 ),
                 BotRestart.askForIt,
             ].joined(separator: " ")
@@ -183,7 +183,7 @@ enum NeedsYou {
             return [
                 String(
                     localized:
-                        "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(folder) folder of \(repo) on GitHub."
+                        "Install the iolite plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(folder) folder of \(repo) on GitHub."
                 ),
                 BotRestart.askForIt,
             ].joined(separator: " ")
@@ -196,7 +196,7 @@ enum NeedsYou {
         return [
             String(
                 localized:
-                    "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on \(named), \(lack). It's the \(folder) folder of \(repo) on GitHub."
+                    "Install the iolite plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on \(named), \(lack). It's the \(folder) folder of \(repo) on GitHub."
             ),
             BotRestart.askForIt,
         ].joined(separator: " ")

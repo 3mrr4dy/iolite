@@ -1,23 +1,23 @@
-# Usual Bot's gateway plugin
+# iolite's gateway plugin
 
-A Hermes plugin with what Usual Bot needs from your gateway:
+A Hermes plugin with what iolite needs from your gateway:
 
-- **Push.** Tells your devices when a Bot replies, messages you or needs you, even when Usual Bot is
+- **Push.** Tells your devices when a Bot replies, messages you or needs you, even when iolite is
   closed: Macs and iPhones through Usual's push relay, browsers through their own push services.
 - **Phone access.** Wakes your iPhone when a Bot uses one of Hermes Mobile's phone tools, so
-  Usual Bot answers it even when it's closed.
+  iolite answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
-- **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
-  Usual Bot and what shows there.
-- **Secrets.** Lets a Bot ask you for an API key or a token in a masked field, in the chats Usual
-  Bot opened, instead of in a message.
+- **Where the Bot is.** Tells a Bot, in the chats iolite opened, that it's talking through
+  iolite and what shows there.
+- **Secrets.** Lets a Bot ask you for an API key or a token in a masked field, in the chats
+  iolite opened, instead of in a message.
 
 It does nothing for chats you have in a terminal, the Hermes app or anywhere else.
 
 ## Install
 
-In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
+In iolite, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
 installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
 `plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
 you make in the app afterwards gets a link. Hermes 1.0.3 and later load an update into the running
@@ -51,7 +51,7 @@ Each notification is sealed on your gateway for one device, with a key only that
 gateway have. Usual's push relay ([`Services/push-relay`](../../Services/push-relay/README.md)) and
 Apple pass it on without being able to read it. The relay knows only where to reach each device.
 
-Sign in to your gateway in Usual Bot. Each device adds itself, so there's nothing to fill in. Under
+Sign in to your gateway in iolite. Each device adds itself, so there's nothing to fill in. Under
 **Settings › Notifications** you'll see **This device: Gets notifications**, a **Send Test** button,
 and a switch for each Bot on that device.
 
@@ -71,7 +71,7 @@ What it sends:
 Helpers, routines and other platforms stay quiet, and so does the reply to a prompt Hermes sends
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,
 whose own report to you notifies you; an approval or question in it still does), and a Bot you've
-hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
+hidden, in iolite or the Hermes app, except in rooms. The reply to a widget's button notifies
 like any other. A chat you're reading on any device is quiet on all of them. Everything else goes
 first to the device you're using, or the one you used last, and 20 seconds later to every other
 device that hasn't turned that Bot off, unless you've read that chat by then. Opening a chat on one device takes down what your other
@@ -85,13 +85,13 @@ files to send its own notifications: they're private and change between versions
 Each Bot and room has a level, the same on every device: **All**, **Only When It Needs Me** (the
 "needs you" pushes above, and a run that failed) or **Nothing**, and can be muted for a while or
 until it's turned back on. The plugin skips what they leave out for every device, and checks again
-before your other devices hear 20 seconds later. Usual Bot sets them with
+before your other devices hear 20 seconds later. iolite sets them with
 `PUT /api/plugins/usual-bot/alerts/<chat>` (`{"level": "all" | "needs_you" | "none", "muted",
 "until"}`, `until` in seconds since 1970, the chat a profile's name or `room:<id>`), and reads them in
 `GET /api/plugins/usual-bot/settings` under `alerts`. A test notification always goes.
 
 Settings are in `~/.hermes/usual-push/`, readable only by your user: each device's choices and the
-two keys it gave your gateway, and each chat's level and mute. Signing out of Usual Bot removes that
+two keys it gave your gateway, and each chat's level and mute. Signing out of iolite removes that
 device.
 
 A device signed in to two gateways gives each one its own ID, which the plugin seals into every
@@ -102,18 +102,18 @@ gateway when you tap.
 
 Hermes Mobile, Nous's phone connector, gives Bots tools that read your iPhone's Calendar,
 Reminders, Contacts and location. It wakes Nous's own app through Nous's relay, which can't reach
-Usual Bot. So from 0.20.0, when a Bot calls one of those tools (`mobile_*`, except `mobile_devices`
+iolite. So from 0.20.0, when a Bot calls one of those tools (`mobile_*`, except `mobile_devices`
 and `mobile_request_result`), this plugin sends a silent push through Usual's relay to each device
-that gave that Bot Phone access. Usual Bot opens and answers the Bot's request. The push is sealed
+that gave that Bot Phone access. iolite opens and answers the Bot's request. The push is sealed
 like the others and names only that Bot. Each device is woken at most once every 10 seconds per Bot.
 
-Usual Bot turns it on per Bot with `PUT /api/plugins/usual-bot/devices/<id>?profile=<Bot>` and
+iolite turns it on per Bot with `PUT /api/plugins/usual-bot/devices/<id>?profile=<Bot>` and
 `{"phone": true | false}`, and reads it back as that device's `phone`. A device that never sent it
 has no Phone access.
 
 ## Push to a browser
 
-Usual Bot's web client gets notifications too (plugin 0.21.0 and later). Each browser signs up as a
+iolite's web client gets notifications too (plugin 0.21.0 and later). Each browser signs up as a
 device beside your Macs and iPhones, and the plugin sends it Web Push itself, straight to that
 browser's push service (Google's, Mozilla's, Apple's…). Usual's relay isn't involved. Each
 notification is encrypted for that one browser (`aes128gcm`, RFC 8291) and signed with your
@@ -196,8 +196,8 @@ The service worker's `push` event gets JSON (`event.data.json()`):
 
 | Field | |
 |---|---|
-| `title` | The chat's name (`names`), "<name> needs you", or "Usual Bot" for the test. |
-| `body` | A reply's first line, up to 140 characters, a room member's prefixed with their name. A question or approval keeps up to 240 characters. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
+| `title` | The chat's name (`names`), "<name> needs you", or "iolite" for the test. |
+| `body` | A reply's first line, up to 140 characters, a room member's prefixed with their name. A question or approval keeps up to 240 characters. With previews off, "New message. Open iolite to read it." or "Open iolite to answer." |
 | `kind` | `message`, `needs_you` or `test`. |
 | `chat` | The chat to open: a Bot's profile name (`default`, `forge`) for its Bot Chat, or `room:<room ID>`. Not in the test. |
 | `tag` | `<gateway>/<chat>`, or `<chat>` without a `gateway`. Use it as the notification's `tag` (with `renotify: true`), so a chat's new notification replaces its last. Not in the test. |
@@ -268,7 +268,7 @@ change it.
 
 ## A shell
 
-Usual Bot's terminal drawer on the Mac (⌘J) opens a shell here, on the gateway's computer:
+iolite's terminal drawer on the Mac (⌘J) opens a shell here, on the gateway's computer:
 
 - It runs as the gateway's user, as a login shell (`$SHELL -l`), in the folder the Bot runs its
   commands in (`terminal.cwd`, or the gateway's own folder when that's `.`), with `HERMES_HOME` set
@@ -295,9 +295,9 @@ Routes, behind the dashboard's sign-in:
 
 ## Where the Bot is
 
-Usual Bot's chats reach Hermes the way its terminal UI's do, so a Bot is told it's in a terminal,
-where files it sends print as text. In a chat Usual Bot opened, the plugin adds a note to the first
-message: that the Bot is talking through Usual Bot, which isn't Hermes's official app; how to write
+iolite's chats reach Hermes the way its terminal UI's do, so a Bot is told it's in a terminal,
+where files it sends print as text. In a chat iolite opened, the plugin adds a note to the first
+message: that the Bot is talking through iolite, which isn't Hermes's official app; how to write
 in a messenger (a few short sentences with the answer first, a short line before long work, no
 report sections, unless the Bot's own instructions set another voice); and what shows there
 (Markdown, files with `MEDIA:` lines, and widgets). Every later message you send gets one line
@@ -315,24 +315,24 @@ messages posted in the chat get it too, because they're turns in it. Rooms don't
 
 A turn another Bot started also gets a short note, every time: the message is from that Bot, not
 you, and the final reply goes back to it, so the Bot writes it to that Bot and keeps it short. For a
-message that wants no reply, the note says to finish quietly. Usual Bot folds these exchanges away.
+message that wants no reply, the note says to finish quietly. iolite folds these exchanges away.
 
 The app tells the plugin which chats it opened with `PUT /api/plugins/usual-bot/chats/<session ID>`.
 The list is in `~/.hermes/usual-push/chats.json`; a chat nobody has used in 30 days drops off it. A
-Bot Chat you also open in the Hermes app is the same chat, so its Bot hears about Usual Bot there
+Bot Chat you also open in the Hermes app is the same chat, so its Bot hears about iolite there
 too.
 
 ## Secrets
 
 The plugin gives Bots a `request_secret` tool. A Bot calls it with the variable's name (such as
-`TRADINGHUB_BOT_TOKEN`), a short heading and an optional line on where to get it. Usual Bot shows a
+`TRADINGHUB_BOT_TOKEN`), a short heading and an optional line on where to get it. iolite shows a
 masked card; what you type goes to Hermes, which saves it in the profile's `.env` the way it saves a
 key a skill asks for. The Bot hears only whether it was saved or skipped, never the value. Saving
 to a name that's already set replaces it.
 
 Hermes lists a plugin's tools in every app, so other apps' Bots see the tool too. It works only in
-the chats Usual Bot opened, and anywhere else tells the Bot to have you add the key yourself.
-While it waits, a closed Usual Bot gets a "needs you" notification, which says only that the Bot
+the chats iolite opened, and anywhere else tells the Bot to have you add the key yourself.
+While it waits, a closed iolite gets a "needs you" notification, which says only that the Bot
 asks for a secret.
 
 The tool hands the request to the prompt Hermes's skills use. That isn't a public Hermes API, so a

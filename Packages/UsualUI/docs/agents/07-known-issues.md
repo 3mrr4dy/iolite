@@ -44,7 +44,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest 24 rows. Earlier ones come only from Load earlier messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
+  newest 24 rows. Earlier ones come from Load earlier messages, and on iPhone also from a scroll up
+  by hand that comes to rest near the top. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
   gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
@@ -169,8 +170,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Filling to 150 at the bottom built hundreds of rows, and every change re-ran their bodies
   (0.14.0, iPhone stalls). On the Mac a chat at its end gives rows beyond the kept screens
   back, as before #374. A fling to the top of what's built ends on Load earlier
-  messages, and nothing more arrives above until that button is pressed. A press builds 72
-  shown rows, and the rows on screen keep their place. Loading shows only after that press.
+  messages. On the Mac nothing more arrives above until that button is pressed, and a press builds
+  72 shown rows. On iPhone a lot is 16 (`TranscriptWindow.phonePress`), since every row is measured
+  in one go, and a scroll up by hand that rests within a screen of the top asks for one lot by
+  itself (`takeEarlierAsk`): one per hand scroll, never while a lot is on its way, so it can't run
+  on. The rows on screen keep their place. Loading shows only after a press.
   On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
   growth; that move runs only while `isScrollingByHand` is false, because setting the position
   from code ends a fling. The first measure is not the last: a picture pile is a placeholder,
@@ -222,9 +226,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   that animation's tree. Unclipped, the growing tray drew over the chat above the box, and a
   removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
-  next frame, so a move asked for mid-drag landed and was undone. Older rows are no longer added
-  by a scroll: nothing fills in at rest, Load earlier messages
-  adds rows only at rest, and `update` returns
+  next frame, so a move asked for mid-drag landed and was undone. Older rows are added only at
+  rest, by Load earlier messages or once a scroll up has stopped near the top, and `update` returns
   no offset correction while `isScrollingByHand` is set. A press while coasting waits for rest.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
   kept its whole `ConversationScrollState`, offset included, in `@State`, so its body ran once a
@@ -919,3 +922,5 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **`aZoomInAFarJumpsWindowReachesItsRowsAndTheLotsBelow` once found a row one line taller in the window laid out fresh at the zoom than in the scrolled one, and it isn't explained.** It hasn't been reproduced locally, under main-thread or CPU load. The comparisons wait for each window's layout to stop changing (`settled()`), not for a fixed time.
 - **A wait's limit is its test's `.timeLimit`, not the suite's.** A regression that stalls every wait would cost a serialized suite one limit per test, past the CI job's 45 minutes; `poll` fails a file's later waits at once after one has hung.
 - **On iPhone a room's take draws its bars without `DictationBar.stopShift`'s room** (`MessageBox.fill(shifted:)`): a room has no `+`, so its row takes the other branch, and its bars end 6 pt nearer Stop than a chat's. Kept as `main` drew it when the Mac's one-line take shared the code (December 2026); worth making the same once someone looks at a room's bar on a phone.
+- **A `List` row's insets, background and separator have to be its last modifiers.** Set on the button inside `.contextMenu` or swipe actions, iPhone's sidebar lost them: system insets, white rows with separators between grey headings, and counts cut at the trailing edge (build 107). `phoneSidebarTraits` goes last on every row there, and headings are plain rows, as a `Section` header brings a background of its own.
+- **`accessibilityHidden` and `allowsHitTesting(false)` don't reach a `List`'s cells.** They're UIKit's, so with iPhone's sidebar shut the tests still found its rows, hittable, under the chat. `PhoneDrawer` moves the shut sidebar off the screen and clears it once it has settled. Not confirmed on a device yet.

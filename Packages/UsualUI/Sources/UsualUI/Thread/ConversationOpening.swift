@@ -154,8 +154,8 @@ struct ConversationOpening {
 extension ConversationOpening {
     /// iPhone: a load left a NEW line (`ConversationOpening.Moment.lineLoad`). `false` once you've
     /// moved the chat.
-    fileprivate mutating func lineLoaded() -> Bool {
-        guard !moved else { return false }
+    fileprivate mutating func lineLoaded(evenIfMoved: Bool = false) -> Bool {
+        guard !moved || evenIfMoved else { return false }
         due = .lineLoad
         lineTop = nil
         held = nil
@@ -254,6 +254,13 @@ extension ConversationScrollState {
             opening.landing = "at=kept why=moved_before_load"
             return
         }
+        _ = placeOpening(followsEnd: false)
+    }
+
+    /// iPhone: a load came while you were reading further up: it goes back to the message you were
+    /// at (`ReadingPlaces`) once that's laid out, as to a NEW line.
+    mutating func keepPlaceInReload() {
+        _ = opening.lineLoaded(evenIfMoved: true)
         _ = placeOpening(followsEnd: false)
     }
 

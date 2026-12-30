@@ -28,12 +28,26 @@ struct ComposerLayout: Layout {
     enum Role { case leading, text, fill, trailing }
     struct RoleKey: LayoutValueKey { static let defaultValue = Role.text }
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        frames(width: proposal.width ?? 320, subviews: subviews).size
+    /// What one pass worked out, for the next: SwiftUI asks for the size at a few widths and then
+    /// places at one of them, and each answer lays out the text. It starts over whenever this layout
+    /// or anything in it changes (`updateCache`).
+    struct Measured {
+        fileprivate var ideal: [CGSize]?
+        fileprivate var layouts: [CGFloat: (frames: [CGRect], size: CGSize)] = [:]
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let layout = frames(width: bounds.width, subviews: subviews)
+    func makeCache(subviews: Subviews) -> Measured { Measured() }
+
+    func updateCache(_ cache: inout Measured, subviews: Subviews) { cache = Measured() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) -> CGSize {
+        frames(width: proposal.width ?? 320, subviews: subviews, cache: &cache).size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured
+    ) {
+        let layout = frames(width: bounds.width, subviews: subviews, cache: &cache)
         for (subview, frame) in zip(subviews, layout.frames) {
             subview.place(
                 at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
@@ -42,12 +56,29 @@ struct ComposerLayout: Layout {
     }
 
     /// Each subview's frame, in subview order, and the size they fill.
-    private func frames(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+    private func frames(
+        width: CGFloat, subviews: Subviews, cache: inout Measured
+    ) -> (frames: [CGRect], size: CGSize) {
+        if let known = cache.layouts[width] { return known }
         let roles = subviews.map { $0[RoleKey.self] }
-        return frames(width: width, roles: roles, ideal: subviews.map { $0.sizeThatFits(.unspecified) }) {
-            role, proposedWidth in
+        let ideal = cache.ideal ?? Self.ideals(of: roles) { subviews[$0].sizeThatFits(.unspecified) }
+        cache.ideal = ideal
+        let layout = frames(width: width, roles: roles, ideal: ideal) { role, proposedWidth in
             guard let index = roles.firstIndex(of: role) else { return .zero }
             return subviews[index].sizeThatFits(ProposedViewSize(width: proposedWidth, height: nil))
+        }
+        cache.layouts[width] = layout
+        return layout
+    }
+
+    /// The size each subview would choose, for those that get it. The text and `fill` are always given
+    /// a width, and a long draft measured without one is laid out whole for nothing.
+    static func ideals(of roles: [Role], measure: (Int) -> CGSize) -> [CGSize] {
+        roles.indices.map { index in
+            switch roles[index] {
+            case .leading, .trailing: measure(index)
+            case .text, .fill: .zero
+            }
         }
     }
 

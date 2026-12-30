@@ -137,7 +137,7 @@ extension AppModel {
     /// Gives a Bot `picture` (any image file; it's cropped and scaled here) in every app.
     public func setBotPicture(_ contact: Contact, to picture: Data) async throws {
         guard let png = BotPictureFile.prepare(picture) else {
-            throw GatewayError.rpc(code: 0, message: String(localized: "That file isn't a picture Usual Bot can read."))
+            throw GatewayError.rpc(code: 0, message: String(localized: "That file isn't a picture iolite can read."))
         }
         if !isDemo {
             guard let channel else { throw GatewayError.disconnected }

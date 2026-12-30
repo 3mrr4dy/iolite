@@ -82,7 +82,7 @@ class SecretPromptCase(unittest.TestCase):
     def test_only_in_the_apps_chats(self):
         result = self.call(session="telegram-chat")
         self.assertFalse(result["saved"])
-        self.assertIn("only in chats Usual Bot opened", result["error"])
+        self.assertIn("only in chats iolite opened", result["error"])
         self.assertEqual((self.asked, self.hooks), ([], []))
 
     def test_rejects_a_bad_name(self):

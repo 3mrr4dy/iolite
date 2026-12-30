@@ -118,6 +118,10 @@ struct MessageRow<Content: View>: View {
     var isWriting = false
     /// The tools behind a Bot's reply, shown beside its time and actions.
     var used: ReplyTools? = nil
+    /// iPhone: the row of buttons under a Bot's finished reply (`PhoneReplyBar`).
+    var showsBar = false
+    /// iPhone: the reply you'd act on next: its row names what it does. The others keep one quiet •••.
+    var isNewest = false
     @ViewBuilder let content: Content
 
     @Environment(\.messageActions) private var actions
@@ -142,6 +146,7 @@ struct MessageRow<Content: View>: View {
         @Environment(\.windowZoom) private var zoom
     #endif
     #if os(iOS)
+        @Environment(\.showMessageStart) private var showStart
         @State private var menuShown = false
         @State private var pressing = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -264,8 +269,11 @@ struct MessageRow<Content: View>: View {
                 // A reply split around a table marks its first text bubble's middle (`SplitReply`).
                 .alignmentGuide(.messageMiddle) { $0[explicit: .messageMiddle] ?? $0[VerticalAlignment.center] }
                 .alignmentGuide(.messageFoot) { $0[explicit: .messageFoot] ?? $0[VerticalAlignment.bottom] }
-            if isReading { stopReadingPill.padding(.leading, bubbleInset) }
+            if isReading, !(hasPhoneBar && isNewest) { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
+            #if os(iOS)
+                if hasPhoneBar, let actions { phoneBar(actions) }
+            #endif
             if let used, !marksInBar { toolsLine(used) }
         }
         // On each part of the message, so VoiceOver offers them wherever it lands.
@@ -292,12 +300,65 @@ struct MessageRow<Content: View>: View {
         #if os(macOS)
             actions != nil
         #else
+            hasPhoneBar
+        #endif
+    }
+
+    private var hasPhoneBar: Bool {
+        #if os(iOS)
+            showsBar && actions != nil
+        #else
             false
         #endif
     }
 
-    /// With the time, as in the Mac's bar: iPhone has no other place that shows it without a gesture.
-    private func toolsLine(_ used: ReplyTools) -> some View {
+    #if os(iOS)
+        /// What was done, then what you can do, all from the words' side. The time is in the menu and
+        /// under a pull to the left: beside every reply it was one more thing to read past.
+        private func phoneBar(_ actions: MessageActions) -> some View {
+            Group {
+                if isNewest {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let used { PhoneWorkSummary(tools: used) }
+                        PhoneReplyBar(
+                            canRead: canRead, isReading: isReading, canRetry: actions.canRetry(item),
+                            retryUnavailable: actions.rewindUnavailable(item) != nil, copy: copy,
+                            readAloud: readAloud, retry: { actions.retry(item) },
+                            toStart: startOfReply, more: { menuShown = true })
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        PhoneMoreButton(time: item.date.map { DateLabels.time(of: $0) }) { menuShown = true }
+                        if let used { PhoneWorkSummary(tools: used) }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.layoutDirection, startsAtRight ? .rightToLeft : .leftToRight)
+        }
+    #endif
+
+    #if os(iOS)
+        /// Back to a long reply's first line; `nil` for one that's all on the screen anyway.
+        private var startOfReply: (() -> Void)? {
+            guard let showStart, !isMine, !isWriting, text.count > Self.longReply else { return nil }
+            return { [id = item.id] in showStart(id) }
+        }
+
+        /// Characters: about a phone's screen of prose.
+        private static var longReply: Int { 700 }
+    #endif
+
+    /// With the time, as in the Mac's bar.
+    @ViewBuilder private func toolsLine(_ used: ReplyTools) -> some View {
+        #if os(iOS)
+            if drawsBubble { timedToolsLine(used) } else { PhoneWorkSummary(tools: used) }
+        #else
+            timedToolsLine(used)
+        #endif
+    }
+
+    private func timedToolsLine(_ used: ReplyTools) -> some View {
         HStack(spacing: 5) {
             if let date = item.date, !isWriting {
                 Text(DateLabels.time(of: date))
@@ -724,6 +785,11 @@ struct MessageRow<Content: View>: View {
                     MessageMenuItem(
                         title: Text(readLabel), systemImage: isReading ? "stop.circle" : "speaker.wave.2",
                         action: readAloud))
+            }
+            if let startOfReply {
+                words.append(
+                    MessageMenuItem(
+                        title: Text("Go to Start"), systemImage: "arrow.up.to.line", action: startOfReply))
             }
             let reason = actions.rewindUnavailable(item)
             var rewind: [MessageMenuItem] = []

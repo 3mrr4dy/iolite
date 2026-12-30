@@ -1,7 +1,7 @@
 {
   "name": "usual-bot",
-  "label": "Usual Bot",
-  "description": "The routes Usual Bot calls on your gateway, and a test viewer for a Bot's browser.",
+  "label": "iolite",
+  "description": "The routes iolite calls on your gateway, and a test viewer for a Bot's browser.",
   "icon": "Globe",
   "version": "0.23.1",
   "tab": { "path": "/usual-bot", "hidden": true },

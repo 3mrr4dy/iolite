@@ -194,7 +194,7 @@ function ConnectorRow({ connector, list, open }: { connector: Connector; list: C
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-danger text-on-color hover:bg-danger/90"
+              className="bg-danger-fill text-on-color hover:bg-danger-fill/90"
               onClick={() => {
                 if (asked && connector.accountIds.includes(asked)) void list.disconnectAccount(connector, asked)
                 else open()

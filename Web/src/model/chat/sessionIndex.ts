@@ -44,7 +44,7 @@ async function send(path: string, init: RequestInit = {}): Promise<IndexedSessio
   try {
     response = await fetch(path, { ...init, signal: AbortSignal.timeout(timeoutMs) })
   } catch {
-    throw new ApiFailure(0, 'offline', 'Can’t reach the Usual Bot server. Check your connection.')
+    throw new ApiFailure(0, 'offline', 'Can’t reach the iolite server. Check your connection.')
   }
   const body: unknown = await response.json().catch(() => null)
   if (!response.ok) {

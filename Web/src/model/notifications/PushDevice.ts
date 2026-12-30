@@ -397,7 +397,7 @@ export class PushDevice extends Observable {
 /** What a browser's refusal to subscribe means, in words. */
 export function subscribeProblem(error: unknown): string {
   const name = error instanceof Error ? error.name : ''
-  if (name === 'NotAllowedError') return 'This browser didn’t allow notifications for Usual Bot. Allow them in its site settings, then try again.'
+  if (name === 'NotAllowedError') return 'This browser didn’t allow notifications for iolite. Allow them in its site settings, then try again.'
   if (name === 'AbortError' || name === 'NotSupportedError') return 'This browser’s push service didn’t answer, so this browser can’t get notifications right now. Try again later, or in another browser.'
   return `This browser couldn’t sign up for notifications. ${error instanceof Error ? error.message : ''}`.trim()
 }

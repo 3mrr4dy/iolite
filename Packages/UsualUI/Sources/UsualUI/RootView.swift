@@ -131,6 +131,8 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             // this only tells what's beneath that it isn't seen.
             .environment(\.appIsLocked, model.lock.isLocked)
             #if os(iOS)
+                .environment(\.gatewayOnline, model.isOnline)
+                .environment(\.linkStatus, model.linkStatus)
                 // VoiceOver can move between windows: the cover's is modal only within its own.
                 .accessibilityHidden(model.lock.isLocked)
             #endif
@@ -148,6 +150,16 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .usualBotOpenBots)) { _ in
                     showsSettings = false
+                }
+                // So does a tapped notification or a link: its chat mustn't open under Settings.
+                .onChange(of: model.requestedContactID) { _, id in
+                    guard let id else { return }
+                    // The open chat's Bot was only renamed, maybe from here.
+                    if let open = model.visibleContactID, open != id, model.currentID(for: open) == id { return }
+                    showsSettings = false
+                }
+                .onChange(of: model.requestedMessage) { _, request in
+                    if request != nil { showsSettings = false }
                 }
                 .overlay(alignment: .topTrailing) {
                     if case .signedOut = model.session, !model.isRestoring {
@@ -330,7 +342,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     #endif
 
     #if os(iOS)
-        /// In the lists' bottom bar, which draws its glass (`PhoneInboxBar`); the gateway's state is
+        /// In iPad's lists' bottom bar, which draws its glass (`PhoneInboxBar`); the gateway's state is
         /// its dot. Held down, it goes straight to the connection and what waits on you.
         private var phoneSettingsButton: some View {
             Button(action: showSettings) {
@@ -355,27 +367,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                             .offset(x: 3, y: 3)
                     }
             }
-            .contextMenu {
-                Section(model.link.statusText) {
-                    if model.link.offersTryAgain {
-                        Button("Try Again", systemImage: "arrow.clockwise") { model.reconnect() }
-                    }
-                    Button("Waiting on you", systemImage: "tray") { model.requestedWaiting = true }
-                    Button("Settings", systemImage: "gearshape", action: showSettings)
-                }
-            }
+            .contextMenu { PhoneSettingsMenu(model: model, settings: showSettings) }
             .accessibilityLabel(Text("Settings"))
-            .accessibilityValue(Text(phoneSettingsValue))
-        }
-
-        /// "Connected", or "Connected, 1 thing worth doing" when the count shows. The quiet plugin
-        /// update never makes the count appear.
-        private var phoneSettingsValue: String {
-            let status = model.link.statusText
-            let count = model.worthDoingCount
-            guard count > 0 else { return status }
-            let phrase = String(AttributedString(localized: "^[\(count) thing](inflect: true) worth doing").characters)
-            return "\(status), \(phrase)"
+            .accessibilityValue(Text(verbatim: model.phoneSettingsValue))
         }
     #endif
 }
@@ -508,6 +502,13 @@ struct ContactsSplitView<Footer: View>: View {
         @State private var botSelection: Contact.ID?
         @State private var phoneSession: Contact.ID?
         @State private var showsProfile = false
+        /// iPhone's sidebar is over (`PhoneDrawer`).
+        @State private var showsDrawer = false
+        @State private var sidebarScope = PhoneSidebarScope.recent
+        /// The sidebar is opening to be searched (`PhoneSidebarBars`).
+        @State private var wantsSearch = false
+        /// A session being renamed from the sidebar.
+        @State private var renamingSession: SessionRow?
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     /// The Mac's sidebar, or the iPhone's tab bar, is on Sessions, which keeps its own open chat.
@@ -655,9 +656,12 @@ struct ContactsSplitView<Footer: View>: View {
                 guard let requested else { return }
                 let id = currentID(requested)
                 #if os(iOS)
+                    // Already open, its profile may be over it.
+                    showsProfile = false
                     // A notification for a Bot that isn't listed leaves the Chats list showing.
                     if (contacts + hiddenBots).contains(where: { $0.id == id }) || chatContact(id) != nil {
                         selection = id
+                        leaveSidebar()
                     } else {
                         showBots()
                     }
@@ -670,11 +674,17 @@ struct ContactsSplitView<Footer: View>: View {
                 guard let requested else { return }
                 openedRequestedMessage()
                 show(requested)
+                #if os(iOS)
+                    showsProfile = false
+                    leaveSidebar()
+                #endif
             }
             #if os(iOS)
                 // The app icon's actions, posted by the app.
                 .onReceive(NotificationCenter.default.publisher(for: .usualBotOpenSessions)) { _ in
                     selection = SessionRef.newID
+                    showsProfile = false
+                    leaveSidebar()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .usualBotOpenBots)) { _ in showBots() }
                 // New Session's first message made a session: its chat takes the page's place.
@@ -866,7 +876,9 @@ struct ContactsSplitView<Footer: View>: View {
             }
         #else
             Group {
-                if let sessions {
+                if let sessions, sizeClass == .compact {
+                    phoneHome(sessions).tint(Theme.ink)
+                } else if let sessions {
                     TabView(selection: $sessionsSide) {
                         Tab("Bots", systemImage: "bubble.left.and.bubble.right", value: false) {
                             phoneBots.tint(Theme.ink)
@@ -948,8 +960,132 @@ struct ContactsSplitView<Footer: View>: View {
         }
 
         private func showBots() {
+            if sizeClass == .compact, sessions != nil {
+                showsProfile = false
+                sidebarScope = .bots
+                showsDrawer = true
+                return
+            }
             botSelection = nil
             sessionsSide = false
+        }
+
+        /// iPhone: the chat has the screen, and every conversation is in a sidebar under it. With
+        /// nothing open it's New Session, ready to write in or to go back from.
+        private func phoneHome(_ model: AppModel) -> some View {
+            PhoneDrawer(isOpen: $showsDrawer, canOpen: !showsProfile) {
+                phoneSidebar(model)
+            } main: {
+                NavigationStack {
+                    phoneOpenChat
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                PhoneMenuButton(needsYou: { othersWantYou }) { showsDrawer = true }
+                            }
+                            // On the page, as the chat's name is.
+                            .sharedBackgroundVisibility(.hidden)
+                        }
+                }
+                .environment(\.swipesToSidebar, true)
+                .environment(\.newSession, { selection = SessionRef.newID })
+                .environment(
+                    \.searchConversations,
+                    {
+                        wantsSearch = true
+                        showsDrawer = true
+                    })
+            }
+            .renamesSession($renamingSession, model: model)
+            .readsPhoneSessions(model, isShown: true)
+            // Swiped shut before its search had the keyboard, which mustn't come up behind the chat.
+            .onChange(of: showsDrawer) { if !showsDrawer { wantsSearch = false } }
+            .onAppear { model.sessions.isShown = true }
+            .onDisappear { model.sessions.isShown = false }
+            // Nothing open, at launch or once a chat is gone.
+            .onChange(of: selection, initial: true) { _, open in
+                if open == nil { selection = SessionRef.newID }
+            }
+        }
+
+        /// Back to the chat, with the sidebar's search over.
+        private func leaveSidebar() {
+            showsDrawer = false
+            wantsSearch = false
+            query = ""
+        }
+
+        /// A Bot's profile straight from the sidebar, over its chat once the sidebar is out of the way.
+        private func showProfile(of contact: Contact) {
+            if selection != contact.id { selection = contact.id }
+            leaveSidebar()
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                if selection == contact.id, !showsDrawer { showsProfile = true }
+            }
+        }
+
+        @ViewBuilder private var phoneOpenChat: some View {
+            if chatContact(selection) != nil {
+                detailPane(of: selection)
+            } else {
+                PhoneWaiting(text: emptyText, tryAgain: tryAgain)
+            }
+        }
+
+        private var othersWantYou: Bool { hasNews(.recent) }
+
+        /// Something unread or waiting on you, the chat on screen aside.
+        private func hasNews(_ scope: PhoneSidebarScope) -> Bool {
+            if scope != .sessions,
+                contacts.contains(where: { $0.id != selection && ($0.activity == .needsYou || $0.hasUnread) })
+            {
+                return true
+            }
+            guard scope != .bots, let sessions else { return false }
+            return sessions.sessions.rows.contains { row in
+                guard row.id != selection, let contact = sessions.sessionContact(for: row.id) else { return false }
+                return contact.activity == .needsYou || contact.unreadCount > 0
+            }
+        }
+
+        private func phoneSidebar(_ model: AppModel) -> some View {
+            let open = Binding<Contact.ID?>(
+                get: { nil },
+                set: { id in
+                    guard let id else { return }
+                    if !SessionRef.isSession(id) { picking.wrappedValue = id }
+                    selection = id
+                    leaveSidebar()
+                })
+            return ContactList(
+                contacts: contacts, sections: sections, hiddenBots: hiddenBots, query: query, selection: open,
+                messages: search.hits(query), status: search.status(query),
+                openMessage: { hit in
+                    show(hit)
+                    leaveSidebar()
+                },
+                unreadOnly: $unreadOnly,
+                sidebar: PhoneSidebar(
+                    model: model, scope: sidebarScope, open: selection, renaming: $renamingSession,
+                    emptyText: emptyText, tryAgain: tryAgain,
+                    newBot: botEditing == nil ? nil : { showsNewBot = true },
+                    newRoom: createRoom == nil ? nil : { showsNewRoom = true },
+                    markAllRead: markAllRead, showProfile: showProfile)
+            )
+            .refreshable { await Task { @MainActor in await model.sessions.refresh() }.value }
+            .modifier(
+                PhoneSidebarBars(
+                    search: $query, scope: $sidebarScope, wantsSearch: $wantsSearch, hasNews: hasNews
+                ) {
+                    VStack(spacing: 0) {
+                        if let update {
+                            UpdateBanner(update: update)
+                                .padding(.horizontal, PhonePage.margin)
+                                .padding(.bottom, 8)
+                        }
+                        PhoneSidebarFooter(model: model, settings: settings) { open.wrappedValue = SessionRef.newID }
+                    }
+                })
         }
     #endif
 

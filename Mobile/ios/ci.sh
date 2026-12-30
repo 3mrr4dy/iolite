@@ -17,6 +17,8 @@ xcodebuild -quiet -project Mobile/ios/UsualBotMobile.xcodeproj -scheme UsualBotM
 app="$work/derived/Build/Products/$config-$sdk/UsualBotMobile.app"
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
 test "$bundle" = dev.usualbot.local.UsualBotMobile
+test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = iolite
+test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist")" = AppIcon
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = "$([ "$sdk" = iphoneos ] && echo iPhoneOS || echo iPhoneSimulator)"
 test -f "$app/PrivacyInfo.xcprivacy"
 test -f "$app/Assets.car"
@@ -67,10 +69,10 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-for screen in Bots NewSession Model Conversation Assistant; do
+for screen in Bots NewSession Model Conversation Assistant Arabic; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
-    Model|Assistant) xcrun simctl ui "$udid" appearance dark ;;
+    Model|Assistant|Arabic) xcrun simctl ui "$udid" appearance dark ;;
     *) xcrun simctl ui "$udid" appearance light ;;
   esac
   ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"

@@ -104,7 +104,7 @@ struct PhoneAccessPage: View {
             ProfileSectionHeader("Contacts")
         }
         Section {
-            toggle("Current Location", .location, detail: "While Usual Bot is open")
+            toggle("Current Location", .location, detail: "While iolite is open")
             notAllowed(.location)
         } header: {
             ProfileSectionHeader("Location")

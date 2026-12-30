@@ -54,27 +54,30 @@ private struct OutboxBubble: View {
             #if os(macOS)
                 notSentLine(reason)
             #else
-                VStack(alignment: .trailing, spacing: 3) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(Theme.danger)
-                            .accessibilityHidden(true)
-                        Text("Not sent")
-                            .foregroundStyle(Theme.danger)
-                            .fontWeight(.semibold)
-                        Text(reason)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .lineLimit(2)
-                    }
-                    .scaledFont(size: 12)
-                    .multilineTextAlignment(.trailing)
-                    .accessibilityElement(children: .combine)
-                    HStack(spacing: 14) {
-                        action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+                VStack(alignment: .trailing, spacing: 4) {
+                    Label("Not sent", systemImage: "exclamationmark.circle.fill")
+                        .foregroundStyle(Theme.danger)
+                        .font(.subheadline.weight(.semibold))
+                    Text(reason)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 18) {
                         action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
-                        action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
+                        action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+                        Menu {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
+                                thread.deleteUnsent(message)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Unsent message actions")
                     }
+                    .foregroundStyle(Theme.primary)
                 }
+                .padding(.top, 6)
             #endif
         } else if status == .heldByStop {
             VStack(alignment: .trailing, spacing: 3) {
@@ -167,10 +170,17 @@ private struct OutboxBubble: View {
     private func action(_ title: LocalizedStringKey, hint: LocalizedStringKey, perform: @escaping () -> Void)
         -> some View
     {
-        Button(title, action: perform)
-            .buttonStyle(.clickable(.borderless))
-            .scaledFont(size: 12, weight: .semibold)
-            .foregroundStyle(Theme.ink)
-            .accessibilityHint(Text(hint))
+        Button(action: perform) {
+            #if os(iOS)
+                Text(title).font(.subheadline.weight(.semibold))
+                    .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            #else
+                Text(title)
+            #endif
+        }
+        .buttonStyle(.clickable(.borderless))
+        .scaledFont(size: 12, weight: .semibold)
+        .foregroundStyle(Theme.ink)
+        .accessibilityHint(Text(hint))
     }
 }

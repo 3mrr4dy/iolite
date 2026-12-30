@@ -113,6 +113,21 @@ enum TextDirection {
             || word.dropFirst().dropLast().contains(".")
     }
 
+    enum Sides { case neither, left, right, both }
+
+    /// The sides its paragraphs read from, each by its first letter as in `startsRightToLeft`. One of
+    /// only numbers or emoji has none.
+    static func sides(of text: AttributedString) -> Sides {
+        var sides = Sides.neither
+        for paragraph in String(text.characters).split(whereSeparator: \.isNewline) {
+            guard let direction = side(of: prose(paragraph)) else { continue }
+            let own = direction == .rightToLeft ? Sides.right : .left
+            if sides != .neither, sides != own { return .both }
+            sides = own
+        }
+        return sides
+    }
+
     static func hasRightToLeft(_ text: some StringProtocol) -> Bool {
         text.unicodeScalars.contains(where: isRightToLeft)
     }

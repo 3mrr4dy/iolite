@@ -101,7 +101,7 @@ struct AskHermesSheet: View {
                 Label("Keys go in a private card, never in the chat.", systemImage: "key")
             } else {
                 Label(
-                    "Install the Usual Bot plugin, so keys go in a private card, not the chat.",
+                    "Install the iolite plugin, so keys go in a private card, not the chat.",
                     systemImage: "key")
             }
         }
@@ -325,7 +325,7 @@ struct AskHermesSection: View {
             Button("Ask Hermes") { model.askHermes() }
                 .foregroundStyle(Theme.ink)
         } footer: {
-            Text("Your main Bot sets up what Usual Bot has no screen for.")
+            Text("Your main Bot sets up what iolite has no screen for.")
         }
     }
 }

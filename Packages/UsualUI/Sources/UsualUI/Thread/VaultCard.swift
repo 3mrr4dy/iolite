@@ -33,6 +33,32 @@ struct VaultCard: View {
     @State private var allowsUnencrypted = false
 
     var body: some View {
+        #if os(iOS)
+            RequestSlip(
+                symbol: "lock", title: Text(title),
+                answers: [
+                    SlipAnswer(id: "skip", title: Text(skipTitle)) {
+                        clear()
+                        skip()
+                    },
+                    SlipAnswer(id: "send", title: Text("Send"), isMain: true, isEnabled: canSend, action: send),
+                ]
+            ) {
+                if let site { ExactWords(text: site) }
+                Text(note)
+                    .scaledFont(size: 15)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .naturalTextDirection()
+                    .fixedSize(horizontal: false, vertical: true)
+                fields
+                if isUnencrypted { UnencryptedConsent(isAllowed: $allowsUnencrypted) }
+            }
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text(title)

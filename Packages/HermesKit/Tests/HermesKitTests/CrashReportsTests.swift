@@ -423,7 +423,7 @@ struct CrashReportsTests {
 
     @Test func theSharedCopyIsNamedForTheCrashInLocalTime() {
         let name = CrashReportStore.shareFileName(crashedAt: Self.crashAt, timeZone: Self.zone)
-        #expect(name == "Usual Bot crash report 2026-12-24 10.41.json")
+        #expect(name == "iolite crash report 2026-12-24 10.41.json")
     }
 
     @Test func shareCopiesTheKeptFileWithoutMovingIt() throws {
@@ -434,7 +434,7 @@ struct CrashReportsTests {
         store.keep(payload: Self.plantedPayload(), appVersion: "1.0", appBuild: "99")
         let report = try #require(store.card())
         let copy = try store.shareCopy(of: report)
-        #expect(copy.lastPathComponent == "Usual Bot crash report 2026-12-24 10.41.json")
+        #expect(copy.lastPathComponent == "iolite crash report 2026-12-24 10.41.json")
         #expect(FileManager.default.fileExists(atPath: report.file.path))
         #expect(try Data(contentsOf: copy) == report.contents)
     }

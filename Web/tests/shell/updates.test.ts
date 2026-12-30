@@ -48,9 +48,9 @@ describe('updateToOffer', () => {
   })
 
   it('words the title as the Mac does', () => {
-    expect(updateTitle({ version: '0.6.0', build: 5 }, '0.5.0')).toBe('Usual Bot 0.6.0 is out.')
-    expect(updateTitle({ version: '0.5.0', build: 5 }, '0.5.0')).toBe('A newer build of Usual Bot 0.5.0 is out.')
-    expect(updateTitle({ version: '', build: 5 }, '0.5.0')).toBe('A new Usual Bot is out.')
+    expect(updateTitle({ version: '0.6.0', build: 5 }, '0.5.0')).toBe('iolite 0.6.0 is out.')
+    expect(updateTitle({ version: '0.5.0', build: 5 }, '0.5.0')).toBe('A newer build of iolite 0.5.0 is out.')
+    expect(updateTitle({ version: '', build: 5 }, '0.5.0')).toBe('A new iolite is out.')
   })
 })
 

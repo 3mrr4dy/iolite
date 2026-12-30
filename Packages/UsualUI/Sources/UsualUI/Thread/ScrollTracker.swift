@@ -37,6 +37,10 @@ import SwiftUI
         var trayShown = false
         /// The row held after Load earlier messages, until the chat follows its end again.
         var heldEarlierRow: Int?
+        /// A lot above is about to be built, from a press or a scroll: one at a time.
+        var earlierQueued = false
+        /// Where the messages stand in the content (`ReadingPlaces`).
+        let rows = RowPlaces()
     #endif
     #if os(macOS)
         let link = TranscriptScrollLink()

@@ -17,7 +17,7 @@ enum DraftExpand {
     }
 }
 
-/// The expand control in the message box: a bare glyph, no fill.
+/// The expand control in the message box: a bare glyph, no fill, over iPhone's Send.
 struct DraftExpandButton: View {
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -26,9 +26,9 @@ struct DraftExpandButton: View {
         private static let glyph: CGFloat = 15
         static let target: CGFloat = 44
         /// Glyph centre, from the box's right edge and from its top.
-        static let fromTrailing: CGFloat = 23
-        static let fromTop: CGFloat = 23
-        static let extraTrailing: CGFloat = 32
+        static let fromTrailing: CGFloat = 26
+        static let fromTop: CGFloat = 28
+        static let extraTrailing: CGFloat = 34
     #else
         private static let glyph: CGFloat = 13
         static let target: CGFloat = 28
@@ -38,16 +38,24 @@ struct DraftExpandButton: View {
         static let extraTrailing: CGFloat = 30
     #endif
 
+    private static var ink: Color {
+        #if os(iOS)
+            Theme.ink
+        #else
+            Theme.secondaryInk
+        #endif
+    }
+
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.up.left.and.arrow.down.right")
                 .font(.system(size: Self.glyph, weight: .semibold))
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Theme.secondaryInk)
+                .foregroundStyle(Self.ink)
                 .frame(width: Self.target, height: Self.target)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.clickable)
         .accessibilityLabel(Text("Expand Draft"))
         .accessibilityHint(Text("Opens the draft in a larger editor."))
         #if os(macOS)

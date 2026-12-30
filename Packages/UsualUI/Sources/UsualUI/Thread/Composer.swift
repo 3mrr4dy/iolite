@@ -32,6 +32,10 @@ struct Composer: View {
         /// New Session: which Bot it's with, in the box.
         var sessionBot: SessionBotButton? = nil
     #endif
+    #if os(iOS)
+        @Environment(\.phoneModelChip) private var startChip
+        @Environment(\.chatContact) private var chatContact
+    #endif
     @Environment(\.drafts) private var drafts
     #if os(macOS)
         /// The app's model, for the saved prompts of the gateway in use.
@@ -50,8 +54,23 @@ struct Composer: View {
     @State private var showsAllBars = false
     /// The limit notice's Switch Model has the model list open.
     @State private var picksModelForLimit = false
+    #if os(iOS)
+        /// The box's model has its sheet open. Held here, not in the box's row, which goes with the
+        /// keyboard and would take the sheet along.
+        @State private var picksModel = false
+    #endif
 
     var body: some View {
+        #if os(iOS)
+            column
+                .modelListPopover(isPresented: $picksModel, thread: thread, agentName: agentName)
+                .onChange(of: chatID) { picksModel = false }
+        #else
+            column
+        #endif
+    }
+
+    private var column: some View {
         // The goal, the queue, background work, branches and notices float above the box.
         VStack(alignment: .trailing, spacing: 0) {
             #if os(iOS)
@@ -261,9 +280,31 @@ struct Composer: View {
             macBox.model = ComposerModelButton(thread: thread, model: model, agentName: agentName)
             return macBox
         #else
-            return box
+            var phoneBox = box
+            phoneBox.picksModel = picksModel
+            phoneBox.sendWait = sendWait
+            // An edit replaces a message, and keeps the chat's model.
+            guard editing == nil else { return phoneBox }
+            if let startChip {
+                phoneBox.modelChip = startChip
+            } else if let model = thread.model {
+                phoneBox.modelChip = PhoneModelChip(source: .chat(thread, model) { picksModel = true })
+            } else {
+                phoneBox.modelChip = PhoneModelChip(source: .waiting(saved: chatContact?.details?.model))
+            }
+            return phoneBox
         #endif
     }
+
+    #if os(iOS)
+        /// Why Send can't go. While a message can wait in the chat it can, and nothing's said.
+        private var sendWait: String? {
+            if thread.canSend || thread.canHold { return nil }
+            return thread.isNewSession
+                ? String(localized: "Starting the session. Your draft stays here until it opens.")
+                : String(localized: "This chat isn't connected yet. Your draft stays here.")
+        }
+    #endif
 
     /// Your draft as the field shows it, with the quotes among its words.
     private var draft: Binding<String> {
@@ -344,7 +385,11 @@ struct Composer: View {
             return thread.canHold
                 ? String(localized: "Connecting… Messages queue") : String(localized: "Connecting…")
         }
-        if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
+        #if os(macOS)
+            if let approval = thread.approvals.first { return ApprovalKeys.placeholder(for: approval) }
+        #else
+            if !thread.approvals.isEmpty { return String(localized: "Message \(agentName)") }
+        #endif
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         // Short: the box is narrow on iPhone, and a Bot's name can be long.
         if thread.state.isRunning { return String(localized: "Tell \(agentName) more") }

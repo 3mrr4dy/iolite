@@ -53,14 +53,16 @@
                 thread.model = ChatModel(name: "claude-haiku-5-5", provider: "anthropic", reasoning: .medium)
                 thread.modelProviders = Demo.models(now: now)
             }
-            fail(
-                threads["default"], asking: "Is the living room at 21° yet?",
-                with: failed(
-                    "overloaded", layer: "provider", error: "HTTP 529: Overloaded. Please try again shortly.",
-                    retryable: true))
-            threads["default"]?.lostTurns = [
-                LostTurn(id: "demo-lost", text: "Turn the porch light on at sunset every day this week.")
-            ]
+            if ProcessInfo.processInfo.environment["USUALBOT_DEMO"] != "Arabic" {
+                fail(
+                    threads["default"], asking: "Is the living room at 21° yet?",
+                    with: failed(
+                        "overloaded", layer: "provider", error: "HTTP 529: Overloaded. Please try again shortly.",
+                        retryable: true))
+                threads["default"]?.lostTurns = [
+                    LostTurn(id: "demo-lost", text: "Turn the porch light on at sunset every day this week.")
+                ]
+            }
             fail(
                 threads["pantry"], asking: "Add oat milk and coriander to the shopping list.",
                 with: failed(

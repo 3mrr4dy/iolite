@@ -44,14 +44,14 @@ export function rowSwipes(gateway: GatewayModel, contact: Contact, shell: Pick<S
     leading = {
       label: 'Read',
       icon: MailOpen,
-      tint: 'bg-new-line',
+      tint: 'bg-swipe-read',
       run: () => (contact.kind === 'agent' ? gateway.markRead(contact) : markRoomRead(gateway, contact.id))
     }
   } else if (contact.kind === 'agent') {
     leading = {
       label: 'Unread',
       icon: Mail,
-      tint: 'bg-new-line',
+      tint: 'bg-swipe-read',
       run: () => {
         gateway.markUnread(contact)
         announce('Marked as unread')
@@ -59,25 +59,25 @@ export function rowSwipes(gateway: GatewayModel, contact: Contact, shell: Pick<S
     }
   }
   const trailing: SwipeAction[] = []
-  if (hide) trailing.push({ label: 'Hide', icon: EyeOff, tint: 'bg-secondary-ink', run: hide })
+  if (hide) trailing.push({ label: 'Hide', icon: EyeOff, tint: 'bg-swipe-hide', run: hide })
   if (contact.snoozedUntil !== undefined) {
     trailing.push({
       label: 'Bring Back',
       icon: Sunrise,
-      tint: 'bg-indigo-500',
+      tint: 'bg-swipe-snooze',
       run: () => {
         snoozes.wake(contact.id)
         announce(`${contact.name} is back`)
       }
     })
   } else if (!contact.isPinned) {
-    trailing.push({ label: 'Snooze', icon: Moon, tint: 'bg-indigo-500', run: () => shell.showDialog((close) => <SnoozeDialog gateway={gateway} contact={contact} close={close} />) })
+    trailing.push({ label: 'Snooze', icon: Moon, tint: 'bg-swipe-snooze', run: () => shell.showDialog((close) => <SnoozeDialog gateway={gateway} contact={contact} close={close} />) })
   }
   if (contact.snoozedUntil === undefined) {
     trailing.push(
       contact.isPinned
-        ? { label: 'Unpin', icon: PinOff, tint: 'bg-orange-500', run: () => gateway.sections.setPinned(false, contact) }
-        : { label: 'Pin', icon: Pin, tint: 'bg-orange-500', run: () => gateway.sections.setPinned(true, contact) }
+        ? { label: 'Unpin', icon: PinOff, tint: 'bg-swipe-pin', run: () => gateway.sections.setPinned(false, contact) }
+        : { label: 'Pin', icon: Pin, tint: 'bg-swipe-pin', run: () => gateway.sections.setPinned(true, contact) }
     )
   }
   return { leading, trailing }

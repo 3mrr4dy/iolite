@@ -205,7 +205,7 @@ public struct FirstBotView: View {
 
     private func use(_ data: Data) {
         guard let square = BotPictureFile.prepare(data) else {
-            problem = String(localized: "That file isn't a picture Usual Bot can read.")
+            problem = String(localized: "That file isn't a picture iolite can read.")
             return
         }
         problem = nil

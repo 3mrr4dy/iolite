@@ -107,7 +107,7 @@ export async function refreshRoster(model: GatewayModel, rpc: RPC) {
   const sentAt = Date.now()
   const result = await rpc.request<unknown>('profiles.list', { include_sessions: true }, rosterTimeoutMs)
   const rows = parseProfileList(result)
-  if (!rows) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+  if (!rows) throw new Error('The gateway sent a response iolite doesn’t understand.')
   followProfileChanges(model, rows)
   const all = model.rosterHolds.apply(rows.map(contactFromProfile))
   const hidden = model.rosterHolds.hidden(all, new Set(rows.filter(isHiddenRow).map((row) => row.name)))

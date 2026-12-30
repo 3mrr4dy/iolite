@@ -4,8 +4,8 @@ import Testing
 @testable import HermesKit
 @testable import UsualUI
 
-/// A chat opens on its latest messages and scrolling never adds older ones: those come only from
-/// the Load earlier messages button. On `main`, `nearsTop` asks for more as you near the top.
+/// A chat opens on its latest messages. Older ones come from the Load earlier messages button and,
+/// on iPhone, one lot as a scroll up by hand comes to rest near the top; never mid-scroll.
 struct LoadEarlierMessagesTests {
     private func items(_ ids: some Sequence<Int>) -> [TranscriptItem] {
         ids.map { TranscriptItem(id: $0, content: .assistant("\($0)")) }
@@ -35,8 +35,8 @@ struct LoadEarlierMessagesTests {
         #expect(!window.needsFill(in: items))
     }
 
-    /// 300 short messages: the chat opens on 24 of them, and one press shows 96.
-    @Test func aLongChatOpensOnTwentyFourAndAPressShowsNinetySix() {
+    /// 300 short messages: the chat opens on 24 of them, and one press adds a lot.
+    @Test func aLongChatOpensOnTwentyFourAndAPressAddsALot() {
         let items = items(0..<300)
         var window = TranscriptWindow()
         window.reset(items)
@@ -44,13 +44,19 @@ struct LoadEarlierMessagesTests {
         #expect(window.start(in: items) == 276)
         let pressed = window.loadEarlier(in: items)
         #expect(pressed)
-        #expect(window.shownCount(in: items) == 96)
-        #expect(window.start(in: items) == 204)
+        #expect(window.shownCount(in: items) == 24 + TranscriptWindow.press)
+        #expect(window.start(in: items) == 276 - TranscriptWindow.press)
     }
 
-    /// A press adds 72 shown rows, not a fill up to 150 and not a further 150.
-    @Test func aPressAddsSeventyTwoRows() {
-        #expect(TranscriptWindow.press == 72)
+    /// A press adds 72 shown rows on the Mac. iPhone's lot is smaller than the page a chat opens
+    /// with, so it holds the chat for less than opening does.
+    @Test func aPressAddsOneLot() {
+        #expect(TranscriptWindow.phonePress < TranscriptWindow.first)
+        #if os(macOS)
+            #expect(TranscriptWindow.press == 72)
+        #else
+            #expect(TranscriptWindow.press == TranscriptWindow.phonePress)
+        #endif
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)

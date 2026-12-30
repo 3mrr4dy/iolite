@@ -13,6 +13,9 @@ struct TurnFailureCard: View {
     @Environment(\.modelSetup) private var modelSetup
     @State private var picksModel = false
     @State private var showsModelSetup = false
+    #if os(iOS)
+        @State private var isRetrying = false
+    #endif
 
     var body: some View {
         if failure.reason == .stopped {
@@ -23,24 +26,62 @@ struct TurnFailureCard: View {
                 }
                 .frame(maxWidth: .infinity)
             #else
-                VStack(spacing: 6) {
-                    NoticeLine(text: String(localized: "Stopped"))
-                    carryOnButton
-                        .buttonStyle(.clickable(.bordered))
-                        .controlSize(.small)
+                HStack(spacing: 14) {
+                    Text("Stopped").scaledFont(size: 16).foregroundStyle(Theme.secondaryInk)
+                    carryOnButton.wordAction(tint: Theme.primary)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             #endif
         } else {
-            card
+            #if os(iOS)
+                note
+            #else
+                card
+            #endif
         }
     }
 
-    /// Amber is for what waits on you, on the Mac as on the web; a failure's icon is grey there.
-    #if os(macOS)
-        private static let symbolInk = Theme.secondaryInk
-    #else
-        private static let symbolInk = Theme.needsYouInk
+    #if os(iOS)
+        private var note: some View {
+            // Hermes's words say what happened when there's no plainer sentence for it.
+            let isUnexplained = failure.title() == nil
+            return ReplyProblemNote(
+                symbol: symbol, status: failure.reason == .cutOff ? "Unfinished reply" : "No reply",
+                title: Text(verbatim: title)
+            ) {
+                if isUnexplained, let detail = shownDetail { DecisionText(text: detail).textSelection(.enabled) }
+                if let hint = failure.hint(opensHermes: hermesPage != nil || opensModelPage) {
+                    DecisionText(text: hint)
+                }
+                phoneAction
+                ProblemFoot(detail: isUnexplained ? nil : shownDetail, code: failure.errorCode) {
+                    thread.dismissFailure()
+                }
+            }
+        }
+
+        @ViewBuilder private var phoneAction: some View {
+            if let retryAt = thread.retryAt {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label {
+                        Text("Trying again at \(retryAt.formatted(date: .omitted, time: .shortened))")
+                    } icon: {
+                        Image(systemName: "clock")
+                    }
+                    .scaledFont(size: 17, weight: .semibold)
+                    .foregroundStyle(Theme.ink)
+                    DecisionText(text: String(localized: "Keep iolite open until then."), isQuiet: true)
+                    Button("Cancel Retry") { thread.cancelRetryAtReset() }
+                        .wordAction(tint: Theme.primary)
+                        .accessibilityHint(Text("Doesn't try again by itself"))
+                }
+            } else if let action = failure.action() {
+                let unavailable = modelPage(for: action) == nil ? thread.failureActionUnavailable : nil
+                // iPhone has no tooltip to say why it's off.
+                if let unavailable, !isRetrying { DecisionNotice(text: unavailable) }
+                button(for: action).disabled(unavailable != nil || isRetrying)
+            }
+        }
     #endif
 
     private var card: some View {
@@ -51,7 +92,8 @@ struct TurnFailureCard: View {
                         .cardTitle(phoneWeight: .semibold)
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
-                    Image(systemName: symbol).foregroundStyle(Self.symbolInk)
+                    // Amber is for what waits on you, as on the web.
+                    Image(systemName: symbol).foregroundStyle(Theme.secondaryInk)
                 }
                 .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
@@ -122,7 +164,7 @@ struct TurnFailureCard: View {
                 } label: {
                     action == .signInAgain ? Text("Sign In Again") : Text("Update Key")
                 }
-                .cardButton(prominent: true)
+                .failureAction("chevron.up")
                 .accessibilityHint(Text("Opens what powers Hermes"))
                 .sheet(isPresented: $showsModelSetup) { ModelSetupSheet(setup: modelSetup) }
             } else if let page = hermesPage {
@@ -131,24 +173,24 @@ struct TurnFailureCard: View {
                 } label: {
                     action == .signInAgain ? Text("Sign In Again") : Text("Update Key")
                 }
-                .cardButton(prominent: true)
+                .failureAction("arrow.up.forward")
                 .accessibilityHint(Text("Opens Hermes's settings in the browser"))
             } else {
                 tryAgainButton
             }
         case .openBilling(let url):
             Button("Add Credit") { openURL(url) }
-                .cardButton(prominent: true)
+                .failureAction("arrow.up.forward")
                 .accessibilityHint(Text("Opens the provider's billing page"))
         case .switchModel:
             // Disabled with its reason by `actionRow`, from `modelSwitchUnavailable`.
             Button("Switch Model") { picksModel = true }
-                .cardButton(prominent: true)
+                .failureAction("chevron.up")
                 .modelListPopover(isPresented: $picksModel, thread: thread, agentName: agentName)
         case .setUpModel:
             if let modelSetup = modelPage(for: action) {
                 Button("Set Up Model") { showsModelSetup = true }
-                    .cardButton(prominent: true)
+                    .failureAction("chevron.up")
                     .accessibilityHint(Text("Opens what powers Hermes"))
                     .sheet(isPresented: $showsModelSetup) { ModelSetupSheet(setup: modelSetup) }
             } else {
@@ -158,17 +200,28 @@ struct TurnFailureCard: View {
             tryAgainButton
         case .tryAgainAt(let date):
             Button("Continue When the Limit Resets") { thread.tryAgainAt(date) }
-                .cardButton(prominent: true)
+                .failureAction("clock")
                 .accessibilityHint(
                     Text("Sends your message again at \(date.formatted(date: .omitted, time: .shortened))"))
         case .carryOn:
-            carryOnButton.cardButton(prominent: true)
+            carryOnButton.failureAction("arrow.forward")
         }
     }
 
     private var tryAgainButton: some View {
-        Button("Try Again") { Task { await thread.tryAgainAfterFailure() } }
-            .cardButton(prominent: true)
+        #if os(iOS)
+            Button(isRetrying ? "Trying again…" : "Try Again") {
+                isRetrying = true
+                Task {
+                    await thread.tryAgainAfterFailure()
+                    isRetrying = false
+                }
+            }
+            .mainAction(symbol: "arrow.clockwise")
+        #else
+            Button("Try Again") { Task { await thread.tryAgainAfterFailure() } }
+                .cardButton(prominent: true)
+        #endif
     }
 
     private var carryOnButton: some View {
@@ -214,6 +267,17 @@ struct TurnFailureCard: View {
     }
 }
 
+extension View {
+    /// The one button a failure offers; on iPhone `symbol` says what it does, such as leave the app.
+    @ViewBuilder fileprivate func failureAction(_ symbol: String) -> some View {
+        #if os(iOS)
+            mainAction(symbol: symbol)
+        #else
+            cardButton(prominent: true)
+        #endif
+    }
+}
+
 /// A turn the gateway lost when it stopped partway through it. Hermes won't run it again, and
 /// the chat's queue waits behind it until it's let go.
 struct LostTurnCard: View {
@@ -222,6 +286,14 @@ struct LostTurnCard: View {
     let discard: () -> Void
 
     var body: some View {
+        #if os(iOS)
+            note
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text("Lost in a gateway restart")

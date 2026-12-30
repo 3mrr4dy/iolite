@@ -24,14 +24,15 @@ struct UpToWidth: Layout {
 }
 
 /// Whether a reply is drawn in a bubble. On the Mac's pane only a conversation with Bots has them
-/// (`botConversation`), as on the web: a session is plain text. The ⌥Space panel and iPhone always
-/// do. iPhone's rule is laid out on the Mac in tests (`tablesMatchBubbles` off).
+/// (`botConversation`), as on the web: a session is plain text. The ⌥Space panel always does. On
+/// iPhone only your own messages have one: a reply is plain text across the whole screen, as in
+/// the chat apps people know there.
 enum ReplyLook {
     static func drawsBubble(onGlass: Bool, matchesBubbles: Bool, withBots: Bool = false) -> Bool {
         #if os(macOS)
             onGlass || !matchesBubbles || withBots
         #else
-            true
+            onGlass
         #endif
     }
 
@@ -161,6 +162,18 @@ extension BotBubble where Shape == UnevenRoundedRectangle {
     }
 }
 
+#if os(iOS)
+    /// iPhone: what you said, a slip of tinted paper cut square at the top corner on your side,
+    /// where it starts. One after another they line up along that side.
+    enum PhoneNote {
+        static func shape(joinsAbove: Bool = false) -> UnevenRoundedRectangle {
+            UnevenRoundedRectangle(
+                topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 20,
+                topTrailingRadius: joinsAbove ? 2 : 5, style: .continuous)
+        }
+    }
+#endif
+
 extension View {
     /// A card in a conversation: on the agent's side, as wide as a message can be. The system's
     /// fill for large areas holding other controls, so it sits on the pane in both appearances
@@ -196,10 +209,12 @@ extension View {
 }
 
 /// A card in a conversation: on the Mac a Bot's bubble, as on the web, in Bots and Sessions alike.
-/// iPhone and the ⌥Space panel keep the system's fill.
+/// The ⌥Space panel keeps the system's fill. On iPhone it's drawn on the page: a firm ink line round
+/// it and no fill, the column's width, so what waits for you stands out by its edge.
 private struct CardSurface: ViewModifier {
     @Environment(\.dynamicTypeSize) private var zoom
     @Environment(\.bubblesOnGlass) private var onGlass
+    @Environment(\.colorSchemeContrast) private var contrast
     #if os(macOS)
         private static let padding: CGFloat = 14
         private static let radius = DesktopTokens.radiusBubble
@@ -218,10 +233,13 @@ private struct CardSurface: ViewModifier {
                 #if os(macOS)
                     if onGlass { shape.fill(.fill.quaternary) } else { BotBubble(shape: shape) }
                 #else
-                    shape.fill(.fill.quaternary)
+                    shape.fill(Theme.pane).strokeBorder(
+                        Theme.ink.opacity(contrast == .increased ? 0.6 : 0.22), lineWidth: 1.5)
                 #endif
             }
-            .zoomedPadding(.trailing, Theme.agentSideRoom)
+            #if os(macOS)
+                .zoomedPadding(.trailing, Theme.agentSideRoom)
+            #endif
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
     }
@@ -319,7 +337,7 @@ struct WorkingRow: View {
         .modifier(WorkingRowFrame(drawn: drawn))
     }
 
-    /// Shown while the reply's words come in: the reply itself shows whole when it's done.
+    /// Shown while the reply's words come in.
     nonisolated static var typing: String { String(localized: "Typing") }
     /// Anything else while a reply runs.
     nonisolated static var working: String { String(localized: "Working") }

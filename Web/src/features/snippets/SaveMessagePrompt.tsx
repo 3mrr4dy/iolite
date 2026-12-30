@@ -61,7 +61,7 @@ export function SaveMessagePrompt({ text, close }: { text: string; close: () => 
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Keep Editing</AlertDialogCancel>
-              <AlertDialogAction className="bg-destructive text-on-color hover:bg-destructive/90" onClick={close}>
+              <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={close}>
                 Discard
               </AlertDialogAction>
             </AlertDialogFooter>

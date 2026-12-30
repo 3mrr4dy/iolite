@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import UsualUI
@@ -34,5 +35,42 @@ struct WholePixelStackTests {
         }
         // Other rows keep their whole gap, however short.
         #expect(WholePixelStack.place([40, 0], spacing: 12, scale: 2).height == 52)
+    }
+
+    /// A closure kept bare in a `Mutex` is wrapped once more each time it's read, so every call
+    /// went deeper into the stack than the last.
+    @Test func tellingOfALandingNeverGoesDeeper() {
+        let anchor = RowAnchor()
+        let depths = Depths()
+        anchor.onLanding { depths.note() }
+        for load in 1...50 {
+            _ = anchor.place([1], at: [0], height: 40, padding: 16, hold: .init(load: load, row: nil, margin: 24))
+        }
+        #expect(depths.all.count == 50)
+        #expect(Set(depths.all).count == 1)
+    }
+
+    @Test func tellingOfAnotherColumnNeverGoesDeeper() {
+        let anchor = RowAnchor()
+        let depths = Depths()
+        anchor.onColumnChange { depths.note() }
+        for _ in 1...50 {
+            anchor.hold([1: 300])
+            _ = anchor.place([1], at: [0], height: 40, padding: 16, width: 400)
+            anchor.settleColumn()
+            _ = anchor.place([1], at: [0], height: 40, padding: 16, width: 500)
+        }
+        #expect(depths.all.count == 50)
+        #expect(Set(depths.all).count == 1)
+    }
+}
+
+/// How deep in the stack each call came.
+private final class Depths: Sendable {
+    private let noted = Mutex<[Int]>([])
+    var all: [Int] { noted.withLock { $0 } }
+    func note() {
+        let depth = Thread.callStackReturnAddresses.count
+        noted.withLock { $0.append(depth) }
     }
 }

@@ -466,7 +466,7 @@ struct UsualBotApp: App {
             .defaultSize(width: 560, height: 720)
             .commandsRemoved()
 
-            // Usual Bot › Add iPhone…: the gateway as a code for the iPhone, and whether it can connect.
+            // iolite › Add iPhone…: the gateway as a code for the iPhone, and whether it can connect.
             Window("Add iPhone", id: AddPhoneWindow.id) {
                 AddPhoneWindow(model: model).coveredWhileLocked(model.lock).diagnosticsName("add_iphone")
             }
@@ -477,7 +477,7 @@ struct UsualBotApp: App {
                 SettingsView(model: model, desktopControls: AnyView(DesktopSettings(controller: quickPanel)))
                     .coveredWhileLocked(model.lock)
             }
-            // Its own "Settings…" item: Usual Bot › Settings in `UsualBotCommands` is the one.
+            // Its own "Settings…" item: iolite › Settings in `UsualBotCommands` is the one.
             .commandsRemoved()
             .windowResizability(.contentMinSize)
             .defaultSize(width: 900, height: 640)

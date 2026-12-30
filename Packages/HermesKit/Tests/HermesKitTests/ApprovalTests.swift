@@ -50,7 +50,8 @@ struct ApprovalTests {
     @Test func allowingInThisChatIsShownUntilHiddenAndStaysListed() async throws {
         let (thread, _) = try await openThread(waiting: request(command))
         let approval = try #require(thread.approvals.first)
-        thread.answer(approval, with: .session)
+        let sent = try #require(thread.answer(approval, with: .session))
+        #expect(await sent.value == .done)
         #expect(thread.allowedInChat == ["git push -u origin main"])
         #expect(!thread.hidesAllowedLine)
         thread.hideAllowedInChat()

@@ -61,7 +61,7 @@ export function DraftSyncSettings({ gateway }: { gateway: GatewayModel }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction className="bg-danger text-on-color hover:bg-danger/90" onClick={() => void sync.deleteEverywhere()}>
+            <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={() => void sync.deleteEverywhere()}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -152,6 +152,25 @@ struct RetryCard: View {
     let dismiss: () -> Void
 
     var body: some View {
+        #if os(iOS)
+            ReplyProblemNote(
+                symbol: "exclamationmark.arrow.circlepath", status: "Unfinished reply", title: Text(verbatim: title)
+            ) {
+                DecisionText(text: detail)
+                if canRetry, reason?.helps != false {
+                    Button("Try Again", action: retry).mainAction(symbol: "arrow.clockwise")
+                    Button("Dismiss", action: dismiss).wordAction(tint: Theme.secondaryInk)
+                } else {
+                    Button("Dismiss", action: dismiss).mainAction(symbol: "xmark")
+                    if canRetry { Button("Try Again", action: retry).wordAction() }
+                }
+            }
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text(title)
@@ -218,6 +237,26 @@ struct PauseCard: View {
     let leave: () -> Void
 
     var body: some View {
+        #if os(iOS)
+            ReplyProblemNote(
+                symbol: "pause.fill", status: "Paused", title: Text("The Bots paused"), tint: Theme.secondaryInk
+            ) {
+                DecisionText(text: detail)
+                if let unavailable { DecisionNotice(text: unavailable) }
+                Button("Continue", action: carryOn)
+                    .mainAction(symbol: "arrow.forward")
+                    .disabled(!canContinue || unavailable != nil)
+                    .accessibilityHint(Text("Lets them go on"))
+                Button("Leave It", action: leave)
+                    .wordAction(tint: Theme.secondaryInk)
+                    .accessibilityHint(Text("Hides this. The Bots stay paused."))
+            }
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text("The Bots paused")

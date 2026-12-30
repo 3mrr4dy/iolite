@@ -75,7 +75,7 @@ function dayStart(label: string): number | null {
  * counts) count as zero; `SUM` over no sessions arrives as `null`.
  */
 export function parseUsageReport(json: unknown): UsageReport {
-  if (!isObject(json) || !isObject(json.totals)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+  if (!isObject(json) || !isObject(json.totals)) throw new Error('The gateway sent a response iolite doesn’t understand.')
   const totals = json.totals
   const main: Tokens = { fresh: count(totals.total_input), reused: count(totals.total_cache_read), written: count(totals.total_output), thinking: count(totals.total_reasoning) }
   const days: UsageDay[] = []

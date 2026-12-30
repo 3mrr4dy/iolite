@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { desktop, desktopAction, desktopDemo, watchDesktopConnection } from '@/desktop'
 import { ApiFailure } from '@/api'
 import { IoStone } from '@/components/avatar/IoStone'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { ConnectPhoneDialog } from '@/features/connectPhone/ConnectPhone'
+import { phoneWebApp } from '@/lib/phoneOrigin'
 import { ConnectView } from '@/features/connect/ConnectView'
 import { SetupScanButton } from '@/features/connect/SetupScan'
 import { PageStartHosts } from '@/features/connect/StartHosts'
@@ -27,6 +30,18 @@ export function App() {
   const [app, setApp] = useState<AppModel | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [needsSignIn, setNeedsSignIn] = useState(false)
+  const [showPhone, setShowPhone] = useState(false)
+  const phone = desktop ? phoneWebApp() : null
+
+  useEffect(() => {
+    if (!phone) return
+    const open = (event: Event) => {
+      event.preventDefault()
+      setShowPhone(true)
+    }
+    document.addEventListener('iolite-connect-phone', open)
+    return () => document.removeEventListener('iolite-connect-phone', open)
+  }, [phone])
 
   useEffect(() => {
     let made: AppModel | null = null
@@ -56,8 +71,16 @@ export function App() {
       },
       (error: unknown) => {
         if (cancelled) return
-        if (desktop && error instanceof ApiFailure && error.status === 401) setNeedsSignIn(true)
-        setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+        if (error instanceof ApiFailure && error.status === 401) {
+          if (desktop) {
+            setNeedsSignIn(true)
+            desktopAction('expired')
+          } else if (error.code === 'sign_in') {
+            window.location.replace('/login?next=' + encodeURIComponent(window.location.pathname))
+            return
+          }
+        }
+        setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the iolite server.')
       }
     )
     return () => {
@@ -78,17 +101,17 @@ export function App() {
         <main className="grid h-full place-items-center bg-pane px-6 text-ink">
           <section className="max-w-sm text-center">
             <IoStone className="mx-auto mb-4 size-16" state={needsSignIn ? 'ready' : 'disconnected'} />
-            <h1 className="text-lg font-semibold">{needsSignIn ? 'Sign in to Hermes' : 'Can’t reach Usual Bot'}</h1>
+            <h1 className="text-lg font-semibold">{needsSignIn ? 'Welcome to iolite' : 'Can’t reach iolite'}</h1>
             <p role="status" className="my-3 text-sm leading-relaxed text-secondary-ink">
-              {needsSignIn ? 'Connect this Mac to open your bots and sessions.' : 'Check your private connection to Hermes, then try again.'}
+              {needsSignIn ? 'Sign in with your Hermes account to open your conversations.' : 'Check your private connection to Hermes, then try again.'}
             </p>
-            <button type="button" className="mt-2 rounded-full bg-ink px-5 py-2 text-sm font-medium text-pane transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4" onClick={() => desktopAction(needsSignIn ? 'signin' : 'retry')}>
+            <Button className="mt-2" data-mac-sign-in={needsSignIn ? true : undefined} onClick={() => desktopAction(needsSignIn ? 'signin' : 'retry')}>
               {needsSignIn ? 'Sign In' : 'Try Again'}
-            </button>
+            </Button>
           </section>
         </main>
       ) : desktop ? (
-        <div className="flex h-full bg-pane" role="status" aria-label="Opening Usual Bot">
+        <div className="flex h-full bg-pane" role="status" aria-label="Opening iolite">
           <div aria-hidden="true" className="w-[250px] shrink-0 space-y-6 border-e border-border bg-window p-5">
             <Skeleton className="mb-10 h-7 w-16 rounded-full" />
             {[32, 24, 28, 20].map((width) => (
@@ -104,13 +127,15 @@ export function App() {
           </div>
         </div>
       ) : (
-        <div className="grid h-full place-items-center text-secondary-ink">
+        <div className="flex h-full flex-col items-center justify-center gap-5 px-6 text-secondary-ink">
           <div role="status" className="flex max-w-sm flex-col items-center gap-4 text-center">
             <IoStone className="size-14" state={problem ? 'disconnected' : 'ready'} />
-            {problem ? <p>{problem}</p> : <span className="sr-only">Opening Usual Bot</span>}
+            {problem ? <p>{problem}</p> : <span className="sr-only">Opening iolite</span>}
           </div>
+          {problem && <Button onClick={() => window.location.reload()}>Try Again</Button>}
         </div>
       )}
+      {phone && showPhone && <ConnectPhoneDialog address={phone} open onOpenChange={setShowPhone} />}
       <Toaster />
     </TooltipProvider>
   )

@@ -222,6 +222,11 @@ public final class StartSettings {
         choice.reasoning = level
     }
 
+    /// Leaves the level to the Bot again, and keeps the model picked.
+    public func useDefaultThinking() {
+        choice.reasoning = nil
+    }
+
     /// Back to the Bot's own model and level.
     public func reset() {
         if isPicked { choice = Choice() }

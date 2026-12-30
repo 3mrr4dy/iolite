@@ -4,11 +4,13 @@ import SwiftUI
 /// The agent asking to run a command, or in a sandbox to open a folder or reach a site, answered
 /// right in the chat or room. Allow once is the default: filled, and on the Mac what Return does.
 /// The Simple view leads with what a command does in plain words, keeps the command behind Show
-/// Command, and offers Don't allow and Allow once, with the wider allows in More.
+/// Command, and offers Don't allow and Allow once, with the wider allows in More. iPhone draws its
+/// own (`PhoneApproval`).
 struct ApprovalCard: View {
     let approval: ApprovalPrompt
     let agentName: String
-    /// Mac: this card takes the message box's keys (`ApprovalKeys`), so its buttons show them.
+    /// The oldest approval waiting. On the Mac it takes the message box's keys (`ApprovalKeys`), so
+    /// its buttons show them; on iPhone it's the one shown open.
     var showsKeys = false
     var settings: (() -> Void)? = nil
     var declineAndStop: (() -> Void)? = nil
@@ -18,12 +20,22 @@ struct ApprovalCard: View {
     @State private var showsCommand = false
 
     var body: some View {
+        #if os(iOS)
+            PhoneApproval(
+                approval: approval, agentName: agentName, isNext: showsKeys, advanced: advanced, settings: settings,
+                declineAndStop: declineAndStop, answer: answer)
+        #else
+            card
+        #endif
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
                 Text(verbatim: heading)
                     .cardTitle()
             } icon: {
-                Image(systemName: symbol)
+                Image(systemName: Self.symbol(approval.kind))
                     .foregroundStyle(Theme.needsYouInk)
             }
             if advanced {
@@ -93,7 +105,7 @@ struct ApprovalCard: View {
                 Spacer(minLength: 16)
                 buttons(answers)
             }
-            // iPhone: the two answers side by side, full width, and More under them.
+            // Too narrow for a row: the two answers side by side, full width, and More under them.
             VStack(spacing: 8) {
                 HStack(spacing: 8) { buttons(answers, fill: true) }
                 if !wider.isEmpty || settings != nil || declineAndStop != nil { more(Array(wider)) }
@@ -111,7 +123,7 @@ struct ApprovalCard: View {
                 Button {
                     choose(choice)
                 } label: {
-                    Text(title(choice))
+                    Text(Self.title(choice))
                     Text(verbatim: explanation(choice))
                 }
             }
@@ -138,14 +150,14 @@ struct ApprovalCard: View {
                 Spacer(minLength: order.contains(where: isWider) ? 16 : 0)
                 buttons(order.filter { !isWider($0) })
             }
-            // Too narrow for a row (iPhone): full-width buttons, Allow once on top and
+            // Too narrow for a row: full-width buttons, Allow once on top and
             // Always allow at the bottom, furthest from it.
             VStack(spacing: 8) { buttons(order.reversed(), fill: true) }
         }
         if settings != nil || declineAndStop != nil { more([]) }
         let scopes = order.reversed().compactMap(scope)
         if !scopes.isEmpty {
-            // What each wider allow covers, on both platforms, in place of a tooltip: iPhone has none.
+            // What each wider allow covers, in place of a tooltip.
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(scopes, id: \.self) { line in
                     Text(verbatim: line)
@@ -182,7 +194,7 @@ struct ApprovalCard: View {
 
     private func label(_ choice: ApprovalPrompt.Choice) -> some View {
         HStack(spacing: 6) {
-            Text(title(choice))
+            Text(Self.title(choice))
             #if os(macOS)
                 if showsKeys, let key = choice == .once ? "↩" : choice.key.map { String($0) } {
                     // Return for the default and 2 for Deny; 1 also allows once. The wider allows
@@ -218,15 +230,15 @@ struct ApprovalCard: View {
         }
     }
 
-    private var symbol: String {
-        switch approval.kind {
+    static func symbol(_ kind: ApprovalPrompt.Kind) -> String {
+        switch kind {
         case .command: "terminal"
         case .folder: "folder"
         case .site: "globe"
         }
     }
 
-    private func title(_ choice: ApprovalPrompt.Choice) -> LocalizedStringKey {
+    static func title(_ choice: ApprovalPrompt.Choice) -> LocalizedStringKey {
         switch choice {
         case .once: return "Allow Once"
         case .session: return "Allow in This Chat"
@@ -238,8 +250,10 @@ struct ApprovalCard: View {
     /// What a choice covers, from Hermes: `session` approves the command's kind for this session,
     /// `always` adds it to the agent's allow list for every session. On a folder or site, `once`
     /// allows it until the sandbox is switched off and `always` saves the rule.
-    private func explanation(_ choice: ApprovalPrompt.Choice) -> String {
-        switch (choice, approval.kind) {
+    static func explanation(
+        _ choice: ApprovalPrompt.Choice, for kind: ApprovalPrompt.Kind, agentName: String
+    ) -> String {
+        switch (choice, kind) {
         case (.once, .command): String(localized: "This time only.")
         case (.once, _): String(localized: "Until the sandbox is switched off.")
         case (.session, .command): String(localized: "Commands like this one, in this chat.")
@@ -249,6 +263,10 @@ struct ApprovalCard: View {
         case (.always, _): String(localized: "Saved as a rule for \(agentName).")
         case (.deny, _): String(localized: "Skips it. \(agentName) is told and carries on.")
         }
+    }
+
+    private func explanation(_ choice: ApprovalPrompt.Choice) -> String {
+        Self.explanation(choice, for: approval.kind, agentName: agentName)
     }
 
     /// The line under the buttons for a choice that covers more than this once.

@@ -93,6 +93,7 @@ final class TimeReveal {
         typealias Direction = PhoneSwipe.Direction
 
         let direction: Direction
+        var isEnabled = true
         /// The finger's sideways distance, negative to the left.
         var changed: (CGFloat) -> Void
         /// Its distance and speed as it lifts; both zero if the swipe was cancelled.
@@ -105,11 +106,13 @@ final class TimeReveal {
             pan.delegate = context.coordinator
             pan.maximumNumberOfTouches = 1
             context.coordinator.direction = direction
+            pan.isEnabled = isEnabled
             return pan
         }
 
         func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
             context.coordinator.direction = direction
+            if recognizer.isEnabled != isEnabled { recognizer.isEnabled = isEnabled }
         }
 
         func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
@@ -222,9 +225,10 @@ final class TimeReveal {
     struct SwipeToReplyIfAble: ViewModifier {
         let item: TranscriptItem
         let actions: MessageActions?
+        @Environment(\.swipesToSidebar) private var swipesToSidebar
 
         func body(content: Content) -> some View {
-            if let actions, item.swipesToReplyOnPhone {
+            if let actions, item.swipesToReplyOnPhone, !swipesToSidebar {
                 content.modifier(SwipeToReply { actions.reply(item) })
             } else {
                 content

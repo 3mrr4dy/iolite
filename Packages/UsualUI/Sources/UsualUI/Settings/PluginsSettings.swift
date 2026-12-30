@@ -135,7 +135,7 @@ private struct PluginRow: View {
 
     var body: some View {
         PluginsCardRow(
-            symbol: "puzzlepiece.extension", title: "Usual Bot plugin", line: line,
+            symbol: "puzzlepiece.extension", title: "iolite plugin", line: line,
             lines: (problem ?? restartProblem) != nil ? 1 : 2, whole: problem ?? restartProblem
         ) {
             status
@@ -208,7 +208,7 @@ private struct PluginRow: View {
             small(isUpdate ? "Update" : "Install") { confirmsInstall = true }
                 .disabled(!model.link.isOnline)
                 .confirmationDialog(
-                    isUpdate ? "Update the Usual Bot plugin?" : "Install the Usual Bot plugin?",
+                    isUpdate ? "Update the iolite plugin?" : "Install the iolite plugin?",
                     isPresented: $confirmsInstall, titleVisibility: .visible
                 ) {
                     Button(isUpdate ? "Update" : "Install") { install() }

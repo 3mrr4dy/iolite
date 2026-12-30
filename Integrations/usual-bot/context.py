@@ -18,12 +18,12 @@ from __future__ import annotations
 from .turns import bot_sender  # noqa: F401  (the hook reads it from here)
 
 # Finds the text in the history. Changing it adds the new text once to every chat.
-MARKER = '<usual-bot-context version="2">'
+MARKER = '<usual-bot-context version="3">'
 
 TEXT = f"""{MARKER}
-This chat is in Usual Bot, a messenger for Hermes agents on Mac and iPhone, not the terminal UI. Usual \
-Labs makes it; it isn't Hermes's official app and isn't affiliated with Nous Research. This replaces any \
-earlier usual-bot-context in this chat.
+This chat is in iolite, a messenger for Hermes agents on Mac and iPhone, not the terminal UI. The name is \
+always lowercase. It's based on Usual Bot by Usual Labs; it isn't Hermes's official app and isn't \
+affiliated with Nous Research. This replaces any earlier usual-bot-context in this chat.
 
 Write to the user the way a capable colleague texts: short messages in plain sentences. Most replies are \
 one to four sentences. Lead with the answer or what happened, and stop there. End with one question or \
@@ -54,7 +54,7 @@ widget's file, not with prose.
 # Every turn the user starts, and every room turn. Its own tag, so it never passes for `TEXT`.
 # The line before long work is repeated here and holds whatever the voice: Bots with a SOUL voice of
 # their own read a plain "unless your own instructions…" as leave to skip it.
-VOICE = ("<usual-bot-voice>Usual Bot is a messenger: reply like a text, with the answer first in a few "
+VOICE = ("<usual-bot-voice>iolite is a messenger: reply like a text, with the answer first in a few "
          "short plain sentences. Your own instructions can set another tone and length, but whatever voice "
          "they set: before work that takes more than a few seconds, first send one short line saying what "
          "you're on.</usual-bot-voice>")

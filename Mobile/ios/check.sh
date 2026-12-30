@@ -31,9 +31,30 @@ for product in products:
     if path.name != objects[product]["productName"] or not (path / "Package.swift").is_file():
         raise SystemExit(f"Missing Swift package {path}")
 for build in objects[app["buildConfigurationList"]]["buildConfigurations"]:
-    if objects[build]["buildSettings"]["IPHONEOS_DEPLOYMENT_TARGET"] != "26.0":
+    settings = objects[build]["buildSettings"]
+    if settings["IPHONEOS_DEPLOYMENT_TARGET"] != "26.0":
         raise SystemExit("The client must target the same iOS baseline as its packages")
+    if settings["INFOPLIST_KEY_CFBundleDisplayName"] != "iolite":
+        raise SystemExit("Unexpected iPhone display name")
+    if settings["ASSETCATALOG_COMPILER_APPICON_NAME"] != "AppIcon":
+        raise SystemExit("The mobile target must use its own AppIcon")
 print("Verified HermesKit and UsualUI local product links and iOS 26 target.")
+
+catalog = Path("App/Assets.xcassets/AppIcon.appiconset")
+images = json.loads((catalog / "Contents.json").read_text())["images"]
+variants = {}
+for entry in images:
+    if entry.get("platform") != "ios" or entry.get("size") != "1024x1024":
+        continue
+    mode = next((a["value"] for a in entry.get("appearances", []) if a["appearance"] == "luminosity"), "any")
+    image = catalog / entry["filename"]
+    header = image.read_bytes()[:26]
+    if header[:8] != b"\x89PNG\r\n\x1a\n" or header[16:24] != (1024).to_bytes(4, "big") * 2:
+        raise SystemExit(f"Invalid app icon: {image}")
+    variants[mode] = header[25]
+if variants.get("any") not in (0, 2) or variants.get("dark") not in (4, 6) or "tinted" not in variants:
+    raise SystemExit("Expected opaque default, transparent dark and tinted iPhone icons")
+print("Verified iolite name and the three iPhone icon appearances.")
 PY
 
 # Parse every iOS-only branch without resolving UIKit or the Swift packages.

@@ -87,12 +87,79 @@
 /// What of an unfinished reply can show. `ThreadState.draft` already leaves out reasoning and what
 /// could be a silence marker.
 enum StreamedText {
+    /// A stretch of an unfinished reply: whole paragraphs that more words can't change, or its end.
+    struct Part: Identifiable, Equatable, Sendable {
+        let id: Int
+        let text: String
+        /// The end, where words are still coming.
+        let isOpen: Bool
+        /// It or the part before meets the other with a table, whose card stands further off.
+        var besideTable = false
+    }
+
+    /// Splits `draft` where a paragraph has ended and another begins, so that only the last part is
+    /// laid out again as words come. Read together, the parts are the blocks of the whole.
+    static func parts(of draft: String) -> [Part] {
+        let text = draft.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+        var parts: [Part] = []
+        var start = text.startIndex
+        var fenced = false
+        var maths = false
+        var wasBlank = false
+        var line = text.startIndex
+        var lastWasTable = false
+        var tableBefore = false
+        while line < text.endIndex {
+            let end = text[line...].firstIndex(of: "\n") ?? text.endIndex
+            let words = text[line..<end]
+            let trimmed = words.trimmingCharacters(in: .whitespaces)
+            if wasBlank, !fenced, !maths, line > start, opensParagraph(words) {
+                let isTable = trimmed.hasPrefix("|")
+                parts.append(
+                    Part(id: parts.count, text: String(text[start..<line]), isOpen: false, besideTable: tableBefore))
+                tableBefore = lastWasTable || isTable
+                start = line
+            }
+            // Raw HTML can go on over blank lines, so nothing after it is sure to be on its own.
+            if !fenced, trimmed.hasPrefix("<") { break }
+            if isFence(trimmed) { fenced.toggle() }
+            if !fenced {
+                if trimmed.components(separatedBy: "$$").count % 2 == 0 { maths.toggle() }
+                if trimmed.contains("\\[") { maths = true }
+                if trimmed.contains("\\]") { maths = false }
+            }
+            wasBlank = trimmed.isEmpty
+            if !wasBlank { lastWasTable = trimmed.hasPrefix("|") }
+            guard end < text.endIndex else { break }
+            line = text.index(after: end)
+        }
+        let end = Part(id: parts.count, text: String(text[start...]), isOpen: true, besideTable: tableBefore)
+        return shown(end.text).isEmpty ? parts : parts + [end]
+    }
+
+    static func blocks(of part: Part) -> [MarkdownBlock] {
+        part.isOpen ? blocks(of: part.text) : showable(MarkdownBlock.parse(part.text))
+    }
+
+    /// Whether a line after a blank one starts something of its own: not more of a list, a quote or
+    /// an indented block, and not a sign that could still turn into one.
+    private static func opensParagraph(_ line: Substring) -> Bool {
+        guard let first = line.first, !first.isWhitespace, !first.isNumber else { return false }
+        if first == "|" { return true }
+        if first == "#" { return line.contains(" ") }
+        return !"-+*>_=:[`~<\\$".contains(first) || line.hasPrefix("**") || isFence(String(line))
+    }
+
     /// Files, pictures and widgets wait for the finished message, as they'd load or run too soon.
     /// Parsed without `MarkdownBlock.blocks`, whose memory is for messages that stay.
     static func blocks(of draft: String) -> [MarkdownBlock] {
         let text = shown(draft)
         guard !text.isEmpty else { return [] }
-        return MarkdownBlock.parse(text).filter {
+        return showable(MarkdownBlock.parse(text))
+    }
+
+    private static func showable(_ blocks: [MarkdownBlock]) -> [MarkdownBlock] {
+        blocks.filter {
             switch $0 {
             case .media, .image, .widget: false
             default: true

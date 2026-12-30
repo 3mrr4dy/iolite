@@ -17,14 +17,99 @@ struct QuestionCard: View {
     @ScaledSize(relativeTo: .body) private var scaledChip: CGFloat = 24
     @State private var picked: [String: [String]] = [:]
     @State private var typed: [String: String] = [:]
+    #if os(iOS)
+        @State private var shownAt: ContinuousClock.Instant?
+    #endif
 
     var body: some View {
-        if answersFromBox, let question = prompt.questions.first {
-            light(question)
-        } else {
-            form
-        }
+        #if os(iOS)
+            slip
+        #else
+            if answersFromBox, let question = prompt.questions.first {
+                light(question)
+            } else {
+                form
+            }
+        #endif
     }
+
+    #if os(iOS)
+        /// One question is the slip's heading; several each head their own answers.
+        private var slip: some View {
+            let only = prompt.questions.count == 1 ? prompt.questions.first : nil
+            let name = DecisionWords.isolated(agentName)
+            let skips = SlipAnswer(
+                id: "skip", title: Text("Skip"), reach: String(localized: "Goes on without it"), action: skip)
+            let sends = SlipAnswer(id: "send", title: Text("Send"), isMain: true, isEnabled: isComplete) {
+                answer(answers)
+            }
+            return RequestSlip(
+                symbol: "questionmark", status: "\(name) asks",
+                title: Text(verbatim: only?.text ?? String(localized: "A few questions")),
+                answers: answersFromBox ? [skips] : [skips, sends]
+            ) {
+                ForEach(prompt.questions) { question in
+                    VStack(alignment: .leading, spacing: 10) {
+                        if only == nil {
+                            DecisionText(text: question.text)
+                                .fontWeight(.semibold)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        choices(of: question)
+                        if !answersFromBox { ownAnswer(to: question) }
+                    }
+                }
+                if answersFromBox {
+                    DecisionText(
+                        text: only?.choices.isEmpty == false
+                            ? String(localized: "Or answer in the chat below")
+                            : String(localized: "Answer in the chat below"),
+                        isQuiet: true)
+                }
+            }
+        }
+
+        private func choices(of question: ClarifyPrompt.Question) -> some View {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(question.choices.enumerated()), id: \.element) { index, choice in
+                    let isPicked = picked[question.id, default: []].contains(choice)
+                    Button {
+                        if answersFromBox {
+                            guard AnswerPace.shared.accepts(shownAt: shownAt) else { return }
+                            answer([question.id: [choice]])
+                        } else {
+                            toggle(choice, in: question)
+                        }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 14) {
+                            Text(verbatim: Self.marker(index))
+                                .scaledFont(size: 15, weight: .bold)
+                                .foregroundStyle(Theme.primary)
+                                .accessibilityHidden(true)
+                            Text(verbatim: choice)
+                                .scaledFont(size: 17, weight: isPicked ? .semibold : .regular)
+                                .foregroundStyle(Theme.ink)
+                                .naturalTextDirection()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if isPicked {
+                                Image(systemName: "checkmark")
+                                    .scaledFont(size: 15, weight: .bold)
+                                    .foregroundStyle(Theme.primary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .padding(.vertical, 13)
+                        .frame(minHeight: 50)
+                        .overlay(alignment: .top) { DecisionLook.rule.frame(height: 1) }
+                        .mirrored(TextDirection.of(choice) == .rightToLeft)
+                    }
+                    .buttonStyle(.clickable)
+                    .accessibilityAddTraits(isPicked ? .isSelected : [])
+                }
+            }
+            .onAppear { shownAt = .now }
+        }
+    #endif
 
     private func light(_ question: ClarifyPrompt.Question) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -113,17 +198,31 @@ struct QuestionCard: View {
                 let isPicked = picked[question.id, default: []].contains(choice)
                 choiceButton(index, choice, isPicked: isPicked) { toggle(choice, in: question) }
             }
-            TextField(
-                question.choices.isEmpty ? "Your answer" : "Or type your own answer",
-                text: Binding(
-                    get: { typed[question.id, default: ""] },
-                    set: { typed[question.id] = $0 }), axis: .vertical
-            )
-            .textInputTint()
-            .scaledFont(size: 14)
-            .lineLimit(1...4)
-            .cardField()
+            ownAnswer(to: question)
         }
+    }
+
+    #if os(iOS)
+        private static let fieldSize: CGFloat = 17
+    #else
+        private static let fieldSize: CGFloat = 14
+    #endif
+
+    private func ownAnswer(to question: ClarifyPrompt.Question) -> some View {
+        TextField(
+            question.choices.isEmpty ? "Your answer" : "Or type your own answer",
+            text: Binding(
+                get: { typed[question.id, default: ""] },
+                set: { typed[question.id] = $0 }), axis: .vertical
+        )
+        .textInputTint()
+        .scaledFont(size: Self.fieldSize)
+        .lineLimit(1...4)
+        .cardField()
+    }
+
+    private static func marker(_ index: Int) -> String {
+        index < 26 ? String(UnicodeScalar(UInt8(65 + index))) : "\(index + 1)"
     }
 
     #if os(macOS)
@@ -139,7 +238,7 @@ struct QuestionCard: View {
     /// marker: an outlined square read as a key to press, and typing a letter mustn't answer
     /// (your own answer in the box can start with one).
     private func letterChip(_ index: Int, isPicked: Bool) -> some View {
-        Text(verbatim: index < 26 ? String(UnicodeScalar(UInt8(65 + index))) : "\(index + 1)")
+        Text(verbatim: Self.marker(index))
             .font(.system(size: chipSize / 2, weight: .semibold))
             .foregroundStyle(isPicked ? Theme.primaryInk : Theme.secondaryInk)
             .frame(width: chipSize, height: chipSize)
@@ -184,25 +283,7 @@ extension View {
             buttonStyle(DesktopChoiceStyle(isPicked: isPicked))
                 .desktopFocusRing(in: DesktopChoiceStyle.shape, inside: true)
         #else
-            buttonStyle(ChoiceButtonStyle())
+            self
         #endif
-    }
-}
-
-/// iPhone's choice: a bordered button's fill, drawn here so a long choice wraps beside its letter.
-private struct ChoiceButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .background(fill(configuration.isPressed), in: shape)
-            .contentShape(shape)
-            .clickable()
-    }
-
-    private var shape: some Shape { RoundedRectangle(cornerRadius: 14, style: .continuous) }
-
-    private func fill(_ isPressed: Bool) -> AnyShapeStyle {
-        isPressed ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary)
     }
 }

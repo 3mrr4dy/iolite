@@ -14,6 +14,8 @@ struct DraftEditor: View {
     var voiceNotes: VoiceNoteRecorder?
     var videos: PreparingVideos?
     var dictation: Dictation
+    /// iPhone: why Send is off, under the draft.
+    var sendWait: String?
     var talk: MicButton.Talk?
     var talking: Bool
     var inCall: Bool
@@ -42,64 +44,68 @@ struct DraftEditor: View {
     }
 
     #if os(iOS)
+        /// A whole page for a long draft, under a line with the way back and what sends it.
         private var phone: some View {
-            NavigationStack {
-                VStack(alignment: .leading, spacing: 8) {
-                    chips
-                    TextEditor(text: $text, selection: $selection)
-                        .textInputTint()
-                        .scrollContentBackground(.hidden)
-                        .scrollIndicators(.visible)
-                        .font(.system(size: 18))
-                        .focused($focused)
-                        .background(PhoneEditorScrollFlash().accessibilityHidden(true))
-                        .padding(.horizontal, 12)
-                    HStack {
-                        attach()
-                        Spacer()
-                        mic
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Button(action: close) {
+                        Image(systemName: "chevron.down")
+                            .scaledFont(size: 17, weight: .bold)
+                            .foregroundStyle(Theme.ink)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
-                }
-                .background(Theme.pane)
-                .toolbar {
-                    // The system's glass is the button. A circle of our own sat on that capsule.
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(action: close) {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 17, weight: .semibold))
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                        .accessibilityLabel(Text("Close"))
-                    }
+                    .buttonStyle(.clickable)
+                    .accessibilityLabel(Text("Close"))
+                    .accessibilityHint(Text("Your draft stays in the message box"))
+                    Spacer()
                     if queue != nil, isRunning {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button(action: queueSend) {
-                                Image(systemName: "text.line.last.and.arrowtriangle.forward")
-                                    .frame(minWidth: 44, minHeight: 44)
-                            }
-                            .accessibilityLabel(Text("Queue"))
-                            .disabled(!canSubmit)
+                        Button(action: queueSend) {
+                            Text("Queue")
+                                .scaledFont(size: 16, weight: .semibold)
+                                .foregroundStyle(canSubmit ? Theme.ink : Theme.secondaryInk)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        // Same confirming style as the composer Send and the iPhone sheets:
-                        // prominent glass. The Bot's accent tints it, as the composer Send does.
-                        Button(action: send) {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 17, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(minWidth: 44, minHeight: 44)
-                        }
-                        .buttonStyle(.glassProminent)
-                        .tint(accent)
-                        .accessibilityLabel(Text("Send"))
+                        .buttonStyle(.clickable)
+                        .accessibilityHint(Text("Sends when this reply ends"))
                         .disabled(!canSubmit)
                     }
+                    Button(action: send) {
+                        ComposerGlyph(systemImage: "arrow.up", scale: 12, weight: .bold, prominent: true)
+                    }
+                    .composerGlass(prominent: true)
+                    .accessibilityLabel(Text("Send"))
+                    .disabled(!canSubmit)
                 }
-                .toolbarBackground(Theme.pane, for: .navigationBar)
+                .padding(.leading, 8)
+                .padding(.trailing, 14)
+                .padding(.top, 16)
+                chips.padding(.horizontal, 12)
+                TextEditor(text: $text, selection: $selection)
+                    .textInputTint()
+                    .scrollContentBackground(.hidden)
+                    .scrollIndicators(.visible)
+                    .chatFont(size: 19)
+                    .lineSpacing(4)
+                    .foregroundStyle(Theme.ink)
+                    .naturalTextDirection()
+                    .focused($focused)
+                    .background(PhoneEditorScrollFlash().accessibilityHidden(true))
+                    // The text view's own 5 pt makes it the page's 20.
+                    .padding(.horizontal, 15)
+                if !text.isEmpty { PhoneSendWait(reason: sendWait).padding(.horizontal, 8) }
+                HStack {
+                    attach()
+                    Spacer()
+                    mic
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
             }
+            .environment(\.composerButtonSize, PhoneComposerMetrics.key)
+            .presentationBackground(Theme.pane)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .onAppear { focused = true }
@@ -116,7 +122,7 @@ struct DraftEditor: View {
                             .foregroundStyle(Theme.secondaryInk)
                             .zoomedFrame(width: 30, height: 30)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.clickable)
                     .accessibilityLabel(Text("Close"))
                     .tip("Close", hint: false)
                     .testFrame("editorClose")
@@ -126,7 +132,7 @@ struct DraftEditor: View {
                             Image(systemName: "text.line.last.and.arrowtriangle.forward")
                                 .zoomedFrame(width: 30, height: 30)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.clickable)
                         .accessibilityLabel(Text("Queue"))
                         .disabled(!canSubmit)
                         .testFrame("editorQueue")
@@ -138,7 +144,7 @@ struct DraftEditor: View {
                             .zoomedFrame(width: 30, height: 30)
                             .background(accent, in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.clickable)
                     .accessibilityLabel(Text("Send"))
                     .disabled(!canSubmit)
                     .testFrame("editorSend")

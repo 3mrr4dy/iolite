@@ -29,9 +29,13 @@ struct ContactList: View {
     var openMessage: (MessageHit) -> Void = { _ in }
     /// Unread chats only (`UnreadFilter`), which the list can turn off.
     var unreadOnly: Binding<Bool> = .constant(false)
+    #if os(iOS)
+        /// iPhone's sidebar, where the sessions are listed too (`ContactList+Phone.swift`).
+        var sidebar: PhoneSidebar?
+    #endif
 
     /// The section whose name is being edited in its heading.
-    @State private var renaming: ContactSection.ID?
+    @State var renaming: ContactSection.ID?
     @State private var deleting: ContactSection?
     /// Where the chat being dragged would land.
     @State private var dropTarget: SidebarDropTarget?
@@ -54,30 +58,26 @@ struct ContactList: View {
     @Environment(\.chatLinking) private var chatLinking
     /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
     @Environment(\.waitingEntry) private var waitingEntry
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     /// A crash report waiting to be offered, above Waiting on you.
-    @State private var crashOffer = CrashReportOffer()
+    @State var crashOffer = CrashReportOffer()
 
     var body: some View {
         let byID = Dictionary((contacts + hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let filtering = isFiltering
         let matching = contacts.filter {
-            Self.matches($0, query) && (!filtering || UnreadFilter.shows($0, selection: selection))
+            Self.matches($0, query) && (!filtering || UnreadFilter.shows($0, selection: openID))
         }
         Group {
-            if filtering, matching.isEmpty {
-                ContentUnavailableView {
-                    Label("No Unread Chats", systemImage: "checkmark.circle")
-                } actions: {
-                    Button("Show All Chats") { unreadOnly.wrappedValue = false }
-                        .buttonStyle(.clickable(.bordered))
+            #if os(iOS)
+                if let sidebar {
+                    phoneList(sidebar, matching: matching, byID: byID)
+                } else {
+                    listOrNote(matching, byID: byID)
                 }
-            } else if matching.isEmpty, messages.isEmpty, status != .searching, !contacts.isEmpty {
-                ContentUnavailableView {
-                    Label("Nothing matches “\(term)”", systemImage: "magnifyingglass")
-                }
-            } else {
-                list(blocks(of: matching), snoozed: snoozed(in: matching), byID: byID)
-            }
+            #else
+                listOrNote(matching, byID: byID)
+            #endif
         }
         .snoozeDialog($snoozing, snoozing: chatSnoozing)
         .roomEditor($roomEdit)
@@ -102,6 +102,41 @@ struct ContactList: View {
         }
     }
 
+    @ViewBuilder private func listOrNote(_ matching: [Contact], byID: [Contact.ID: Contact]) -> some View {
+        if isFiltering, matching.isEmpty {
+            ContentUnavailableView {
+                Label("No Unread Chats", systemImage: "checkmark.circle")
+            } actions: {
+                Button("Show All Chats") { unreadOnly.wrappedValue = false }
+                    .buttonStyle(.clickable(.bordered))
+            }
+        } else if matching.isEmpty, messages.isEmpty, status != .searching, !contacts.isEmpty {
+            ContentUnavailableView {
+                Label("Nothing matches “\(term)”", systemImage: "magnifyingglass")
+            }
+        } else {
+            list(blocks(of: matching), snoozed: snoozed(in: matching), byID: byID)
+        }
+    }
+
+    /// The pinned chats are rows, one under the next, not tiles side by side.
+    private var movesUp: Bool {
+        #if os(iOS)
+            sidebar != nil
+        #else
+            false
+        #endif
+    }
+
+    /// The chat on screen. iPhone's sidebar chooses one without a selection of its own.
+    private var openID: Contact.ID? {
+        #if os(iOS)
+            sidebar?.open ?? selection
+        #else
+            selection
+        #endif
+    }
+
     static func matches(_ contact: Contact, _ query: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return true }
@@ -113,15 +148,15 @@ struct ContactList: View {
         !term.isEmpty
     }
 
-    private var term: String { query.trimmingCharacters(in: .whitespaces) }
+    var term: String { query.trimmingCharacters(in: .whitespaces) }
 
     /// Hidden while nothing waits, and during a search.
-    private var shownWaiting: WaitingEntry? {
+    var shownWaiting: WaitingEntry? {
         guard let waitingEntry, waitingEntry.count > 0, !isSearching else { return nil }
         return waitingEntry
     }
 
-    private var searchesMessages: Bool {
+    var searchesMessages: Bool {
         #if os(iOS)
             MessageSearch(query) != nil
         #else
@@ -134,11 +169,11 @@ struct ContactList: View {
         sections?.sections.isEmpty == false && !isSearching
     }
 
-    private var showsHeadings: Bool {
+    var showsHeadings: Bool {
         isGrouped && !compact
     }
 
-    private func blocks(of matching: [Contact]) -> [SidebarBlock] {
+    func blocks(of matching: [Contact]) -> [SidebarBlock] {
         let pinOrder = sections?.pinOrder ?? []
         if isSearching {
             return [SidebarBlock(section: nil, contacts: SidebarBlock.ordered(matching, pinOrder: pinOrder))]
@@ -175,13 +210,14 @@ struct ContactList: View {
     }
 
     /// Every pinned chat in its order, whether the list shows it or not.
-    private var allPinned: [Contact.ID] {
+    var allPinned: [Contact.ID] {
         SidebarBlock.ordered(contacts.filter(\.isPinned), pinOrder: sections?.pinOrder ?? []).map(\.id)
     }
 
-    /// The rail has no heading to open a folded section with, so it folds nothing.
+    /// The rail has no heading to open a folded section with, so it folds nothing, and neither do the
+    /// pinned chats.
     func isFolded(_ block: SidebarBlock) -> Bool {
-        showsHeadings && sections?.isFolded(block.id) == true
+        showsHeadings && !block.isPinned && sections?.isFolded(block.id) == true
     }
 
     private func createSection(moving contact: Contact) {
@@ -350,18 +386,19 @@ struct ContactList: View {
     #if os(iOS)
         /// A row, with the same choices as its menu in its swipe actions.
         private func phoneRow(_ contact: Contact, byID: [Contact.ID: Contact]) -> some View {
-            ContactRow(contact: contact, members: Self.members(of: contact, in: byID))
-                .tag(contact.id)
+            ContactRow(contact: contact, members: Self.members(of: contact, in: byID)).tag(contact.id)
                 .contextMenu { rowMenu(contact) }
-                .modifier(
-                    SidebarSwipes(
-                        contact: contact, canPin: sections != nil, setPinned: { setPinned($0, contact) },
-                        snooze: { snoozing = contact },
-                        hide: contact.kind == .agent && botEditing != nil && botEditing?.unavailable == nil
-                            ? { botEdit = .hide(contact) } : nil)
-                )
+                .modifier(swipes(for: contact))
                 .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }
                 .onDisappear { visibleRows.remove(contact.id) }
+        }
+
+        func swipes(for contact: Contact) -> SidebarSwipes {
+            SidebarSwipes(
+                contact: contact, canPin: sections != nil, setPinned: { setPinned($0, contact) },
+                snooze: { snoozing = contact },
+                hide: contact.kind == .agent && botEditing != nil && botEditing?.unavailable == nil
+                    ? { botEdit = .hide(contact) } : nil)
         }
 
         /// Under the chats: each message that matches, which opens its chat at that message.
@@ -390,9 +427,9 @@ struct ContactList: View {
         }
     #endif
 
-    private enum Hint { case mac, phone }
+    enum Hint { case mac, phone }
 
-    private func emptyHint(_ hint: Hint) -> some View {
+    func emptyHint(_ hint: Hint) -> some View {
         Group {
             switch hint {
             case .mac: Text("Drag chats here")
@@ -410,7 +447,7 @@ struct ContactList: View {
 
     /// A section's name, or in the middle of renaming it, a field. Other isn't a section, so
     /// it only folds.
-    @ViewBuilder private func heading(_ block: SidebarBlock) -> some View {
+    @ViewBuilder func heading(_ block: SidebarBlock) -> some View {
         if let section = block.section, renaming == section.id {
             SectionNameField(name: section.name) {
                 finishRenaming(section, to: $0)
@@ -450,7 +487,7 @@ struct ContactList: View {
     /// Pin a chat, and where to file it. A pinned chat shows in no section, so it's filed again
     /// once it's unpinned. A tile moves among the other `pinned` chats; the rail and a search,
     /// which list them as rows, leave that out.
-    @ViewBuilder private func rowMenu(_ contact: Contact, pinned: [Contact.ID] = []) -> some View {
+    @ViewBuilder func rowMenu(_ contact: Contact, pinned: [Contact.ID] = []) -> some View {
         ChatLinkItems(chat: contact.id)
         if let readMarking, contact.kind == .agent || contact.hasUnread {
             readMarking.rowItem(for: contact)
@@ -465,11 +502,11 @@ struct ContactList: View {
             if contact.isPinned {
                 Button("Unpin", systemImage: "pin.slash") { setPinned(false, contact) }
                 if pinned.count > 1, let index = pinned.firstIndex(of: contact.id) {
-                    Button("Move Left", systemImage: "arrow.left") {
+                    Button(movesUp ? "Move Up" : "Move Left", systemImage: movesUp ? "arrow.up" : "arrow.left") {
                         movePinned(contact.id, to: pinned[index - 1])
                     }
                     .disabled(index == 0)
-                    Button("Move Right", systemImage: "arrow.right") {
+                    Button(movesUp ? "Move Down" : "Move Right", systemImage: movesUp ? "arrow.down" : "arrow.right") {
                         movePinned(contact.id, to: pinned[index + 1])
                     }
                     .disabled(index == pinned.count - 1)

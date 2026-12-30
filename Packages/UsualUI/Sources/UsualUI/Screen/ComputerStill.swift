@@ -83,7 +83,7 @@ struct ComputerSection: View {
                 Button(action: open) {
                     ScreenStill(screen: screen)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.clickable)
                 .clickable()
                 .accessibilityLabel(Text("\(contact.name)'s Computer"))
                 .accessibilityHint(Text("Opens the live screen"))

@@ -41,7 +41,7 @@ extension AppModel {
             }
         } else if gateways.count > 1 {
             // An older plugin's: it doesn't say which gateway's `default` it means.
-            return String(localized: "It doesn't say which gateway it's from. Open Usual Bot to answer.")
+            return String(localized: "It doesn't say which gateway it's from. Open iolite to answer.")
         }
         guard isDemo || auth != nil else { return String(localized: "You're signed out. Sign in to answer.") }
         return nil

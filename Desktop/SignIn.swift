@@ -5,11 +5,13 @@ import WebKit
 /// WebKit cookie store is shared. Dismissal never mutates the current chat.
 @MainActor
 final class SignIn: NSObject, WKNavigationDelegate {
-    private let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 530),
+    private let sheet = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 552),
                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
     private let login: WKWebView
     private var completed: ((Bool) -> Void)?
     private var checking = false
+    private let problem = NSTextField(labelWithString: "Can’t reach the sign-in page.")
+    private let retry = NSButton(title: "Try Again", target: nil, action: nil)
 
     init(store: WKWebsiteDataStore) {
         let config = WKWebViewConfiguration()
@@ -17,12 +19,16 @@ final class SignIn: NSObject, WKNavigationDelegate {
         login = WKWebView(frame: .zero, configuration: config)
         super.init()
         login.navigationDelegate = self
-        sheet.title = "Sign in to Hermes"
+        sheet.title = "iolite"
         sheet.isReleasedWhenClosed = false
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(close))
         cancel.keyEquivalent = "\u{1b}"
-        let done = NSButton(title: "Continue", target: self, action: #selector(check))
-        let row = NSStackView(views: [cancel, done])
+        retry.target = self
+        retry.action = #selector(loadLogin)
+        retry.isHidden = true
+        problem.isHidden = true
+        problem.textColor = .secondaryLabelColor
+        let row = NSStackView(views: [problem, retry, cancel])
         let content = NSView()
         for view in [login, row] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -46,7 +52,31 @@ final class SignIn: NSObject, WKNavigationDelegate {
             self?.login.stopLoading()
             next?(result == .OK)
         }
-        login.load(URLRequest(url: DesktopOrigin.login))
+        loadLogin()
+    }
+
+    @objc private func loadLogin() {
+        problem.isHidden = true
+        retry.isHidden = true
+        login.load(URLRequest(url: DesktopOrigin.login, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15))
+    }
+
+    private func failed(_ error: Error) {
+        guard completed != nil, (error as NSError).code != NSURLErrorCancelled else { return }
+        problem.isHidden = false
+        retry.isHidden = false
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        failed(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        failed(URLError(.cannotConnectToHost))
     }
 
     @objc private func close() {
@@ -56,7 +86,7 @@ final class SignIn: NSObject, WKNavigationDelegate {
     @objc private func check() {
         guard completed != nil, !checking, let url = login.url, DesktopOrigin.belongs(url, to: DesktopOrigin.login) else { return }
         checking = true
-        login.callAsyncJavaScript("return (await fetch('/api/auth/me', { cache:'no-store' })).ok", arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
+        login.callAsyncJavaScript("const r = await fetch('/api/app', {cache:'no-store', redirect:'error'}); return r.ok && r.headers.get('content-type')?.startsWith('application/json')", arguments: [:], in: nil, in: .defaultClient) { [weak self] result in
             guard let self else { return }
             checking = false
             if case .success(let ok) = result, ok as? Bool == true {
@@ -68,8 +98,16 @@ final class SignIn: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { check() }
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        guard let url = action.request.url, url.absoluteString == "about:blank" || DesktopOrigin.belongs(url, to: DesktopOrigin.login)
-        else { return decisionHandler(.cancel) }
-        decisionHandler(.allow)
+        guard let url = action.request.url else { return decisionHandler(.cancel) }
+        if url == DesktopOrigin.login || url.absoluteString == "about:blank" {
+            return decisionHandler(.allow)
+        }
+        decisionHandler(.cancel)
+        // The form validated the cookie, then requested home. Keep the remote document
+        // out of the signed chat view. The isolated sheet checks the session independently.
+        if url == DesktopOrigin.relay {
+            checking = false
+            check()
+        }
     }
 }

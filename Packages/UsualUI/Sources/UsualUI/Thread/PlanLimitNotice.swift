@@ -24,6 +24,63 @@ struct PlanLimitNotice: View {
     var switching: Switching? = nil
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissed = ""
 
+    #if os(iOS)
+        @State private var showsDetails = false
+
+        private var phoneWarning: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    Button {
+                        showsDetails.toggle()
+                    } label: {
+                        HStack(spacing: 9) {
+                            Image(systemName: "gauge.with.dots.needle.67percent")
+                                .foregroundStyle(Theme.needsYouInk)
+                            summary
+                            Image(systemName: showsDetails ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Theme.secondaryInk)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(verbatim: text))
+                    .accessibilityHint(showsDetails ? "Hide details" : "Show details")
+                    Button {
+                        dismissed = Self.adding(warning.dismissKey, to: dismissed)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.secondaryInk)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Hide this warning")
+                }
+                if showsDetails {
+                    Text(verbatim: text)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.trailing, 14)
+                        .padding(.bottom, switching == nil ? 12 : 0)
+                    if let switching {
+                        Button(action: switching.open) {
+                            Text("Switch Model").font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Theme.primary)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .modelListPopover(
+                            isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
+                    }
+                }
+            }
+            .padding(.leading, 12)
+            .buttonStyle(.plain)
+        }
+    #endif
+
     /// The Mac's pill, for a warning.
     private var hugs: Bool {
         #if os(macOS)
@@ -35,62 +92,74 @@ struct PlanLimitNotice: View {
 
     var body: some View {
         if !isDismissed {
-            HStack(alignment: hugs ? .center : .firstTextBaseline, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                        .zoomedFont(size: 12)
-                        .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
-                        .accessibilityHidden(true)
-                    if hugs {
-                        summary
-                    } else {
-                        Text(text)
-                            .scaledFont(size: 12.5)
-                            .foregroundStyle(Theme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                    }
+            #if os(iOS)
+                if warning.limit.isUsedUp {
+                    notice
+                } else {
+                    phoneWarning.id(warning.dismissKey)
                 }
-                // A click on the words opens the list too. VoiceOver reads them as text,
-                // with Switch Model as the button after.
-                .modifier(OpensModelList(action: switching?.open))
-                if let switching {
-                    Button(action: switching.open) {
-                        Text("Switch Model").touchTarget(width: 44, height: 16)
-                    }
-                    .buttonStyle(.clickable(.borderless))
-                    .scaledFont(size: 12.5, weight: .semibold)
-                    .fixedSize()
-                    .accessibilityHint(Text("Shows the models you can switch this chat to"))
-                    // From the button, whichever was clicked: it's what says "model".
-                    .modelListPopover(
-                        isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
-                }
-                if !warning.limit.isUsedUp {
-                    Button {
-                        dismissed = Self.adding(warning.dismissKey, to: dismissed)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .zoomedFont(size: 10, weight: .semibold)
-                            .zoomedFrame(width: 22, height: 22)
-                            .contentShape(Rectangle())
-                            .touchTarget(width: 22, height: 22)
-                    }
-                    .statusIcon()
-                    .macTip("Hide", hint: false)
-                    .accessibilityLabel(Text("Hide this warning"))
+            #else
+                notice
+            #endif
+        }
+    }
+
+    private var notice: some View {
+        HStack(alignment: hugs ? .center : .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                    .zoomedFont(size: 12)
+                    .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
+                    .accessibilityHidden(true)
+                if hugs {
+                    summary
+                } else {
+                    Text(text)
+                        .scaledFont(size: 12.5)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(.leading, 14)
-            // 8 beside the ✕, whose 22 pt frame pads its glyph; Switch Model's words end where the
-            // icon starts, 14 from the edge. Without either, the text's room stays as it was.
-            .padding(.trailing, warning.limit.isUsedUp && switching != nil ? 14 : 8)
-            .padding(.vertical, hugs ? 0 : 9)
-            .zoomedFrame(minHeight: hugs ? 38 : nil)
-            .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
-            .statusSurface(radius: hugs ? 19 : StatusLook.radius)
-            .accessibilityElement(children: .contain)
+            // A click on the words opens the list too. VoiceOver reads them as text,
+            // with Switch Model as the button after.
+            .modifier(OpensModelList(action: switching?.open))
+            if let switching {
+                Button(action: switching.open) {
+                    Text("Switch Model").touchTarget(width: 44, height: 16)
+                }
+                .buttonStyle(.clickable(.borderless))
+                .scaledFont(size: 12.5, weight: .semibold)
+                .fixedSize()
+                .accessibilityHint(Text("Shows the models you can switch this chat to"))
+                // From the button, whichever was clicked: it's what says "model".
+                .modelListPopover(
+                    isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
+            }
+            if !warning.limit.isUsedUp {
+                Button {
+                    dismissed = Self.adding(warning.dismissKey, to: dismissed)
+                } label: {
+                    Image(systemName: "xmark")
+                        .zoomedFont(size: 10, weight: .semibold)
+                        .zoomedFrame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                        .touchTarget(width: 22, height: 22)
+                }
+                .statusIcon()
+                .macTip("Hide", hint: false)
+                .accessibilityLabel(Text("Hide this warning"))
+            }
         }
+        .padding(.leading, 14)
+        // 8 beside the ✕, whose 22 pt frame pads its glyph; Switch Model's words end where the
+        // icon starts, 14 from the edge. Without either, the text's room stays as it was.
+        .padding(.trailing, warning.limit.isUsedUp && switching != nil ? 14 : 8)
+        .padding(.vertical, hugs ? 0 : 9)
+        .zoomedFrame(minHeight: hugs ? 38 : nil)
+        .frame(maxWidth: hugs ? nil : .infinity, alignment: .leading)
+        .statusSurface(radius: hugs ? 19 : StatusLook.radius)
+        .accessibilityElement(children: .contain)
     }
 
     /// "Anthropic 91% used": the percent as the sentence rounds it.

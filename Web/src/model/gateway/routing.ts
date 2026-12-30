@@ -69,7 +69,7 @@ export function handle(model: GatewayModel, request: ServerRequest): boolean {
   const thread = session === null ? undefined : [...model.threads.values()].find((item) => item.sessionId === session)
   if (thread?.receive(request)) return true
   if (unansweredMethods.has(request.method)) return true
-  request.decline?.(`Usual Bot can’t answer “${request.method}” requests.`)
+  request.decline?.(`iolite can’t answer “${request.method}” requests.`)
   return true
 }
 

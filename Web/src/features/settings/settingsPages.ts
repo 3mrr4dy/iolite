@@ -1,10 +1,12 @@
-import { AudioLines, Bell, Bot, ChartColumn, type LucideIcon, LayoutGrid, Network, NotebookPen, Puzzle, Settings, Sparkles } from 'lucide-react'
+import { desktop } from '@/desktop'
+import { AudioLines, Bell, Bot, ChartColumn, type LucideIcon, MonitorCog, LayoutGrid, Network, NotebookPen, Puzzle, Settings, Sparkles } from 'lucide-react'
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'gateway' | 'bots' | 'connections' | 'skills' | 'memory' | 'usage' | 'plugins'
+export type SettingsPage = 'mac-access' | 'general' | 'notifications' | 'voice' | 'gateway' | 'bots' | 'connections' | 'skills' | 'memory' | 'usage' | 'plugins'
 
 /** `group`: what the page's settings belong to, this browser or the gateway in use. */
 export const settingsPages: Array<{ id: SettingsPage; title: string; icon: LucideIcon; group: 'This browser' | 'Hermes' }> = [
   { id: 'general', title: 'General', icon: Settings, group: 'This browser' },
+  ...(desktop ? [{ id: 'mac-access', title: 'Mac access', icon: MonitorCog, group: 'This browser' } as const] : []),
   { id: 'notifications', title: 'Notifications', icon: Bell, group: 'This browser' },
   { id: 'voice', title: 'Voice', icon: AudioLines, group: 'This browser' },
   { id: 'gateway', title: 'Gateway', icon: Network, group: 'Hermes' },

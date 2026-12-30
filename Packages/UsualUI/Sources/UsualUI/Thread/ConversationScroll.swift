@@ -25,7 +25,7 @@ struct ConversationScroll<Content: View>: View {
     var fillEarlier: () -> Bool = { false }
     /// Whether the opening window still has rows to fill in at rest at the bottom.
     var needsFill: () -> Bool = { false }
-    /// Adds 72 shown rows from the button; `false` when there are no more.
+    /// Adds a lot of earlier rows (`TranscriptWindow.press`); `false` when there are no more.
     var loadEarlier: () -> Bool = { false }
     /// Whether there are earlier messages still in memory above the window.
     var hasEarlier: () -> Bool = { false }
@@ -55,6 +55,10 @@ struct ConversationScroll<Content: View>: View {
     var lineLoads = 0
     /// iPhone: the row at the top of what's built, held after Load earlier messages.
     var earlierAnchor: () -> Int? = { nil }
+    /// iPhone: whether a load should go back to the message being read, not to the end.
+    var keepsPlace: () -> Bool = { false }
+    /// iPhone: where the chat came to rest, for the next time it's shown.
+    var rested: (ReadingRest) -> Void = { _ in }
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -242,6 +246,8 @@ struct ConversationScroll<Content: View>: View {
                     messages
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
+                        .environment(\.rowPlaces, tracker.rows)
+                        .environment(\.showMessageStart, ShowMessageStart(tracker: tracker) { showStart(of: $0) })
                         .environment(\.newLineReport, NewLineReport(generation: lineLoads) { lineLaidOut(at: $0) })
                 }
                 .gesture(timesSwipe)
@@ -268,7 +274,12 @@ struct ConversationScroll<Content: View>: View {
                     } else {
                         fillOpening()
                     }
-                    if takePendingLoad() { performLoad() }
+                    if takePendingLoad() {
+                        performLoad()
+                    } else if !byHand, tracker.state.takeEarlierAsk() {
+                        performLoad(quietly: true)
+                    }
+                    if phase == .idle { reportRest() }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
                 // The call's tray: while its room comes or goes the inset is watched
@@ -285,6 +296,7 @@ struct ConversationScroll<Content: View>: View {
                 reach: { scrollTo($0, with: proxy) }
             )
             .onAppear { tracker.lineLoads = lineLoads }
+            .onDisappear { reportRest() }
             .onChange(of: lineLoads) { takeLineLoad() }
             .onChange(of: foldReveal.frame) { _, frame in
                 guard let frame else { return }
@@ -323,6 +335,12 @@ struct ConversationScroll<Content: View>: View {
                 #if os(iOS)
                     // Before the reload, which would otherwise take the chat to the end.
                     takeLineLoad()
+                    if tracker.state.opening.due != .lineLoad, keepsPlace() {
+                        apply {
+                            $0.keepPlaceInReload()
+                            return nil
+                        }
+                    }
                 #endif
                 apply { $0.reload(reload) }
                 if let pending = tracker.pendingJump { show(pending, reach) }
@@ -440,8 +458,15 @@ struct ConversationScroll<Content: View>: View {
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
-                    .padding(.bottom, 16)
+                    #if os(iOS)
+                        // On the floor's edge, on the side a thumb reaches, out of the lines' middle.
+                        .padding(.trailing, ThreadPane.composerMargin)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .background(alignment: .bottom) { if chrome.isAwayFromEnd { WayBackFloor() } }
+                    #else
+                        // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
+                        .padding(.bottom, 16)
+                    #endif
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                     .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }
@@ -509,7 +534,14 @@ struct ConversationScroll<Content: View>: View {
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
+        #if os(iOS)
+            let followed = tracker.state.followsEnd
+        #endif
         let offset = change(&tracker.state)
+        #if os(iOS)
+            // Back at the end without a gesture (its button, a message you sent): no place to keep.
+            if !followed, tracker.state.followsEnd { rested(.end) }
+        #endif
         // Back to the end (its button, the End key, or a message you sent): the newest page
         // takes the place of a window short of those messages, or of a far jump's window that
         // scrolling down has already built to them. The chat goes to its end once it's laid
@@ -579,10 +611,16 @@ struct ConversationScroll<Content: View>: View {
         return hasEarlier()
     }
 
-    /// Shows Loading, then 72 shown rows. At rest, so the iPhone's offset correction is allowed.
-    private func performLoad() {
+    /// One lot of earlier rows, showing Loading unless `quietly`, as a scroll up asks. At rest, so
+    /// the iPhone's offset correction is allowed.
+    private func performLoad(quietly: Bool = false) {
         guard hasEarlier(), !scroll.isScrollingByHand else { return }
-        loadingEarlier = true
+        #if os(iOS)
+            // The lot on its way is the one asked for.
+            guard !tracker.earlierQueued else { return }
+            tracker.earlierQueued = true
+        #endif
+        if !quietly { loadingEarlier = true }
         #if os(macOS)
             tracker.later(\.loadQueued) {
                 defer { loadingEarlier = false }
@@ -594,7 +632,10 @@ struct ConversationScroll<Content: View>: View {
             }
         #else
             DispatchQueue.main.async {
-                defer { loadingEarlier = false }
+                defer {
+                    tracker.earlierQueued = false
+                    if !quietly { loadingEarlier = false }
+                }
                 guard sight.isShown, !tracker.state.isScrollingByHand else { return }
                 tracker.heldEarlierRow = earlierAnchor()
                 tracker.state.addingAbove()
@@ -874,6 +915,29 @@ struct ConversationScroll<Content: View>: View {
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
         }
 
+        /// Shows a message from its start, a little under the bar. A long reply ends at its last
+        /// line; this is the way to its first.
+        private func showStart(of item: Int) {
+            guard let top = tracker.rows.tops[item], let viewport = scroll.viewport else { return }
+            stopFill()
+            apply {
+                $0.readFromStart()
+                return nil
+            }
+            let offset = min(max(top - ConversationOpening.phoneGap, 0), viewport.end)
+            withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { position.scrollTo(y: offset) }
+        }
+
+        /// The message at the top of the screen, or the end, as the chat rests or goes away.
+        private func reportRest() {
+            guard let viewport = scroll.viewport, !scroll.opening.isAsking else { return }
+            if scroll.followsEnd {
+                rested(.end)
+            } else if let place = tracker.rows.place(at: viewport.offset) {
+                rested(.message(row: place.row, below: place.below))
+            }
+        }
+
         /// The tray came or went: mark its room, once, with the same way out as before.
         private func noteCallTray() {
             guard tracker.trayShown != callTrayShown else { return }
@@ -1141,19 +1205,35 @@ private struct NewMessagesPill: View {
     let count: Int
     let action: () -> Void
     let dismiss: () -> Void
+    // iPhone: as tall as a finger, and as the way back it takes the place of.
+    #if os(iOS)
+        private static let height: CGFloat = 44
+        private static let words: CGFloat = 15
+        private static let side: CGFloat = 16
+        private static let cross: CGFloat = 12
+        private let ink = Theme.pane
+        private let fill = Theme.ink
+    #else
+        private static let height: CGFloat = 26
+        private static let words: CGFloat = 12
+        private static let side: CGFloat = 10
+        private static let cross: CGFloat = 9
+        private let ink = Theme.newPillInk
+        private let fill = Theme.newPill
+    #endif
 
     var body: some View {
         HStack(spacing: 0) {
             Button(action: action) {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.down")
-                        .zoomedFont(size: 11, weight: .semibold)
+                        .zoomedFont(size: Self.words - 1, weight: .semibold)
                     Text("^[\(count) new message](inflect: true)")
-                        .zoomedFont(size: 12, weight: .medium)
+                        .zoomedFont(size: Self.words, weight: .medium)
                 }
-                .padding(.leading, 10)
+                .padding(.leading, Self.side)
                 .padding(.trailing, 4)
-                .zoomedFrame(height: 26)
+                .zoomedFrame(height: Self.height)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
@@ -1161,19 +1241,23 @@ private struct NewMessagesPill: View {
             .accessibilityValue(Text("^[\(count) new message](inflect: true)"))
             Button(action: dismiss) {
                 Image(systemName: "xmark")
-                    .zoomedFont(size: 9, weight: .bold)
+                    .zoomedFont(size: Self.cross, weight: .bold)
                     .opacity(0.8)
-                    .padding(.leading, 2)
-                    .padding(.trailing, 9)
-                    .zoomedFrame(height: 26)
+                    #if os(iOS)
+                        .frame(width: 44)
+                    #else
+                        .padding(.leading, 2)
+                        .padding(.trailing, 9)
+                    #endif
+                    .zoomedFrame(height: Self.height)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
             .tip("Dismiss", hint: false)
             .accessibilityLabel(Text("Dismiss new messages"))
         }
-        .foregroundStyle(Theme.newPillInk)
-        .background(Theme.newPill, in: Capsule())
+        .foregroundStyle(ink)
+        .background(fill, in: Capsule())
         .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
         #if os(macOS)
             .handOverText()
@@ -1183,7 +1267,7 @@ private struct NewMessagesPill: View {
 }
 
 /// Back to the newest message, shown while you're reading further up. A dot says more came in.
-/// iPhone: a glass circle. Mac: a thin arrow on a solid circle, as in Grok's app; glass drew it
+/// iPhone: a solid circle of ink. Mac: a thin arrow on a solid circle, as in Grok's app; glass drew it
 /// there as a small pale disc that got lost in the text under it.
 private struct JumpToLatestButton: View {
     let hasNew: Bool
@@ -1209,14 +1293,8 @@ private struct JumpToLatestButton: View {
     @ViewBuilder private var button: some View {
         #if os(iOS)
             Button("Jump to latest message", systemImage: "arrow.down", action: action)
-                .labelStyle(.iconOnly)
-                .zoomedFont(size: 15, weight: .semibold)
-                .foregroundStyle(Theme.ink)
-                .buttonStyle(.clickable(.glass))
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                // Solid under the glass, as on the Mac: the text it floats over showed through.
-                .background(Theme.bubble, in: Circle())
+                .labelStyle(InkDisc())
+                .buttonStyle(PhoneIconPress())
         #else
             Button(action: action) {
                 Image(systemName: "arrow.down")
@@ -1232,6 +1310,40 @@ private struct JumpToLatestButton: View {
         #endif
     }
 }
+
+#if os(iOS)
+    /// The message box's floor, risen under the way back: the lines fade out before they reach the
+    /// button, so it never covers half a word.
+    private struct WayBackFloor: View {
+        var body: some View {
+            LinearGradient(
+                stops: [
+                    .init(color: Theme.pane.opacity(0), location: 0),
+                    // The top of the 44 pt button.
+                    .init(color: Theme.pane.opacity(0.94), location: 0.4),
+                    .init(color: Theme.pane, location: 1),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 72)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+    }
+
+    /// The way back's arrow on ink, solid over the words it floats on.
+    private struct InkDisc: LabelStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.icon
+                .zoomedFont(size: 17, weight: .semibold)
+                .foregroundStyle(Theme.pane)
+                .frame(width: 44, height: 44)
+                .background(Theme.ink, in: Circle())
+                .contentShape(Circle())
+        }
+    }
+#endif
 
 extension EnvironmentValues {
     /// The call's tray is in the message box (`ThreadPane`), for the conversation to make its room.

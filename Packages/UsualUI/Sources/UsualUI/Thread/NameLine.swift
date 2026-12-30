@@ -9,7 +9,7 @@ import SwiftUI
 ///    and has Stop in the box. iPhone only: on the Mac the conversation says it, where the reply
 ///    will be (`BotLiveRow`, `SessionProgressLine`);
 /// 3. in the Simple view, the commands the Bot left running, which Stop doesn't touch;
-/// 4. at rest (`nil`): on iPhone "Online" for a Bot (`NamePill.idleWords`); on the Mac nothing.
+/// 4. at rest (`nil`): nothing, so a line always means something is happening.
 ///
 /// The Simple view had a bar above the message box for the background work, which took room for
 /// something you can rarely act on; Stop is on the Bot's profile (`RunningSection`), which the
@@ -198,21 +198,5 @@ struct ReplyNameLine: View {
             .monospacedDigit()
             .lineLimit(1)
             .truncationMode(.tail)
-    }
-}
-
-/// The line at rest: "Online" beside a still dot, or a room's Bots.
-struct IdleNameLine: View {
-    let words: String
-    let mark: StatusMark.Kind
-    let size: CGFloat
-
-    var body: some View {
-        StatusLine(mark: mark) {
-            Text(words)
-                .scaledFont(size: size)
-                .foregroundStyle(Theme.secondaryInk)
-                .lineLimit(1)
-        }
     }
 }

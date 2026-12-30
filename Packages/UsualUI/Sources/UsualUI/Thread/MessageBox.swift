@@ -9,11 +9,11 @@ import SwiftUI
 
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
-/// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
-/// below it. Text that wraps keeps that layout with the keys down too. On iPhone and on the Mac
-/// the mic stays beside Send with text in the box, as in Grok's app. A call starts from the Bot's
-/// profile on the Mac. The Mac's box is one row until its text wraps, then the text gets a row of
-/// its own above the buttons.
+/// iPhone a chat's box rests as one line and opens up while you write, or while a draft waits in
+/// it: the text gets its own row, and a row of buttons below it, with the model. On iPhone and on
+/// the Mac the mic stays beside Send with text in the box, as in Grok's app. A call starts from the
+/// chat's menu, so an empty box has one thing to talk to, the mic. The Mac's box is one row until its
+/// text wraps, then the text gets a row of its own above the buttons.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
     /// box goes with it.
@@ -37,7 +37,7 @@ struct MessageBox: View {
     var editing: Binding<Bool>?
     /// What the box says while you edit, when it isn't your last message.
     var editingLabel: String?
-    /// Chats only: starts a voice call with the agent.
+    /// Chats only: starts a voice call with the agent. Not drawn in the box: the chat's menu has it.
     var startCall: (() -> Void)?
     /// While a call runs it has the microphone, so the box offers no mic or call.
     var inCall = false
@@ -53,6 +53,14 @@ struct MessageBox: View {
         var sideQuestions: SideQuestionsButton? = nil
         /// Chats only: the gateway's saved prompts, for the button, ⌃⌘P and `/prompts`.
         var savedPrompts: SavedPromptLibrary? = nil
+    #else
+        /// Chats only: the model answering, after `+` while the box is open. Not while you dictate or
+        /// record.
+        var modelChip: PhoneModelChip? = nil
+        /// The model's sheet is over the box: it stays open underneath, and has the keyboard back after.
+        var picksModel = false
+        /// Why nothing can be sent now, for when there's something to send.
+        var sendWait: String? = nil
     #endif
     /// Chats: the Bot whose speech-to-text hears gateway dictation. Rooms leave it `nil`: the
     /// gateway's own profile, whatever the routing.
@@ -141,6 +149,10 @@ struct MessageBox: View {
         /// iPhone: the box is open for typing. It opens and closes with the keyboard, in the same
         /// motion: opening on focus alone grew the box, then the keyboard pushed it up after.
         @State private var open = false
+        /// The keyboard was up as the model's sheet came.
+        @State private var typesAfterPicking = false
+        /// Presses of Stop, each felt at once: the reply itself ends a moment later.
+        @State private var stops = 0
     #endif
     #if os(macOS)
         /// The call tray's height, which the pointer's hold reaches over as it comes and goes.
@@ -168,13 +180,12 @@ struct MessageBox: View {
     #endif
 
     #if os(iOS)
-        /// Larger than the Mac's, for thumbs: 34 pt buttons in 6 pt of padding. They grow with the
-        /// text, short of crowding the field out.
-        @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 34
-        private var buttonSize: CGFloat { min(scaledButtonSize, 50) }
-        private static let inset: CGFloat = 6
-        private static let fontSize: CGFloat = 18
-        private static let fieldPadding: CGFloat = 6
+        /// Larger than the Mac's, for thumbs. They grow with the text, short of crowding the field out.
+        @ScaledMetric(relativeTo: .body) private var scaledButtonSize = PhoneComposerMetrics.key
+        private var buttonSize: CGFloat { min(scaledButtonSize, 52) }
+        private static let inset = PhoneComposerMetrics.inset
+        private static let fontSize: CGFloat = 17
+        private static let fieldPadding: CGFloat = 8
     #else
         private static let macButtonSize: CGFloat = 28
         /// Grows with the window's zoom, as the header's buttons do.
@@ -183,8 +194,12 @@ struct MessageBox: View {
         private static let fontSize: CGFloat = 15
         private static let fieldPadding: CGFloat = 4
     #endif
-    /// Round ends on one line.
-    private var cornerRadius: CGFloat { buttonSize / 2 + inset }
+    #if os(iOS)
+        private var cornerRadius: CGFloat { PhoneComposerMetrics.paperRadius }
+    #else
+        /// Round ends on one line.
+        private var cornerRadius: CGFloat { buttonSize / 2 + inset }
+    #endif
     private var inset: CGFloat { Theme.zoomed(Self.inset, for: dynamicTypeSize) }
 
     /// The text gets the box's whole width and the buttons move to a row below it: on iPhone
@@ -193,11 +208,39 @@ struct MessageBox: View {
     /// itself (`expandsAbove`).
     private var expanded: Bool {
         #if os(iOS)
-            dictation.isActive || voiceNotes.isRecording || open && opensForTyping
+            isOpened || dictation.isActive || voiceNotes.isRecording
         #else
             sessionBot != nil || voiceNotes.isRecording || dictationBar && dictation.isActive
         #endif
     }
+
+    #if os(iOS)
+        /// The box has its row of buttons: you're writing, something waits to be sent, or a session is
+        /// about to start and its model is part of that.
+        private var isOpened: Bool {
+            modelChip?.staysOpen == true
+                || opensForTyping && (open || picksModel || !text.isEmpty || hasAttachments)
+        }
+
+        /// A reply is running and what you've written has Send's corner, so Stop is on the buttons' row.
+        private var stopsBesideWords: Bool {
+            isRunning && isOpened && (!hasNothingToSay || hasAttachments)
+        }
+
+        private var paperPhase: PhoneComposerPaper.Phase {
+            if holdAway { return .discarding }
+            // The microphone's edge goes with the microphone, not with the wait for its words.
+            if voiceNotes.isRecording || barDraws && dictation.state != .transcribing && dictation.sending == nil {
+                return .listening
+            }
+            return focused ? .writing : .rest
+        }
+
+        private func stopTapped() {
+            stops += 1
+            stop()
+        }
+    #endif
 
     /// The iPhone's dictation bar (`DictationBar`). Without it, the Mac's take keeps the box's one
     /// row (`DictationStatus`): every place the two differ reads this.
@@ -296,7 +339,7 @@ struct MessageBox: View {
 
     #if os(iOS)
         /// Between one line of the field and two, at this text size.
-        @ScaledMetric(relativeTo: .body) private var oneLineAndAHalf: CGFloat = 44
+        @ScaledMetric(relativeTo: .body) private var oneLineAndAHalf: CGFloat = 46
     #endif
 
     /// iPhone chats: a draft that wraps beside the buttons keeps the text's own row with the keys
@@ -312,7 +355,11 @@ struct MessageBox: View {
     }
 
     /// The text's leading room: its own when expanded, else beside `+` or ✕, or from the box's edge.
-    private static let expandedLeading: CGFloat = 8
+    #if os(iOS)
+        private static let expandedLeading = PhoneComposerMetrics.textIndent
+    #else
+        private static let expandedLeading: CGFloat = 8
+    #endif
     private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil && !lineDraws ? 12 : 0) }
 
     /// New Session's box has more air: over the text, and between it and the buttons.
@@ -320,7 +367,7 @@ struct MessageBox: View {
         #if os(macOS)
             sessionBot != nil ? Theme.zoomed(4, for: dynamicTypeSize) : 0
         #else
-            0
+            expanded ? 4 : 0
         #endif
     }
     private var rowSpacing: CGFloat {
@@ -328,6 +375,14 @@ struct MessageBox: View {
             Theme.zoomed(sessionBot != nil ? 12 : 4, for: dynamicTypeSize)
         #else
             4
+        #endif
+    }
+    /// iPhone's keys have no disc of their own, so they bring their gap with them.
+    private var rowGap: CGFloat {
+        #if os(iOS)
+            4
+        #else
+            8
         #endif
     }
 
@@ -441,6 +496,16 @@ struct MessageBox: View {
                     try? await Task.sleep(for: .seconds(0.6))
                     guard !Task.isCancelled else { return }
                     withAnimation(barMotion) { dictation.keysUp() }
+                }
+                .sensoryFeedback(.impact(flexibility: .rigid), trigger: stops)
+                // The sheet takes the keyboard. Back from it, you go on writing where you were.
+                .onChange(of: picksModel) { _, picks in
+                    if picks {
+                        typesAfterPicking = focused
+                    } else if typesAfterPicking {
+                        typesAfterPicking = false
+                        focused = true
+                    }
                 }
                 .onChange(of: reduceMotion, initial: true) {
                     if dictationBar { dictation.endMotion = barMotion }
@@ -584,6 +649,8 @@ struct MessageBox: View {
                 #if os(macOS)
                     // As on appearing: opening a chat is for typing in it.
                     focused = true
+                #else
+                    typesAfterPicking = false
                 #endif
             }
             // The menu reads the gateway's list each time it opens.
@@ -659,7 +726,7 @@ struct MessageBox: View {
         /// ⌘. on a hardware keyboard.
         @ViewBuilder private var stopShortcut: some View {
             if isRunning {
-                Button(stopLabel, action: stop)
+                Button(stopLabel, action: stopTapped)
                     .keyboardShortcut(".", modifiers: .command)
                     .opacity(0)
                     .allowsHitTesting(false)
@@ -669,7 +736,9 @@ struct MessageBox: View {
     #endif
 
     private var stack: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // Matching reads the whole list of commands, so once for each drawing.
+        let menu = menu
+        return VStack(alignment: .leading, spacing: 8) {
             if !menu.isEmpty {
                 SuggestionMenu(
                     items: menu, highlighted: min(highlighted, menu.count - 1), highlight: { highlighted = $0 },
@@ -700,7 +769,7 @@ struct MessageBox: View {
                 ComposerLayout(
                     expanded: expanded || largeText, expandsAbove: expandsAbove,
                     wrappedIndent: Theme.zoomed(Self.expandedLeading - fieldLeading, for: dynamicTypeSize),
-                    rowSpacing: rowSpacing,
+                    spacing: rowGap, rowSpacing: rowSpacing,
                     fillSpacing: barDraws ? DictationBar.fillSpacing : nil,
                     minTextWidth: minTextWidth
                 ) {
@@ -782,6 +851,18 @@ struct MessageBox: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                         }
+                    #else
+                        if isOpened, !dictation.isActive, !voiceNotes.isRecording {
+                            Group {
+                                if stopsBesideWords {
+                                    PhoneStopWord(label: stopLabel, action: stopTapped)
+                                } else if let modelChip {
+                                    modelChip
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                        }
                     #endif
                     buttons
                         .modifier(DictationBar.Slot(row: rowKey))
@@ -800,6 +881,10 @@ struct MessageBox: View {
                 default:
                     EmptyView()
                 }
+                #if os(iOS)
+                    PhoneSendWait(
+                        reason: canSend || hasNothingToSay && !hasAttachments || dictation.isActive ? nil : sendWait)
+                #endif
                 if let problem = voiceNotes.problem {
                     DictationProblem(message: problem.message, showsSettings: problem.showsSettings) {
                         voiceNotes.problem = nil
@@ -842,7 +927,7 @@ struct MessageBox: View {
                     ComposerCapsule(cornerRadius: cornerRadius, focused: focused)
                 }
             #else
-                .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+                .background { PhoneComposerPaper(phase: paperPhase) }
             #endif
             #if os(macOS)
                 // The tray grows out of the box as the chat moves up for it; under Reduce Motion
@@ -940,20 +1025,12 @@ struct MessageBox: View {
 
     private var returnSends: Bool { focused && menu.isEmpty && keysGoToApproval == nil }
 
-    /// On the Mac tinted with the window's colour, chosen before `ComposerFloor` hid what scrolls
-    /// under the box: plain, those words read on beside the placeholder as if typed.
-    #if os(macOS)
-        private static let glass = Glass.regular.tint(Theme.window.opacity(0.65))
-    #else
-        private static let glass = Glass.regular
-    #endif
-
     /// The text the menus read. On iPhone a hardware Return can add its newline before the field
     /// submits; the menu ignores it so that Return still picks the highlighted row.
     private var menuText: String {
-        var text = text
-        while text.hasSuffix("\n") { text.removeLast() }
-        return text
+        let text = text
+        guard text.hasSuffix("\n") else { return text }
+        return String(text[..<(text.lastIndex { $0 != "\n" }.map(text.index(after:)) ?? text.startIndex)])
     }
 
     /// What's typed after a leading `/`, while it's still one word.
@@ -966,9 +1043,10 @@ struct MessageBox: View {
     /// command or skill to run; later on, one named in your text, which goes as you wrote it (as
     /// in the official app). `nil` once a space ends the word, or for paths (`/usr/bin`).
     nonisolated static func slashWord(in text: String) -> String? {
-        guard let word = text.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).last,
-            word.hasPrefix("/")
-        else { return nil }
+        // From the end: the box asks as it's drawn, and a draft can be long.
+        let start = text.lastIndex(where: \.isWhitespace).map(text.index(after:)) ?? text.startIndex
+        let word = text[start...]
+        guard word.hasPrefix("/") else { return nil }
         let name = word.dropFirst()
         guard name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
         return String(name)
@@ -1203,9 +1281,8 @@ struct MessageBox: View {
             #endif
     }
 
-    /// The mic, then Stop or Send (iPhone: the call button while the box is empty). The mic
-    /// stays with text or files in the box: dictating adds to what's there. A call holds the
-    /// microphone meanwhile.
+    /// The mic, then Stop or Send. The mic stays with text or files in the box: dictating adds to
+    /// what's there. A call holds the microphone meanwhile.
     private var buttons: some View {
         HStack(spacing: 6) {
             if voiceNotes.isRecording {
@@ -1285,15 +1362,10 @@ struct MessageBox: View {
             if isUploading {
                 uploadingSpinner
             } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
-                // iPhone: the one thing to press while a reply runs, so in the Bot's colour.
-                RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
+                // iPhone: ink, where Send is lilac, so the corner says which it is before you read it.
+                RoundButton(systemImage: "stop.fill", label: stopLabel, fill: Theme.ink, action: stopTapped)
             } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
-                // iPhone: in a chat, the call button holds the spot Send takes over once there's
-                // something to send.
-                if let startCall, !isRunning {
-                    CallStartButton(action: startCall)
-                        .testFrame("call")
-                }
+                // The mic holds this spot while the box is empty.
             } else {
                 submitButtons
             }
@@ -1333,7 +1405,7 @@ struct MessageBox: View {
                     help: dictation.isActive
                         ? String(localized: "Stops dictation, then queues your message for when this reply ends")
                         : String(localized: "Sends when this reply ends"),
-                    shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
+                    shortcut: queueShortcut, prominent: queuesOnly,
                     pressed: dictation.sending == true, spins: true, inTake: dictation.isActive
                 ) { submit(queueing: true) }
                 .disabled(!canSubmit && dictation.sending != true)
@@ -1343,7 +1415,7 @@ struct MessageBox: View {
                 RoundButton(
                     systemImage: "arrow.up", label: String(localized: "Send"),
                     help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
-                    shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false,
+                    shortcut: sendShortcut, pressed: dictation.sending == false,
                     spins: true, inTake: dictation.isActive
                 ) { submit() }
                 .disabled(!canSubmit && dictation.sending != false)
@@ -1587,7 +1659,7 @@ struct MessageBox: View {
         return GatewayMicrophone(transcriber: transcriber, profile: transcriptionProfile)
     }
 
-    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isEmpty: Bool { text.allSatisfy(\.isWhitespace) }
 
     /// No words of yours, in the box or under a quote: answers to quotes send on their own.
     private var hasNothingToSay: Bool {
@@ -2022,6 +2094,14 @@ struct MessageBox: View {
         }
     #endif
 
+    private var editorSendWait: String? {
+        #if os(iOS)
+            canSend ? nil : sendWait
+        #else
+            nil
+        #endif
+    }
+
     private func sendFromEditor(queueing: Bool = false) {
         guard canSubmit else { return }
         submit(queueing: queueing)
@@ -2031,7 +2111,7 @@ struct MessageBox: View {
     private var draftEditor: DraftEditor {
         DraftEditor(
             text: $text, selection: $selection, attaching: attaching, voiceNotes: voiceNotes, videos: videos,
-            dictation: dictation,
+            dictation: dictation, sendWait: editorSendWait,
             talk: MicButton.Talk(
                 begin: { talk.begin() },
                 send: {
@@ -2095,16 +2175,13 @@ struct OpenDraftEditorCommand {
     let open: () -> Void
 }
 
-/// Send, in the Bot's colour, and Stop, in plain glass.
+/// Send, Queue and Stop. iPhone: Send is filled lilac, Stop ink, and Queue is drawn on the paper.
 private struct RoundButton: View {
     let systemImage: String
     let label: String
     var help: String?
     var shortcut: TipShortcut?
     var prominent = true
-    /// Send and Queue: off, dimmed like the plain buttons' off state (`BareButtonStyle`). Off, the
-    /// system draws prominent glass grey, and in dark a white arrow on grey still reads as on.
-    var dimsWhenOff = false
     /// Pressed while dictating: held down until the words are in and it sends, and not again.
     var pressed = false
     /// Pressed, a spinner takes the arrow's place rather than the button being held down: the
@@ -2113,22 +2190,19 @@ private struct RoundButton: View {
     /// A take is running: Send and Queue come and go at once (`TakeSwap`), not with `main`'s fade.
     var inTake = false
     var scale: CGFloat = 12
+    /// iPhone: filled with this rather than the primary colour, its symbol in the paper's.
+    var fill: Color?
     let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ComposerGlyph(
                 systemImage: systemImage, scale: scale, weight: .bold, prominent: prominent,
-                spinning: pressed && spins)
+                spinning: pressed && spins, ink: fill == nil ? nil : Theme.surface)
         }
-        .composerGlass(prominent: prominent)
+        .composerGlass(prominent: prominent, fill: fill)
         // The bar's Send and its spinner are two buttons: the glass style would fade one into the other.
         .modifier(SpinSwap(on: spins, spinning: pressed && spins, inTake: inTake))
-        // The Mac's disc dims itself.
-        #if os(iOS)
-            .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)
-        #endif
         .scaleEffect(pressed && !spins ? 0.86 : 1)
         // The bar's Send turns into its spinner at once.
         .animation(spins ? nil : .snappy(duration: 0.15), value: pressed)

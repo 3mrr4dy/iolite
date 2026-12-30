@@ -36,7 +36,7 @@
         /// One fix, or why there's none within 15 seconds.
         func current() async -> PhoneResult {
             guard permission == .allowed else {
-                return .unavailable("Location isn't allowed for Usual Bot in the iPhone's Settings.")
+                return .unavailable("Location isn't allowed for iolite in the iPhone's Settings.")
             }
             return await withCheckedContinuation { continuation in
                 finding.append(continuation)

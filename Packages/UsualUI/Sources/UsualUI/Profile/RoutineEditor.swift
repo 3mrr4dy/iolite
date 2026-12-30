@@ -202,7 +202,7 @@ struct RoutineEditor: View {
         case .elsewhere(let raw) where list.deliveryTargets.contains(where: { $0.id == raw }):
             String(localized: "Posted in its home channel there.")
         case .elsewhere:
-            String(localized: "Set up in Hermes. Usual Bot leaves it as it is.")
+            String(localized: "Set up in Hermes. iolite leaves it as it is.")
         }
     }
 

@@ -98,7 +98,7 @@ final class LiveCall: CallEngine {
         // Hung up while the prompt was up: don't open the page, the session or the microphone.
         guard phase == .starting else { return }
         guard allowed else {
-            phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
+            phase = .failed(String(localized: "Turn on the microphone for iolite in Settings › Privacy."))
             return
         }
         #if os(iOS)
@@ -224,13 +224,13 @@ final class LiveCall: CallEngine {
             fail(
                 String(
                     localized:
-                        "This Hermes uses a voice protocol Usual Bot doesn't know. Update Usual Bot, or choose another engine in call settings."
+                        "This Hermes uses a voice protocol iolite doesn't know. Update iolite, or choose another engine in call settings."
                 ))
         case "failed":
             let name = message["name"] as? String ?? ""
             phase = .failed(
                 name == "NotAllowedError"
-                    ? String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
+                    ? String(localized: "Turn on the microphone for iolite in Settings › Privacy.")
                     : String(localized: "The call couldn't start: \(message["message"] as? String ?? "")"))
             run("close()")
         case "closed":

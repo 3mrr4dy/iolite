@@ -24,6 +24,13 @@ enum InlineLinkHit {
         return typographic.midY
     }
 
+    /// How far drawn lines are from the view they belong to, which is as wide as the widest of them.
+    /// A few points are the font's own. More, and they were laid out in a wider one (`HuggedWords`).
+    static func stray(of lines: [CGRect], em: CGFloat) -> CGFloat {
+        guard let start = lines.map(\.minX).min(), abs(start) > em else { return 0 }
+        return start
+    }
+
     /// Whether a hold on the message may begin: only when the touch did not land on a link.
     static func messageHoldBegins(at point: CGPoint, lines: [Line], band: CGFloat = 44) -> Bool {
         link(at: point, lines: lines, band: band) == nil

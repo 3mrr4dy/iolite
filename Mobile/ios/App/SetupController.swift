@@ -29,30 +29,33 @@ final class SetupController: UIViewController, UITextFieldDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        // The launch screen's, so the first screen doesn't flash.
+        view.backgroundColor = .systemBackground
         if current != nil {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
                 systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         }
 
-        let title = label(current == nil ? "Usual Bot" : "Change server", .largeTitle, color: .label)
-        let rounded = title.font.fontDescriptor.withDesign(.rounded) ?? title.font.fontDescriptor
-        title.font = UIFont(descriptor: rounded.withSymbolicTraits(.traitBold) ?? rounded, size: 0)
+        let title = label(current == nil ? "Connect to iolite" : "Change server", .largeTitle, color: .label)
+        let descriptor = title.font.fontDescriptor
+        title.font = UIFont(descriptor: descriptor.withSymbolicTraits(.traitBold) ?? descriptor, size: 0)
+        title.textAlignment = .natural
         title.accessibilityTraits = .header
         let help = label(
             current == nil
-                ? "Turn on Tailscale and enter your private server address. You’ll sign in on your server."
-                : "Keep Tailscale connected if you use a private server.",
+                ? "Use the same address you open in your browser. You’ll sign in next."
+                : "Check the new address before switching.",
             .body)
+        help.textAlignment = .natural
         let heading = UIStackView(arrangedSubviews: [welcomeMark(), title, help])
         heading.axis = .vertical
-        heading.alignment = .center
+        heading.alignment = .leading
         heading.spacing = 8
-        heading.setCustomSpacing(20, after: mark)
+        heading.setCustomSpacing(24, after: mark)
 
-        let caption = label("Server address", .subheadline, color: .secondaryLabel)
+        let caption = label("Server address", .headline, color: .label)
         caption.textAlignment = .natural
-        caption.isAccessibilityElement = false // The field speaks this label.
+        caption.isAccessibilityElement = false  // The field speaks this label.
         configureAddress()
         problem.font = .preferredFont(forTextStyle: .callout)
         problem.adjustsFontForContentSizeCategory = true
@@ -65,10 +68,11 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         form.spacing = 8
 
         var style = UIButton.Configuration.filled()
-        style.title = current == nil ? "Connect" : "Continue"
+        style.title = "Continue"
         style.titleLineBreakMode = .byWordWrapping
         style.buttonSize = .large
-        style.cornerStyle = .capsule
+        style.cornerStyle = .fixed
+        style.background.cornerRadius = 16
         style.baseBackgroundColor = PhonePalette.lilac
         style.baseForegroundColor = PhonePalette.ink
         style.image = UIImage(systemName: "arrow.forward")
@@ -78,10 +82,20 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         connectButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
         connectButton.addAction(UIAction { [weak self] _ in self?.connect() }, for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [heading, form, connectButton])
+        let guide = UIButton(type: .system)
+        var guideStyle = UIButton.Configuration.plain()
+        guideStyle.image = UIImage(systemName: "questionmark.circle")
+        guideStyle.imagePadding = 7
+        guideStyle.title = "Where do I find this?"
+        guideStyle.baseForegroundColor = PhonePalette.accent
+        guide.configuration = guideStyle
+        guide.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        guide.addAction(UIAction { [weak self] _ in self?.showHelp() }, for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [heading, form, connectButton, guide])
         stack.axis = .vertical
         stack.spacing = 20
-        stack.setCustomSpacing(30, after: heading)
+        stack.setCustomSpacing(32, after: heading)
+        stack.setCustomSpacing(6, after: connectButton)
         if current != nil {
             let warning = label(
                 "Changing servers signs you out and removes drafts and offline chats from this device.", .footnote)
@@ -125,25 +139,34 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     }
 
     private func welcomeMark() -> UIImageView {
-        let art = current == nil ? UIImage(named: "IoLaunch") : nil
-        let symbol = current == nil ? "bubble.left.and.bubble.right.fill" : "server.rack"
-        mark.image = art ?? UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 34))
-        mark.contentMode = art == nil ? .center : .scaleAspectFill
-        mark.tintColor = PhonePalette.ink
-        mark.backgroundColor = PhonePalette.lilac
-        mark.layer.cornerCurve = .continuous
-        mark.layer.cornerRadius = 19
-        mark.clipsToBounds = true
+        // The sign-in screen’s Io: ink on light, lilac on dark.
+        mark.image =
+            current == nil
+            ? UIImage(named: "IoLaunch")
+            : UIImage(systemName: "server.rack", withConfiguration: UIImage.SymbolConfiguration(pointSize: 44))
+        mark.contentMode = current == nil ? .scaleAspectFit : .center
+        mark.tintColor = PhonePalette.accent
         mark.isAccessibilityElement = false
-        let height = mark.heightAnchor.constraint(equalToConstant: 80)
-        height.priority = UILayoutPriority(999) // UIStackView collapses the mark in landscape.
+        let height = mark.heightAnchor.constraint(equalToConstant: current == nil ? 76 : 64)
+        height.priority = UILayoutPriority(999)  // UIStackView collapses the mark in landscape.
         NSLayoutConstraint.activate([height, mark.widthAnchor.constraint(equalTo: mark.heightAnchor)])
         return mark
     }
 
+    private func showHelp() {
+        let info = UIAlertController(
+            title: "Your server address",
+            message:
+                "Open iolite on the device where it already works. Copy the address through the server name, including https://. Leave out the chat path.\n\nFor a private .ts.net address, connect Tailscale on this iPhone first.",
+            preferredStyle: .alert)
+        info.addAction(UIAlertAction(title: "Got It", style: .default))
+        present(info, animated: true)
+    }
+
     private func configureAddress() {
         field.text = current?.origin
-        field.placeholder = "https://bot.example.ts.net"
+        field.attributedPlaceholder = NSAttributedString(
+            string: "https://bot.example.ts.net", attributes: [.foregroundColor: UIColor.secondaryLabel])
         field.accessibilityLabel = "Server address"
         field.accessibilityHint = "Enter the address without a page or sign-in details."
         field.font = .preferredFont(forTextStyle: .body)
@@ -181,7 +204,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         input.spacing = 4
         input.directionalLayoutMargins = .init(top: 6, leading: 16, bottom: 6, trailing: 6)
         input.isLayoutMarginsRelativeArrangement = true
-        input.backgroundColor = .secondarySystemGroupedBackground
+        input.backgroundColor = .secondarySystemBackground
         input.layer.cornerCurve = .continuous
         input.layer.cornerRadius = 17
     }
@@ -200,7 +223,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         let last: UIView = problem.isHidden ? connectButton : problem
         let bottom = last.convert(last.bounds, to: scroll).maxY
         let height = max(rect.height, min(bottom - rect.minY + 16, scroll.bounds.height - 12))
-        scroll.scrollRectToVisible(CGRect(x: rect.minX, y: rect.minY - 8, width: rect.width, height: height), animated: false)
+        scroll.scrollRectToVisible(
+            CGRect(x: rect.minX, y: rect.minY - 8, width: rect.width, height: height), animated: false)
     }
 
     private func updateOutline() {
@@ -241,7 +265,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             let changing = current != nil
             var message = address.origin
             if !address.isTailnet {
-                message += "\n\nThis isn’t a Tailscale address. The server operator can read your chats and sign-in details. Continue only if you run it yourself."
+                message +=
+                    "\n\nThis isn’t a Tailscale address. The server operator can read your chats and sign-in details. Continue only if you run it yourself."
             }
             if changing {
                 message += "\n\nSwitching signs you out and removes drafts and offline chats from this device."
@@ -250,7 +275,9 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 title: changing ? "Change server?" : "Is this your server?", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
             alert.addAction(
-                UIAlertAction(title: changing ? "Change Server" : "It’s Mine", style: changing ? .destructive : .default) {
+                UIAlertAction(
+                    title: changing ? "Change Server" : "It’s Mine", style: changing ? .destructive : .default
+                ) {
                     [weak self] _ in self?.finish(address)
                 })
             present(alert, animated: true)

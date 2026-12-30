@@ -86,11 +86,11 @@ struct InlineWidget: View {
         Group {
             if !runs {
                 WidgetCard(
-                    name: name, detail: String(localized: "Open the chat in Usual Bot to use this widget."))
+                    name: name, detail: String(localized: "Open the chat in iolite to use this widget."))
             } else if phase == .offline {
                 WidgetCard(
                     name: name,
-                    detail: String(localized: "Usual Bot isn't connected to the gateway. This widget loads when it is.")
+                    detail: String(localized: "iolite isn't connected to the gateway. This widget loads when it is.")
                 )
             } else if phase == .replaced {
                 WidgetCard(

@@ -26,8 +26,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillEnterForeground(_ scene: UIScene) { root.conversation?.foreground(true) }
     func sceneDidEnterBackground(_ scene: UIScene) { root.conversation?.foreground(false) }
-    func sceneWillResignActive(_ scene: UIScene) { root.conversation?.shield.resignActive() }
-    func sceneDidBecomeActive(_ scene: UIScene) { root.conversation?.shield.becameActive() }
+    func sceneWillResignActive(_ scene: UIScene) { root.conversation?.resignActive() }
+    func sceneDidBecomeActive(_ scene: UIScene) { root.conversation?.becameActive() }
 }
 
 final class RootController: UIViewController {
@@ -42,6 +42,7 @@ final class RootController: UIViewController {
                 let demo = ConversationController(demo: ())
                 conversation = demo
                 embed(demo)
+                if screen == "Bots" { demo.shortcut("bots") }
                 if screen == "NewSession" || screen == "Model" { demo.shortcut("newSession") }
                 return
             }

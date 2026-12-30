@@ -38,7 +38,8 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         let key = "NativeLoginMigratedOrigins"
         let done = UserDefaults.standard.stringArray(forKey: key) ?? []
         guard !done.contains(server.origin),
-            let base = URL(string: server.origin + "/") else { return }
+            let base = URL(string: server.origin + "/")
+        else { return }
         let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
         guard !Task.isCancelled else { return }
         for cookie in cookies where cookie.isSecure && cookie.domain.lowercased() == base.host?.lowercased() {
@@ -55,8 +56,10 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
     }
 
     func clearSignIn() {
+        UserDefaults.standard.removeObject(forKey: identityKey)
         guard let base = URL(string: server.origin + "/") else { return }
-        for cookie in HTTPCookieStorage.shared.cookies(for: base) ?? [] where cookie.domain == base.host && Self.isSignIn(cookie) {
+        for cookie in HTTPCookieStorage.shared.cookies(for: base) ?? []
+        where cookie.domain == base.host && Self.isSignIn(cookie) {
             HTTPCookieStorage.shared.deleteCookie(cookie)
         }
     }
@@ -85,35 +88,94 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
 
     func signIn(user: String, password: String) async throws {
         struct Providers: Decodable {
-            struct Provider: Decodable { let name: String; let supports_password: Bool? }
+            struct Provider: Decodable {
+                let name: String
+                let supportsPassword: Bool?
+
+                private enum CodingKeys: String, CodingKey {
+                    case name
+                    case supportsPassword = "supports_password"
+                }
+            }
             let providers: [Provider]
         }
         let available = try await request("/api/auth/providers")
         let providers = try JSONDecoder().decode(Providers.self, from: available).providers
-        guard let provider = providers.first(where: { $0.supports_password == true }) else {
+        guard let provider = providers.first(where: { $0.supportsPassword == true }) else {
             throw Failure.unsupported
         }
         let body = try JSONEncoder().encode(["provider": provider.name, "username": user, "password": password])
         _ = try await request("/auth/password-login", json: body)
     }
 
-    func connect() async throws -> AppModel {
-        struct Account: Decodable { let user_id: String; let provider: String? }
+    /// Whose account the last connection was and which gateway it went through, so a launch can read
+    /// its chats while the server is asked. A cookie here doesn't say whose it is, so they aren't
+    /// shown until the server has.
+    struct Identity: Codable, Equatable, Sendable {
+        let account: String
+        let provider: String
+        let route: String
+    }
+
+    private var identityKey: String { "PhoneIdentity " + server.origin }
+
+    /// The last connection's, while this server still has a sign-in here.
+    func remembered() -> Identity? {
+        guard let base = URL(string: server.origin + "/"),
+            HTTPCookieStorage.shared.cookies(for: base)?.contains(where: Self.isSignIn) == true,
+            let data = UserDefaults.standard.data(forKey: identityKey)
+        else { return nil }
+        return try? JSONDecoder().decode(Identity.self, from: data)
+    }
+
+    func remember(_ identity: Identity) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(identity), forKey: identityKey)
+    }
+
+    /// Asks the server who is signed in and which gateway is theirs.
+    func identify() async throws -> Identity {
+        struct Account: Decodable {
+            let userID: String
+            let provider: String?
+
+            private enum CodingKeys: String, CodingKey {
+                case userID = "user_id"
+                case provider
+            }
+        }
         struct Deployment: Decodable {
             struct Route: Decodable { let id: String; let signedIn: Bool }
             let gateways: [Route]
         }
         let decoder = JSONDecoder()
-        let account = try decoder.decode(Account.self, from: await request("/api/auth/me"))
-        let deployment = try decoder.decode(Deployment.self, from: await request("/api/app"))
+        async let me = request("/api/auth/me")
+        async let app = request("/api/app")
+        let account = try decoder.decode(Account.self, from: await me)
+        let deployment = try decoder.decode(Deployment.self, from: await app)
         let routes = deployment.gateways.filter(\.signedIn)
         guard routes.count == 1, let route = routes.first,
             route.id.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil
         else { throw Failure.wrongServer }
-        let transport = PhoneService(server: server, gatewayID: route.id)
+        return Identity(account: account.userID, provider: account.provider ?? "", route: route.id)
+    }
+
+    /// Who the server says is signed in, and that account's chats if they were kept here.
+    func verified() async throws -> (identity: Identity, kept: PhoneCache?) {
+        try await PhoneLaunch.verified(
+            remembered: remembered(),
+            preload: { [server] known in
+                guard let address = try? GatewayAddress(parsing: server.origin) else { return nil }
+                return await PhoneCache.load(address: address, account: known.account, provider: known.provider)
+            },
+            identify: { try await self.identify() })
+    }
+
+    /// Connects as `identity`, which the server has just named.
+    func open(_ identity: Identity, kept: PhoneCache?) async throws -> AppModel {
+        let transport = PhoneService(server: server, gatewayID: identity.route)
         return try await AppModel.connectedPhone(
-            address: GatewayAddress(parsing: server.origin), account: account.user_id,
-            provider: account.provider ?? "", transport: transport, session: transport.urlSession)
+            address: GatewayAddress(parsing: server.origin), account: identity.account,
+            provider: identity.provider, transport: transport, session: transport.urlSession, kept: kept)
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

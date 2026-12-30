@@ -2,73 +2,88 @@ import HermesKit
 import SwiftUI
 
 #if os(iOS)
-    /// A side question (`/btw`) and its answer, above the message box: the agent keeps working and
-    /// the answer stays out of the conversation. The ✕ dismisses it. On the Mac the
-    /// questions are behind one button in the message box instead (`SideQuestionsButton`).
+    /// Secondary work never pushes a long answer over the conversation. Closing the sheet keeps the
+    /// answer available. The separate dismiss action removes it.
     struct SideQuestionCard: View {
         let question: SideQuestion
         let dismiss: () -> Void
+        @State private var readsAnswer = false
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Side question")
-                        .scaledFont(size: 12, weight: .semibold)
-                        .foregroundStyle(Theme.secondaryInk)
-                    Text(question.question)
-                        .scaledFont(size: 12)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(1, accessibility: 3)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 0)
-                    dismissButton
-                }
-                answer
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 8)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // It floats over the transcript, above the message box.
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-
-        private var dismissButton: some View {
-            Button(action: dismiss) {
-                Image(systemName: "xmark")
-                    .zoomedFont(size: 10, weight: .semibold)
-                    .zoomedFrame(width: 22, height: 22)
+            HStack(spacing: 0) {
+                Button {
+                    readsAnswer = true
+                } label: {
+                    HStack(spacing: 10) {
+                        status
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title).font(.subheadline.weight(.semibold))
+                            Text(verbatim: question.question).font(.footnote)
+                                .foregroundStyle(Theme.secondaryInk).lineLimit(1, accessibility: 2)
+                                .naturalTextDirection()
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.forward").font(.caption.weight(.medium))
+                            .foregroundStyle(Theme.secondaryInk)
+                    }
+                    .padding(.leading, 14)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 50)
                     .contentShape(Rectangle())
-                    .touchTarget(width: 22, height: 22)
+                }
+                .accessibilityHint("Read the side question and its answer")
+                Button(action: dismiss) {
+                    Image(systemName: "xmark").font(.footnote.weight(.medium))
+                        .frame(width: 44, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Dismiss the side question")
             }
-            .buttonStyle(.clickable(.borderless))
-            .foregroundStyle(.secondary)
-            .accessibilityLabel(Text("Dismiss the side question"))
-            .tip("Dismiss", hint: false)
+            .foregroundStyle(Theme.ink)
+            .buttonStyle(.clickable)
+            .background(Theme.surface, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.border).allowsHitTesting(false) }
+            .sheet(isPresented: $readsAnswer) {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 20) {
+                            Text(verbatim: question.question).font(.title3.weight(.semibold)).naturalTextDirection()
+                            switch question.answer {
+                            case .waiting: ProgressView("Thinking on the side…")
+                            case .answered(let text): MarkdownView(text)
+                            case .failed(let reason): Text(verbatim: reason).foregroundStyle(Theme.needsYouInk)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                    }
+                    .background(Theme.pane)
+                    .navigationTitle("Side question")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { readsAnswer = false }
+                        }
+                    }
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
         }
 
-        @ViewBuilder private var answer: some View {
+        private var title: LocalizedStringKey {
             switch question.answer {
-            case .waiting:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Thinking on the side…")
-                        .scaledFont(size: 13)
-                        .foregroundStyle(Theme.secondaryInk)
-                }
-            case .answered(let text):
-                ScrollView {
-                    MarkdownView(text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .thinScroller()
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: 220)
-                .fixedSize(horizontal: false, vertical: true)
-            case .failed(let message):
-                Text("Couldn't answer: \(message)")
-                    .scaledFont(size: 13)
-                    .foregroundStyle(Theme.secondaryInk)
+            case .waiting: "Thinking on the side…"
+            case .answered: "Side answer"
+            case .failed: "Couldn’t answer"
+            }
+        }
+
+        @ViewBuilder private var status: some View {
+            switch question.answer {
+            case .waiting: ProgressView().controlSize(.small)
+            case .answered: Image(systemName: "text.bubble").foregroundStyle(Theme.primary)
+            case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.needsYouInk)
             }
         }
     }
@@ -148,18 +163,47 @@ struct BackgroundTasksBar: View {
             .zoomedFrame(width: 340)
         }
     #else
+        @State private var expanded = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
         var body: some View {
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                StatusWords(lead: lead, detail: tasks.map(\.task).joined(separator: " · "))
-                Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        StatusWords(lead: lead, detail: tasks.map(\.task).joined(separator: " · "))
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.down").font(.footnote.weight(.medium))
+                            .rotationEffect(.degrees(expanded ? 180 : 0))
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.clickable)
+                .accessibilityLabel(Text(summary))
+                .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
+                if expanded {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(tasks) { task in
+                                Text(verbatim: task.task).naturalTextDirection().textSelection(.enabled)
+                            }
+                        }
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.bottom, 14)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: 150)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .padding(.horizontal, 14)
-            .zoomedFrame(minHeight: StatusLook.strip)
-            .statusSurface()
-            .tip(tasks.map(\.task).joined(separator: "\n"))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(summary))
+            .foregroundStyle(Theme.ink)
+            .background(Theme.surface, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.border).allowsHitTesting(false) }
         }
     #endif
 

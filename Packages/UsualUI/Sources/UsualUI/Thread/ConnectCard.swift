@@ -24,6 +24,54 @@ struct ConnectCard: View {
     private var canAnswer: Bool { thread.isAttached }
 
     var body: some View {
+        content
+            .onChange(of: request.targets.filter { $0.state == .connected }.count) { page.close() }
+            .onDisappear { page.close() }
+            .onChange(of: shown) { if !shown { page.close() } }
+    }
+
+    private var content: some View {
+        #if os(iOS)
+            RequestSlip(
+                symbol: "link", title: Text(verbatim: title),
+                notice: canAnswer ? card.problem : String(localized: "Reconnecting. Answer once it's back."),
+                answers: [
+                    request.isList
+                        ? SlipAnswer(
+                            id: "done", title: Text("Done"), isMain: true, isEnabled: canAnswer,
+                            action: thread.finishConnecting)
+                        : SlipAnswer(
+                            id: "later", title: Text("Not Now"), reach: String(localized: "Goes on without these apps"),
+                            isEnabled: canAnswer, action: thread.skipConnection)
+                ]
+            ) {
+                if request.isList {
+                    listBody
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(request.targets) { target in
+                            row(target).overlay(alignment: .top) { DecisionLook.rule.frame(height: 1) }
+                        }
+                    }
+                    Text(note)
+                        .scaledFont(size: 15)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        #else
+            surface
+        #endif
+    }
+
+    private func row(_ target: ConnectionRequest.Target) -> some View {
+        ConnectRow(
+            target: target, isOpened: card.opened.contains(target.name),
+            isBusy: card.busy.contains(target.name), canAnswer: canAnswer,
+            connect: { connect(target) }, retry: { thread.retry(target) })
+    }
+
+    private var surface: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label {
                 Text(title)
@@ -39,16 +87,9 @@ struct ConnectCard: View {
                 VStack(spacing: 0) {
                     ForEach(Array(request.targets.enumerated()), id: \.element.id) { index, target in
                         if index > 0 { Divider().overlay(Theme.border) }
-                        ConnectRow(
-                            target: target, isOpened: card.opened.contains(target.name),
-                            isBusy: card.busy.contains(target.name), canAnswer: canAnswer,
-                            connect: { connect(target) }, retry: { thread.retry(target) })
+                        row(target)
                     }
                 }
-                #if os(iOS)
-                    .padding(.horizontal, 12)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                #endif
                 Text(note)
                     .scaledFont(size: 12.5)
                     .foregroundStyle(Theme.secondaryInk)
@@ -80,9 +121,6 @@ struct ConnectCard: View {
             .disabled(!canAnswer)
         }
         .cardSurface()
-        .onChange(of: request.targets.filter { $0.state == .connected }.count) { page.close() }
-        .onDisappear { page.close() }
-        .onChange(of: shown) { if !shown { page.close() } }
     }
 
     private func connect(_ target: ConnectionRequest.Target) {
@@ -124,7 +162,7 @@ extension View {
         #if os(macOS)
             softCardButton()
         #else
-            cardButton(prominent: prominent)
+            wordAction(tint: prominent ? Theme.primary : Theme.ink)
         #endif
     }
 }

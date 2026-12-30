@@ -106,7 +106,7 @@ public struct ShareView: View {
             }
         }
         .buttonStyle(.clickable)
-        .overlay { Text("Usual Bot").font(.headline).accessibilityAddTraits(.isHeader) }
+        .overlay { Text("iolite").font(.headline).accessibilityAddTraits(.isHeader) }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
     }
@@ -154,7 +154,7 @@ public struct ShareView: View {
             let reason = ShareSender.handOffReason(to: contact, files: content.files.map(\.url), targets: targets),
             ShareSender.opensApp(for: reason, targets: targets)
         {
-            return String(localized: "Usual Bot opens to send this.")
+            return String(localized: "iolite opens to send this.")
         }
         return String(localized: "It goes to \(contact.name) as a message.")
     }
@@ -198,30 +198,30 @@ public struct ShareView: View {
         case .sent(let name):
             message(
                 "checkmark.circle", String(localized: "Sent to \(name)"),
-                String(localized: "The reply comes in Usual Bot."))
+                String(localized: "The reply comes in iolite."))
         case .leftForApp(let name):
             message(
-                "tray.and.arrow.up", String(localized: "Usual Bot sends it to \(name)"),
-                String(localized: "It goes the next time Usual Bot is open."))
+                "tray.and.arrow.up", String(localized: "iolite sends it to \(name)"),
+                String(localized: "It goes the next time iolite is open."))
         case .nothing(let problems):
             message(
                 "square.and.arrow.up.trianglebadge.exclamationmark", String(localized: "Nothing to share"),
                 problems.isEmpty
-                    ? String(localized: "Usual Bot takes text, web links, images and files.")
+                    ? String(localized: "iolite takes text, web links, images and files.")
                     : problems.joined(separator: " "))
         case .failed(let reason):
             message("exclamationmark.triangle", String(localized: "Couldn't share it"), reason)
         case .saved(let reason):
             message(
-                "tray.and.arrow.down", String(localized: "Open Usual Bot to send it"),
-                [reason, String(localized: "It's saved here and goes when you open Usual Bot.")]
+                "tray.and.arrow.down", String(localized: "Open iolite to send it"),
+                [reason, String(localized: "It's saved here and goes when you open iolite.")]
                     .compactMap { $0 }.joined(separator: " "))
         case .unconfirmed(let name):
             message(
                 "questionmark.circle", String(localized: "It may not have reached \(name)"),
                 String(
                     localized:
-                        "The gateway stopped answering. Check \(name)'s chat; Usual Bot keeps a copy."
+                        "The gateway stopped answering. Check \(name)'s chat; iolite keeps a copy."
                 ))
         }
     }
@@ -258,7 +258,7 @@ public struct ShareView: View {
         guard phase == .loading else { return }
         guard let container else {
             return show(
-                .failed(String(localized: "This build of Usual Bot was made without the App Group that sharing needs."))
+                .failed(String(localized: "This build of iolite was made without the App Group that sharing needs."))
             )
         }
         content = await ShareLoader.load(providers, into: incoming)
@@ -340,10 +340,10 @@ public struct ShareView: View {
             case .loading, .picking: nil
             case .sending(let name): String(localized: "Sending to \(name)")
             case .sent(let name): String(localized: "Sent to \(name)")
-            case .leftForApp(let name): String(localized: "Usual Bot sends it to \(name)")
+            case .leftForApp(let name): String(localized: "iolite sends it to \(name)")
             case .nothing: String(localized: "Nothing to share")
             case .failed: String(localized: "Couldn't share it")
-            case .saved: String(localized: "Open Usual Bot to send it")
+            case .saved: String(localized: "Open iolite to send it")
             case .unconfirmed(let name): String(localized: "It may not have reached \(name)")
             }
         if let words { AccessibilityNotification.Announcement(words).post() }

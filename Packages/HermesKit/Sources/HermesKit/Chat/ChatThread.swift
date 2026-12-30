@@ -25,6 +25,15 @@ public final class ChatThread {
     public let commandApproval = CommandApproval()
     /// Says when a session's unfinished answer has more words, which `state` doesn't (`applyUnseen`).
     @ObservationIgnored public let streaming = ReplyStream()
+    /// On the Mac a Bot's reply shows whole when it's done, and a session's as it's written. On
+    /// iPhone every reply shows as it's written, as in the chat apps people know there.
+    public var showsWordsAsWritten: Bool {
+        #if os(iOS)
+            true
+        #else
+            isWorkspaceSession
+        #endif
+    }
     public internal(set) var state = ThreadState() {
         didSet { summarize() }
     }
@@ -802,6 +811,14 @@ public final class ChatThread {
         if _state.live != live || _state.showsWords != started { withMutation(keyPath: \.state) {} }
     }
 
+    /// Reasoning comes a word at a time where Hermes shares it, and nothing draws the words. Said for
+    /// each, the whole conversation and the message box were drawn again many times a second.
+    private func applyThought(_ event: GatewayEvent) {
+        let thought = _state.live.thought != nil
+        _state.apply(event)
+        if (_state.live.thought != nil) != thought { withMutation(keyPath: \.state) {} }
+    }
+
     func apply(_ event: GatewayEvent) {
         if let seq = event.seq {
             lastSeq = max(lastSeq, seq)
@@ -872,10 +889,11 @@ public final class ChatThread {
         let forABot = turnIsForABot
         if event.type == "message.delta" {
             applyUnseen(event)
-            // A Bot's reply shows whole when it's done.
-            if isWorkspaceSession { streaming.wrote(event.payload["text"]?.stringValue?.utf8.count ?? 0) }
+            if showsWordsAsWritten { streaming.wrote(event.payload["text"]?.stringValue?.utf8.count ?? 0) }
+        } else if event.type == "reasoning.delta" {
+            applyThought(event)
         } else {
-            if isWorkspaceSession, event.type == "message.start" { streaming.turnStarted() }
+            if showsWordsAsWritten, event.type == "message.start" { streaming.turnStarted() }
             // A gateway that can't list helpers stops them all with the reply. Marked before the
             // reply ends, so they're kept in the chat as stopped rather than left out.
             if event.type == "message.complete", event.payload["status"] == "interrupted", !helperControls {
@@ -883,7 +901,7 @@ public final class ChatThread {
             }
             state.apply(event)
             // The words so far became a message, as when a tool starts.
-            if isWorkspaceSession, !state.showsWords { streaming.stretchEnded() }
+            if showsWordsAsWritten, !state.showsWords { streaming.stretchEnded() }
         }
         if event.type == "tool.start", event.payload["name"]?.stringValue?.hasPrefix("mobile_") == true {
             phoneToolStarted?()
@@ -1378,15 +1396,36 @@ public final class ChatThread {
         // The demo has no gateway; its cards answer all the same.
         guard channel != nil || isDemo else { return nil }
         approvals.remove(at: index)
+        guard let channel else {
+            recordAnswer(approval, choice)
+            return Task { .done }
+        }
+        // Remove the controls immediately to prevent duplicate decisions. A failed write or a
+        // request resolved elsewhere never grants a local permission. Never replay a decision.
+        let result: JSONValue = ["choice": .string(choice.rawValue)]
+        return Task { [weak self, sessionID] in
+            let outcome = await channel.respondConfirmed(to: approval.id, result: result)
+            guard let self, (self.sessionID ?? self.lastSessionID) == sessionID else { return outcome }
+            switch outcome {
+            case .done:
+                self.recordAnswer(approval, choice)
+            case .settled:
+                self.state.addNotice(String(localized: "This request was already answered or expired."))
+            case .failed:
+                self.state.addNotice(
+                    String(localized: "Couldn’t confirm your answer. Check the request after reconnecting."))
+            }
+            return outcome
+        }
+    }
+
+    private func recordAnswer(_ approval: ApprovalPrompt, _ choice: ApprovalPrompt.Choice) {
         state.addAnswered(
             AnsweredApproval(command: approval.shortCommand, choice: choice, subject: .init(approval.kind)))
         if choice == .session, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
             hidesAllowedLine = false
         }
-        guard let channel else { return Task { .done } }
-        let result: JSONValue = ["choice": .string(choice.rawValue)]
-        return Task { await channel.respondConfirmed(to: approval.id, result: result) }
     }
 
     /// Hides the “Allowed in this chat” line. What Hermes allowed stays allowed, and listed.

@@ -2,7 +2,7 @@
 // Your signing team and bundle prefix go in Local.xcconfig (gitignored); see Local.xcconfig.example.
 
 PRODUCT_NAME = UsualBot
-INFOPLIST_KEY_CFBundleDisplayName = Usual Bot
+INFOPLIST_KEY_CFBundleDisplayName = iolite
 INFOPLIST_KEY_NSHumanReadableCopyright = An independent app, not made by, affiliated with or endorsed by Nous Research.
 // Only what a local build shows. Each TestFlight upload gets its own version from the vX.Y.Z tags
 // and the merged pull requests (scripts/version.sh), so no version here would stay true.
@@ -27,18 +27,18 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*] = YES
 // The launch screen (the Hermes mark on the window colour) is UILaunchScreen in Config/Info.plist.
 // iOS asks before the app reaches a gateway on the home network (a tailnet address needs no prompt).
-INFOPLIST_KEY_NSLocalNetworkUsageDescription[sdk=iphone*] = Usual Bot connects to your Hermes gateway on your home network.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription[sdk=iphone*] = iolite connects to your Hermes gateway on your home network.
 INFOPLIST_KEY_NSCameraUsageDescription[sdk=iphone*] = Take photos, videos and document scans to send to a Bot, and scan a gateway's setup code.
 // The iPhone's camera records a video's sound too; the Mac records none.
 INFOPLIST_KEY_NSMicrophoneUsageDescription = Dictate messages to your Bots, and record voice notes to send them.
 INFOPLIST_KEY_NSMicrophoneUsageDescription[sdk=iphone*] = Dictate messages to your Bots, and record voice notes and videos to send them.
 INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription[sdk=iphone*] = Save a picture from a chat to Photos.
 // Settings › Privacy's lock. The Mac's Touch ID needs no description.
-INFOPLIST_KEY_NSFaceIDUsageDescription[sdk=iphone*] = Unlock Usual Bot with Face ID when you've turned on its lock in Settings.
+INFOPLIST_KEY_NSFaceIDUsageDescription[sdk=iphone*] = Unlock iolite with Face ID when you've turned on its lock in Settings.
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*] = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*] = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
 
-// App/Assets.xcassets: the Hermes doodle on white, rounded by the system on both platforms.
+// App/Assets.xcassets: the Io mark with platform-specific appearances.
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 CODE_SIGN_STYLE = Automatic
 // Empty unless scripts/testflight.sh signs with profiles made beforehand; the notification, share

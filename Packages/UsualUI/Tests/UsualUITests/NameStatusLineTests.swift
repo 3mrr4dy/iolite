@@ -8,7 +8,7 @@
 
     /// The line under a chat's name, on the Mac's bar and in iPhone's pill (its sizes, drawn in a
     /// Mac window: the iPhone's own tests need a Simulator). Its words start at one place in every
-    /// state, a Bot's line is always there, and where the pill runs out of room the time goes
+    /// state, an idle Bot has no line, and where the pill runs out of room the time goes
     /// before the words are cut.
     @MainActor @Suite(.serialized, .hostedTimeLimit) struct NameStatusLineTests {
         @MainActor final class Frames {
@@ -105,7 +105,7 @@
         @Test(arguments: [false, true])
         func onIPhoneTheLinesShareALeadingEdge(longName: Bool) async throws {
             let contact = longName ? Self.longName : Self.agent
-            for (what, note, reply, since) in Self.states {
+            for (what, note, reply, since) in Self.states where what != "online" {
                 let shown = try await frames(contact, metrics: .phone, note: note, reply: reply, workingSince: since)
                 let line = try #require(shown["statusLine"])
                 let name = try #require(shown["nameWords"])
@@ -113,11 +113,10 @@
             }
         }
 
-        /// At rest a Bot's line says Online on iPhone, and a room has none. The Mac's name stands
-        /// alone, as on the web.
-        @Test func atRestABotIsOnlineOnIPhone() async throws {
-            #expect(NamePill.idleWords(.agent) == "Online")
-            #expect(NamePill.idleWords(Self.room.kind) == nil)
+        /// At rest the name stands alone, on iPhone and the Mac, a Bot's and a room's: a line under
+        /// it means something is happening.
+        @Test func atRestTheNameStandsAlone() async throws {
+            _ = try await frames(metrics: .phone, expect: .noLine)
             _ = try await frames(Self.room, metrics: .phone, expect: .noLine)
             _ = try await frames(Self.room, metrics: .mac, expect: .noLine)
             _ = try await frames(metrics: .mac, expect: .noLine)
@@ -201,15 +200,23 @@
                 ("Atlas online", Self.agent, nil, nil),
             ]
             for (what, contact, reply, since) in cases {
-                let shown = try await frames(contact, metrics: .phone, reply: reply, workingSince: since, room: room)
+                let idle = reply == nil && since == nil
+                let shown = try await frames(
+                    contact, metrics: .phone, reply: reply, workingSince: since, room: room,
+                    expect: idle ? .noLine : .line)
                 let pill = try #require(shown["name"])
                 let avatar = try #require(shown["pillAvatar"])
-                let line = try #require(shown["statusLine"])
                 let name = try #require(shown["nameWords"])
                 #expect(pill.width <= room + 0.5, "\(what): the pill is \(pill.width) pt in \(room)")
                 #expect(
                     abs(avatar.width - 32) < 0.5 && avatar.minX >= pill.minX, "\(what): avatar \(avatar) in \(pill)")
-                #expect(line.maxX <= pill.maxX + 0.5 && name.maxX <= pill.maxX + 0.5, "\(what): text past the pill")
+                #expect(name.maxX <= pill.maxX + 0.5, "\(what): name past the pill")
+                if idle {
+                    #expect(shown["statusLine"] == nil)
+                    continue
+                }
+                let line = try #require(shown["statusLine"])
+                #expect(line.maxX <= pill.maxX + 0.5, "\(what): text past the pill")
                 #expect(abs(line.minX - name.minX) < 0.5, "\(what): the lines don't share a leading edge")
             }
         }
@@ -277,7 +284,8 @@
                 var forge = Contact(id: "forge", name: "Forge")
                 forge.activity = activity
                 let phone = try await frames(
-                    forge, metrics: .phone, reply: reply, workingSince: workingSince, room: 207)
+                    forge, metrics: .phone, reply: reply, workingSince: workingSince, room: 207,
+                    expect: reply == nil && workingSince == nil ? .noLine : .line)
                 #expect(phone["pillAvatar"] != nil && (phone["avatarStatus"] != nil) == badge, "\(what): iPhone's pill")
                 let mac = try await frames(
                     forge, metrics: .mac, reply: reply, workingSince: workingSince,

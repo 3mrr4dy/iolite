@@ -27,11 +27,11 @@ SCHEMA = {
     "name": NAME,
     "description": (
         "Ask the person for a secret, such as an API key, a bot token or a password, through a masked "
-        "field in Usual Bot. Hermes saves it as an environment variable in this profile's .env, where "
+        "field in iolite. Hermes saves it as an environment variable in this profile's .env, where "
         "skills and tools that need it read it. You never see the value, and the person never has to paste "
         "it in the chat. Use this whenever you need a credential, instead of asking for it in a message; if "
         "the person pastes one anyway, suggest they replace it this way. Never print the saved value. "
-        "Works only in chats Usual Bot opened."
+        "Works only in chats iolite opened."
     ),
     "parameters": {
         "type": "object",
@@ -122,7 +122,7 @@ def request(args: dict, session_id: str = "", **_) -> str:
     if not store.is_app_chat(str(session_id or "")):
         return _result(
             saved=False,
-            error="request_secret works only in chats Usual Bot opened. Ask the person to add "
+            error="request_secret works only in chats iolite opened. Ask the person to add "
             f"{env_var} to this profile's .env in the Hermes app or on the gateway. Don't ask for the "
             "value in the chat.",
         )
@@ -130,7 +130,7 @@ def request(args: dict, session_id: str = "", **_) -> str:
     if callback is None:
         return _result(
             saved=False,
-            error="This gateway's Hermes can't show a secret prompt. Ask the person to update Usual Bot's "
+            error="This gateway's Hermes can't show a secret prompt. Ask the person to update iolite's "
             f"plugin, or to add {env_var} to this profile's .env themselves.",
         )
     prompt = prompt or f"Enter value for {env_var}"

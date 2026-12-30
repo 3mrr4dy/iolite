@@ -202,7 +202,7 @@ extension ChatLinking {
                 } description: {
                     Text("Sign in to your gateway in the main window, and this chat comes back.")
                 } actions: {
-                    Button("Open Usual Bot", action: showMainWindow)
+                    Button("Open iolite", action: showMainWindow)
                 }
             } else if !isOnItsGateway {
                 if let gateway = model.gateways.first(where: { $0.id == id.gateway }) {

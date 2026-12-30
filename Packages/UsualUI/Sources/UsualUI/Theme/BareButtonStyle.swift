@@ -20,9 +20,9 @@ struct BareButtonStyle: ButtonStyle {
         let filled: Bool
         let custom: Color?
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         #if os(macOS)
             @State private var isOver = false
-            @Environment(\.accessibilityReduceMotion) private var reduceMotion
             @Environment(\.colorSchemeContrast) private var contrast
         #endif
 
@@ -62,9 +62,10 @@ struct BareButtonStyle: ButtonStyle {
                 configuration.label
                     .padding(inset)
                     .background { if filled { Circle().fill(custom ?? Self.fill) } }
-                    .contentShape(Circle())
+                    .contentShape(FingerArea())
                     .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
-                    .clickable()
+                    .scaleEffect(configuration.isPressed && !reduceMotion ? 0.92 : 1)
+                    .animation(configuration.isPressed ? nil : .easeOut(duration: 0.22), value: configuration.isPressed)
             }
         #endif
     }

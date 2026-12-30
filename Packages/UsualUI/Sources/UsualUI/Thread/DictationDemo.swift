@@ -72,7 +72,7 @@
 
         func permissionProblem() async -> String? {
             switch mode {
-            case .denied: return String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
+            case .denied: return String(localized: "Turn on the microphone for iolite in Settings › Privacy.")
             case .starting:
                 // The answer never comes: Stop and ✕ end the start without it.
                 try? await Task.sleep(for: .seconds(3600))

@@ -80,11 +80,11 @@ public enum VideoPreparing {
     public static func problem(_ error: any Error, withOthers: Bool = false) -> String {
         if let tooLong = error as? TooLong { return VideoPlan.tooLong(budget: tooLong.budget, withOthers: withOthers) }
         if error is VideoExport.Unpreparable {
-            return String(localized: "That video can't be sent. Usual Bot can't convert it.")
+            return String(localized: "That video can't be sent. iolite can't convert it.")
         }
         let error = error as NSError
         if error.domain == AVFoundationErrorDomain, error.code == interrupted {
-            return String(localized: "The video stopped preparing while Usual Bot was in the background. Add it again.")
+            return String(localized: "The video stopped preparing while iolite was in the background. Add it again.")
         }
         return String(localized: "Couldn't prepare the video. Try adding it again.")
     }

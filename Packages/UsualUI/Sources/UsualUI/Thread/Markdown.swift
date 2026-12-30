@@ -268,6 +268,7 @@ struct MarkdownView: View {
     @Environment(\.messageTextSize) private var messageSize
     @Environment(\.detectedText) private var detectedText
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.replyFillsColumn) private var fillsColumn
     #if os(iOS)
         /// Find's words, marked as each block is styled. The Mac's text views mark their own.
         private var foundWords = FoundWords()
@@ -484,13 +485,24 @@ struct MarkdownView: View {
     ) -> some View {
         #if os(iOS)
             InlineLinkReplyText(text: text, ink: ink, size: size, highlight: foundWords.highlight)
-                .naturalTextDirection()
                 .fixedSize(horizontal: false, vertical: true)
+                // On the pane an Arabic paragraph starts at the right edge, however short.
+                .frame(maxWidth: fillsColumn ? .infinity : nil, alignment: startSide(of: text))
         #else
             Text(text).naturalTextDirection().fixedSize(horizontal: false, vertical: true).tint(Theme.link)
         #endif
     }
 }
+
+#if os(iOS)
+    extension MarkdownView {
+        /// Where the words start, whichever way the app itself reads.
+        private func startSide(of text: AttributedString) -> Alignment {
+            let isRightToLeft = TextDirection.startsRightToLeft(text)
+            return isRightToLeft == (layoutDirection == .rightToLeft) ? .leading : .trailing
+        }
+    }
+#endif
 
 enum MarkdownStyle {
     /// Gives bold, italic and inline-code runs their own fonts, and underlines links (which take

@@ -48,7 +48,7 @@
             let reading = url.startAccessingSecurityScopedResource()
             defer { if reading { url.stopAccessingSecurityScopedResource() } }
             guard let data = try? Data(contentsOf: url) else {
-                problem = String(localized: "Usual Bot couldn't open that picture.")
+                problem = String(localized: "iolite couldn't open that picture.")
                 return
             }
             read(data)

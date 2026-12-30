@@ -31,7 +31,7 @@ _ROOM_PLATFORM = "bot_room"
 # A room's activity reports on a queue of its own, so it can land just after the reply's hook.
 _ROOM_ACTIVITY_DELAY = 1.5
 _PREVIEW_LIMIT = 240
-_HIDDEN = {"message": "New message. Open Usual Bot to read it.", "needs_you": "Open Usual Bot to answer."}
+_HIDDEN = {"message": "New message. Open iolite to read it.", "needs_you": "Open iolite to answer."}
 # The relay refuses a sealed text over 3000 characters: 2222 bytes of JSON once its base64, nonce
 # and tag are taken off. Less the gateway's tag, which `relay` adds.
 _READ_ROOM = 2100
@@ -44,7 +44,7 @@ _LOUD_TURNS_LOCK = threading.Lock()
 # enough to read it there first, as Telegram does; short enough that a phone in your pocket still
 # buzzes.
 LATER = 20
-TEST = {"title": "Usual Bot", "body": "Notifications from your gateway are working."}
+TEST = {"title": "iolite", "body": "Notifications from your gateway are working."}
 
 
 def tag(text: str) -> str:

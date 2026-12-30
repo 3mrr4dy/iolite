@@ -8,6 +8,8 @@ import { foldedItems, rowShowing, transcriptRows } from '@/features/thread/trans
 import { TurnWorkLine, type TurnWorkLineProps } from '@/features/thread/TurnWorkLine'
 import { finishedWork, type TurnWorkOptions, workEntries, workLine } from '@/features/thread/turnWork'
 import { receiptLine, type UsedTool, usedTools } from '@/features/thread/usedTools'
+import { ThreadState } from '@/model/chat/threadState'
+import { parseHistory } from '@/model/chat/transcriptItem'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
@@ -94,6 +96,43 @@ describe('what a finished turn folds', () => {
 
 describe('its line', () => {
   const line = (items: TranscriptItem[], more?: Partial<TurnWorkOptions>) => workLine(finished(items, more)[0], items)
+
+  it('recovers the same action names after Hermes wraps calls in restored history', () => {
+    const history = parseHistory([
+      { role: 'user', text: 'Mac task' },
+      { role: 'tool', name: 'tool_describe' },
+      ...['mac_run', 'mac_run', 'mac_write', 'mac_read'].map((name, i) => ({
+        role: 'tool', name: 'tool_call', tool_call_id: String(i), args: { calls: [{ name, arguments: { path: '/PRIVATE' } }] }
+      })),
+      { role: 'assistant', text: 'Done' }
+    ])
+    const items = [...ThreadState.fromHistory(history, false).items]
+    expect(line(items).title).toBe('4 Mac actions')
+    expect(JSON.stringify(items)).not.toContain('PRIVATE')
+    const rows = parseHistory([
+      { role: 'tool', name: 'tool_call', labels: [{ name: 'mac_read', kind: 'tool' }] },
+      { role: 'tool', name: 'tool_call', args: { calls: [{ name: 'mac_run' }, { name: 'web_search' }] } },
+      { role: 'tool', name: 'tool_call', args: { calls: [{ name: 'mac_run /PRIVATE' }] } },
+      { role: 'tool', name: 'terminal', args: { calls: [{ name: 'mac_run' }] } }
+    ])
+    expect(rows.map(({ name }) => name)).toEqual(['mac_read', 'tool_call', 'tool_call', 'terminal'])
+  })
+
+  it('identifies Mac work without exposing commands, paths or implying every call succeeded', () => {
+    const items = transcript(user, used('tool_describe', 'mac_run', 'mac_run', 'mac_write', 'mac_read'), says('Done'))
+    expect(line(items, { times: { 2: timed(19) } })).toEqual({
+      title: '4 Mac actions · 19s', spoken: '4 Mac actions in 19 seconds', note: null
+    })
+    expect(line(items).title).toBe('4 Mac actions')
+    const mixed = transcript(user, used('mac_read', 'terminal'), says('Done'))
+    expect(line(mixed, { times: { 2: timed(11) } }).title).toBe('Worked for 11s')
+    const failed = transcript(user, { kind: 'activity', steps: [step('mac_write', { state: 'failed', context: '/PRIVATE' })] }, says('No'))
+    expect(line(failed).title).toBe('Couldn’t write a file on Mac')
+    expect(line(failed, { times: { 2: timed(2) } }).note).toBe('1 call didn’t work')
+    const tools = usedTools(['mac_run', 'mac_run', 'mac_write', 'mac_read'].map(name => step(name, { context: '/PRIVATE' })))
+    expect(tools.map(({ label, count }) => [label, count])).toEqual([['Ran commands on Mac', 2], ['Wrote a file on Mac', 1], ['Read a file on Mac', 1]])
+    expect(JSON.stringify(tools)).not.toContain('PRIVATE')
+  })
 
   it('has a time only when the turn was timed', () => {
     const items = transcript(user, used('patch', 'terminal'), says('Done')).map((item, at) => ({ ...item, date: at * 134_000 }))

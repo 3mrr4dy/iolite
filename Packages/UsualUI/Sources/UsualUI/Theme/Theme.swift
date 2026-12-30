@@ -13,36 +13,36 @@ public enum Theme {
     #if os(macOS)
         public static let window = DesktopTokens.window
     #else
-        public static let window = Color(light: 0xF5F5F5, dark: 0x101010)
+        public static let window = Color(light: 0xF2F1F6, dark: 0x111016)
     #endif
     /// The chat pane.
     #if os(macOS)
         public static let pane = DesktopTokens.pane
     #else
-        public static let pane = Color(light: 0xFFFFFF, dark: 0x141414)
+        public static let pane = Color(light: 0xFBFAFD, dark: 0x17161C)
     #endif
     /// The agent's bubbles and the cards in a conversation.
     #if os(macOS)
         static let bubble = DesktopTokens.bubble
     #else
-        static let bubble = Color(light: 0xF0F0F0, dark: 0x202020)
+        static let bubble = Color(light: 0xEFEDF4, dark: 0x24232B)
     #endif
     /// What floats over a conversation: the message box, the name pill and their kin.
     #if os(macOS)
         static let surface = DesktopTokens.surface
     #else
-        static let surface = Color(light: 0xFFFFFF, dark: 0x1F1F1F)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x25242D)
     #endif
     /// What floats over a message's own words and has to hide them: a step lighter than `bubble`.
     #if os(macOS)
         static let floating = DesktopTokens.floating
     #else
-        static let floating = Color(light: 0xFFFFFF, dark: 0x2C2C2C)
+        static let floating = Color(light: 0xFFFFFF, dark: 0x312F3A)
     #endif
     /// Between a conversation's rows, before what a row adds of its own.
     static let rowSpacing: CGFloat = 12
-    /// Chat text: 15 pt on the Mac, and 18 pt with a 24 pt line on iPhone, as in Grok's phone app,
-    /// since a phone is held further from the eye. On the Mac, the spacing is as measured in Grok's
+    /// Chat text: 15 pt on the Mac, and 17 pt with a 25 pt line on iPhone, since a phone is held
+    /// further from the eye and a reply there is plain text to read. On the Mac, the spacing is as measured in Grok's
     /// Mac app: lines 1.5 times the size, paragraphs 14 pt apart, a list's items closer than that, and
     /// letters a little looser than the system font's own, so a long reply reads less dense.
     #if os(macOS)
@@ -80,9 +80,11 @@ public enum Theme {
         /// own 17.5 pt and closer than a reply's 23 pt, as you read it while you write it.
         static let typedLineSpacing: CGFloat = 3
     #else
-        static let messageSize: CGFloat = 18
-        static let messageLineSpacing: CGFloat = 2.5
-        static let messageBlockSpacing: CGFloat = 10
+        static let messageSize: CGFloat = 17
+        static let messageLineSpacing: CGFloat = 5
+        static let messageBlockSpacing: CGFloat = 14
+        /// Between your message and the reply to it, over the rows' own spacing.
+        static let turnSpacing: CGFloat = 10
     #endif
     /// The widest a message or card grows, so lines stay readable in a wide window.
     #if os(macOS)
@@ -115,7 +117,7 @@ public enum Theme {
     #if os(macOS)
         public static let border = DesktopTokens.border
     #else
-        public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
+        public static let border = Color(light: 0xE0DDE8, dark: 0x393741)
     #endif
     /// The buttons at the top of a Mac profile, under the pointer.
     static let barHover = Color(light: 0xE4E4E4, dark: 0x3A3A3A)
@@ -145,16 +147,14 @@ public enum Theme {
     #if os(macOS)
         public static let ink = DesktopTokens.ink
     #else
-        public static let ink = Color(light: 0x111111, dark: 0xF0F0F0)
+        public static let ink = Color(light: 0x181425, dark: 0xF4F2FA)
     #endif
     #if os(macOS)
         public static let secondaryInk = DesktopTokens.secondaryInk
     #else
-        public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
+        public static let secondaryInk = Color(light: 0x615D6D, dark: 0xB1ADBF)
     #endif
-    /// Quiet text in the call settings panel only. Dark `#B0B0B0` reads at 4.5:1 on the iPhone
-    /// sheet's fills, where `secondaryInk`'s `#9E9E9E` does not. The rest of the app keeps
-    /// `secondaryInk`.
+    /// Quiet text on the call settings panel's own fills.
     static let callPanelSecondary = Color(light: 0x5C5C5C, dark: 0xB0B0B0)
     /// The call settings popover's fill: opaque, so a busy chat doesn't show through.
     static let callPanelFill = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
@@ -163,7 +163,7 @@ public enum Theme {
     #if os(iOS)
         /// Placeholders: at least 4.5:1 on the fields that use it, and well short of typed `ink`, so an
         /// empty box doesn't read as a draft (5.2:1 on the message box). The Mac keeps the system's.
-        static let placeholderInk = Color(light: 0x6B6B6B, dark: 0x9E9E9E)
+        static let placeholderInk = Color(light: 0x686375, dark: 0xB1ADBF)
     #endif
     #if os(macOS)
         /// Find and ⌘K placeholders. Light `#4E4E4E`: `secondaryInk` drew at 4.06:1 on Search's
@@ -185,7 +185,7 @@ public enum Theme {
     #if os(macOS)
         /// The open chat in the sidebar, quieter in dark than `selection`: the sidebar is a shade
         /// under the chat (`sidebar.css`).
-        static let sidebarSelection = Color(light: 0xEBE7E0, dark: 0x202020)
+        static let sidebarSelection = Color(light: 0xE6E1F7, dark: 0x302B43)
         /// A chat's row and tile in the sidebar.
         static func sidebarRowShape(for zoom: DynamicTypeSize) -> RoundedRectangle {
             RoundedRectangle(cornerRadius: zoomed(13, for: zoom), style: .continuous)
@@ -194,7 +194,7 @@ public enum Theme {
     #if os(macOS)
         public static let selection = DesktopTokens.selection
     #else
-        public static let selection = Color(light: 0xEBEBEB, dark: 0x2A2A2A)
+        public static let selection = Color(light: 0xEDE9F8, dark: 0x342F45)
     #endif
     /// Primary buttons and unread badges.
     #if os(macOS)
@@ -225,12 +225,13 @@ public enum Theme {
     #if os(macOS)
         public static let userBubble = DesktopTokens.userBubble
     #else
-        public static let userBubble = Color(light: 0x1C1C1C, dark: 0x3A3A3A)
+        /// A wash of the brand's lilac, as quiet as Claude's and ChatGPT's own tints.
+        public static let userBubble = Color(light: 0xECE7FF, dark: 0x352F4D)
     #endif
     #if os(macOS)
         public static let userBubbleInk = DesktopTokens.userBubbleInk
     #else
-        public static let userBubbleInk = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+        public static let userBubbleInk = Color(light: 0x211A3A, dark: 0xF1EEFF)
     #endif
     #if os(macOS)
         public static let needsYouFill = DesktopTokens.needsYouFill

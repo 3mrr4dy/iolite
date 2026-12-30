@@ -37,6 +37,19 @@ struct ComposerLayoutTests {
         #expect(row(textHeight: 27.6)[.text]?.maxY == 28)
     }
 
+    /// Without a width, a long draft is laid out whole, and that size goes unused.
+    @Test func onlyTheButtonsAreAskedForTheirOwnSize() {
+        let roles: [Role] = [.leading, .text, .fill, .trailing]
+        var asked: [Role] = []
+        let ideals = ComposerLayout.ideals(of: roles) { index in
+            asked.append(roles[index])
+            return CGSize(width: 28, height: 28)
+        }
+        #expect(asked == [.leading, .trailing])
+        #expect(ideals.count == roles.count)
+        #expect(ideals[3] == CGSize(width: 28, height: 28))
+    }
+
     @Test func tallTextKeepsTheButtonsOnTheBottomLine() {
         let frames = row(textHeight: 60)
         #expect(frames[.text]?.minY == 0)

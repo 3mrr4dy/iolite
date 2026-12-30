@@ -110,7 +110,7 @@ export class GatewayInbox implements InboxBackend {
     try {
       const page = await this.channel().request<unknown>('inbox.list', { profile, limit: GatewayInbox.limit })
       const items = field(page, 'items')
-      if (!Array.isArray(items)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+      if (!Array.isArray(items)) throw new Error('The gateway sent a response iolite doesn’t understand.')
       return items.map((row) => parseInboxResult(row, profile)).filter((result): result is InboxResult => result !== null)
     } catch (error) {
       // Older than the Inbox.
@@ -128,7 +128,7 @@ export class GatewayInbox implements InboxBackend {
     if (!http) throw new Disconnected()
     const page = await http<unknown>(`/api/sessions/${escapePart(result.sessionId)}/messages?profile=${escapePart(result.profile)}&inline_images=false`)
     const rows = field(page, 'messages')
-    if (!Array.isArray(rows)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (!Array.isArray(rows)) throw new Error('The gateway sent a response iolite doesn’t understand.')
     return rows.map(storedHistory).filter((message): message is HistoryMessage => message !== null)
   }
 

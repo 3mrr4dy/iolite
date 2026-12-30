@@ -55,6 +55,22 @@
         }
 
         @Test(arguments: [
+            ("مرحبا", TextDirection.Sides.right), ("مرحبا Hello\n\n12\nنعم 👍", .right), ("Hello مرحبا", .left),
+            ("Hello\nمرحبا", .both), ("12 👍", .neither), ("", .neither),
+        ])
+        func aMessageKnowsTheSidesItsParagraphsReadFrom(text: String, sides: TextDirection.Sides) {
+            #expect(TextDirection.sides(of: AttributedString(text)) == sides)
+        }
+
+        /// Right-to-left lines iOS laid out at a wider view's far edge are drawn back over their own.
+        @Test func linesFarFromTheirViewAreBroughtBack() {
+            let lines = [CGRect(x: 220, y: 0, width: 80, height: 20), CGRect(x: 250, y: 20, width: 50, height: 20)]
+            #expect(InlineLinkHit.stray(of: lines, em: 17) == 220)
+            #expect(InlineLinkHit.stray(of: lines.map { $0.offsetBy(dx: -216, dy: 0) }, em: 17) == 0)
+            #expect(InlineLinkHit.stray(of: [], em: 17) == 0)
+        }
+
+        @Test(arguments: [
             ("مرحبا Hello", NSWritingDirection.rightToLeft), ("Hello مرحبا", .leftToRight),
             ("12. שלום", .rightToLeft), ("123 🙂", .natural), ("", .natural),
             ("\u{2066}docs.example.com\u{2069} مرحبا", .rightToLeft),

@@ -18,7 +18,7 @@ enum QuickSend: Equatable {
         if case .offline = link {
             if canHold { return .holds }
             return .blocked(
-                String(localized: "Not sent: you're offline. Send again once Usual Bot reconnects."))
+                String(localized: "Not sent: you're offline. Send again once iolite reconnects."))
         }
         if let failure { return .blocked(failure) }
         if roomServiceStopped {

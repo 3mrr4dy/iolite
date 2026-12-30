@@ -183,10 +183,10 @@ struct ReportFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .plainText) { $0.data }
-            .suggestedFileName("Usual Bot problem report.txt")
+            .suggestedFileName("iolite problem report.txt")
             .exportingCondition { !$0.isImage }
         DataRepresentation(exportedContentType: .png) { $0.data }
-            .suggestedFileName("Usual Bot window.png")
+            .suggestedFileName("iolite window.png")
             .exportingCondition { $0.isImage }
     }
 }

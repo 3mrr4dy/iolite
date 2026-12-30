@@ -521,11 +521,11 @@ final class Dictation {
                 SFSpeechRecognizer.requestAuthorization { @Sendable status in continuation.resume(returning: status) }
             }
             guard status == .authorized else {
-                return String(localized: "Turn on Speech Recognition for Usual Bot in Settings › Privacy.")
+                return String(localized: "Turn on Speech Recognition for iolite in Settings › Privacy.")
             }
         }
         guard await AVAudioApplication.requestRecordPermission() else {
-            return String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
+            return String(localized: "Turn on the microphone for iolite in Settings › Privacy.")
         }
         return nil
     }
@@ -705,20 +705,5 @@ struct TranscribingTail: View {
         guard !text.isEmpty else { return String(localized: "Transcribing…") }
         let word = String(localized: "transcribing…")
         return text.last?.isWhitespace == true ? word : " " + word
-    }
-}
-
-/// Starts a voice call, beside the mic in an empty message box.
-struct CallStartButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        // In the spot Send takes, so in the same colour.
-        Button(action: action) {
-            ComposerGlyph(systemImage: "waveform", prominent: true)
-        }
-        .composerGlass(prominent: true)
-        .tip("Voice Call", hint: false)
-        .accessibilityLabel(Text("Start a voice call"))
     }
 }

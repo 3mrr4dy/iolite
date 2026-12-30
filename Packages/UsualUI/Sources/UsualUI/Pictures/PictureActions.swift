@@ -60,7 +60,7 @@ enum PictureActions {
     #if os(iOS)
         struct PhotosDenied: LocalizedError {
             var errorDescription: String? {
-                String(localized: "Usual Bot can't add to Photos. Allow it in Settings › Privacy & Security › Photos.")
+                String(localized: "iolite can't add to Photos. Allow it in Settings › Privacy & Security › Photos.")
             }
         }
 

@@ -25,7 +25,7 @@
                         .scaledFont(size: 20, weight: .semibold)
                         .foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Open Usual Bot on your iPhone and tap Scan Code.")
+                    Text("Open iolite on your iPhone and tap Scan Code.")
                         .scaledFont(size: 13)
                         .foregroundStyle(Theme.secondaryInk)
                         .multilineTextAlignment(.center)
@@ -78,7 +78,7 @@
                     .padding(14)
                     .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
             } else {
-                Text("Usual Bot couldn't draw the code. Type the address on the iPhone instead.")
+                Text("iolite couldn't draw the code. Type the address on the iPhone instead.")
                     .foregroundStyle(Theme.secondaryInk)
                     .multilineTextAlignment(.center)
             }

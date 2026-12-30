@@ -96,7 +96,7 @@ there through the legacy fallback, which hasn't been tried live.
 
 ## A test recording socket frames must not run in parallel (fixed 2026-10-31)
 
-`FrameRecorder.observer` is a global test seam, so parallel tests saw each other's frames and
+`FrameRecorder.observed` is a global test seam, so parallel tests saw each other's frames and
 `secretsAndTheirRepliesAreNeverRecorded` failed at random. Those tests live in the `.serialized`
 `VaultRecordingTests` suite.
 

@@ -186,7 +186,7 @@ const streaming = (text: string): TranscriptItem => ({ id: -1, content: { kind: 
 export function InboxBadge({ count }: { count: number }) {
   if (count <= 0) return null
   return (
-    <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-new-line px-1 text-[10px] font-semibold text-on-color tabular-nums">
+    <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-new-pill px-1 text-[10px] font-semibold text-primary-foreground tabular-nums">
       {count > 99 ? '99+' : count}
     </span>
   )

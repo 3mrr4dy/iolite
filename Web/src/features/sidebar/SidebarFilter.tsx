@@ -102,7 +102,7 @@ export function UnreadPill({ jump, compact, onClick }: { jump: UnreadJump; compa
       onClick={onClick}
       aria-label={unreadJumpSpeech(jump)}
       aria-description="Scrolls to it"
-      className="pointer-events-auto inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full bg-new-line px-2.5 text-[12px] font-medium text-on-color shadow-[0_2px_6px_rgb(0_0_0/0.15)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pointer-events-auto relative inline-flex h-[26px] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[9px] cursor-pointer items-center gap-1 rounded-full bg-new-pill px-2.5 text-[12px] font-medium text-primary-foreground shadow-[0_2px_6px_rgb(0_0_0/0.15)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <Arrow className="size-3" strokeWidth={2.5} aria-hidden="true" />
       {compact ? jump.count : `${jump.count} unread`}

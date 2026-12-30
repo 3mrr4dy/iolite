@@ -3,6 +3,7 @@
  * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words`, TranscriptWindow.swift and
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
+import { macAction } from '@/features/thread/macActivity'
 import type { BotExchange } from '@/model/chat/botTalk'
 import { parseHelperReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
@@ -11,6 +12,8 @@ import type { ThreadState } from '@/model/chat/threadState'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
 import { doing, stepTarget } from '@/features/thread/activitySummary'
+import { nowDoing } from '@/features/thread/liveActivity'
+import { toldSteps } from '@/features/thread/usedTools'
 import { audioPaths, messageBlocks } from '@/features/thread/markdownBlocks'
 import { fileKind } from '@/features/files/fileKind'
 import type { TurnWork } from '@/features/thread/turnWork'
@@ -181,6 +184,13 @@ export function workingWords(state: ActivitySnapshot, showsTools = false): Worki
   return since === undefined ? words : { ...words, since }
 }
 
+/** The running turn's steps since the Bot last said something, for the Simple view, which has no line of its own for them. `null` when none is worth telling. */
+export function unspokenSteps(items: readonly TranscriptItem[], start: number): readonly ToolStep[] | null {
+  const spoke = items.findLastIndex(({ content }) => content.kind === 'assistant')
+  const steps = items.slice(Math.max(start, spoke + 1)).flatMap(({ content }) => (content.kind === 'activity' ? content.steps : []))
+  return toldSteps(steps).length > 0 ? steps : null
+}
+
 /** Independent tools can finish out of order, with a steer, notice or progress
  * event between them. Only inspect the current turn, never older history. */
 function workingActivity(state: ActivitySnapshot, showsTools: boolean): WorkingWords {
@@ -190,19 +200,28 @@ function workingActivity(state: ActivitySnapshot, showsTools: boolean): WorkingW
   let count = 0
   let step: ToolStep | undefined
   let calls = 0
+  let runningOnMac = 0
+  let lastOnMac = false
   for (let i = items.length - 1; i >= start; i--) {
     const part = items[i].content
     if (part.kind !== 'activity') continue
     for (let j = part.steps.length - 1; j >= 0; j--) {
+      if (!calls) lastOnMac = !!macAction(part.steps[j].name)
       calls++
       if (part.steps[j].state !== 'running') continue
+      if (macAction(part.steps[j].name)) runningOnMac++
       count++
       step ??= part.steps[j]
     }
   }
+  if (count > 1 && count === runningOnMac) return { text: `Running ${count} Mac actions…` }
   if (count > 1) return { text: `Running ${count} tools…`, ...(showsTools && step && { target: doing(step.name) }) }
   if (step && showsTools) return { text: doing(step.name), target: stepTarget(step), progress: step.progress }
-  if (step) return { text: `${doing(step.name)}…` }
+  if (step) {
+    // A tool's own message can hold a path or a command; a percentage can't.
+    const percent = step.progress && /^\d{1,3}%$/.test(step.progress) ? step.progress : undefined
+    return { text: `${nowDoing(step.name)}…`, ...(percent && { progress: percent }) }
+  }
   if (state.draft !== '') return { text: typingWords }
   const helpers = live.helpers?.filter(helper => helper.status === 'running').length ?? 0
   if (helpers) return { text: helpers === 1 ? '1 helper working…' : `${helpers} helpers working…` }
@@ -212,7 +231,7 @@ function workingActivity(state: ActivitySnapshot, showsTools: boolean): WorkingW
   if (todos?.some(todo => todo.status === 'active')) {
     return { text: 'Working…', progress: `${todos.filter(todo => todo.status === 'done').length} of ${todos.length} done` }
   }
-  if (calls) return { text: 'Reviewing results…' }
+  if (calls) return { text: lastOnMac ? 'Reviewing Mac results…' : 'Reviewing results…' }
   return { text: thinkingWords }
 }
 

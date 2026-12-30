@@ -58,7 +58,7 @@
                 }
             } else if !key.isWatching {
                 Text(
-                    "Input Monitoring is on. Quit and reopen Usual Bot to use the key."
+                    "Input Monitoring is on. Quit and reopen iolite to use the key."
                 )
                 .foregroundStyle(Theme.danger)
             }
@@ -68,7 +68,7 @@
             guard let chosen = key.key else {
                 return String(
                     localized:
-                        "Hold a key in any app to talk to a Bot; let go to send. Usual Bot watches only that key, and the mic is on only while you hold it."
+                        "Hold a key in any app to talk to a Bot; let go to send. iolite watches only that key, and the mic is on only while you hold it."
                 )
             }
             var text = String(

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Load earlier messages, at the top of what's built: a hairline across the column with a small
 /// pill in its middle. The pill hugs its label; the hit area is the taller row across the pill.
+/// On iPhone it's words alone, where the conversation goes on above.
 struct LoadEarlierMessagesButton: View {
     var loading: Bool
     var action: () -> Void
@@ -27,7 +28,7 @@ struct LoadEarlierMessagesButton: View {
 
     private var labelSize: CGFloat {
         #if os(iOS)
-            13
+            15
         #else
             11
         #endif
@@ -43,7 +44,9 @@ struct LoadEarlierMessagesButton: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            hairline
+            #if os(macOS)
+                hairline
+            #endif
             Button(action: action) {
                 pill.accessibilityHidden(true)
             }
@@ -52,7 +55,9 @@ struct LoadEarlierMessagesButton: View {
             .allowsHitTesting(!loading)
             .accessibilityLabel(Text(loading ? "Loading earlier messages" : "Load earlier messages"))
             .accessibilityAddTraits(.isButton)
-            hairline
+            #if os(macOS)
+                hairline
+            #endif
         }
         .frame(maxWidth: .infinity)
     }
@@ -76,9 +81,9 @@ struct LoadEarlierMessagesButton: View {
         .accessibilityHidden(true)
         .padding(.horizontal, 12)
         .zoomedFrame(minHeight: Self.pillHeight)
-        .background(Theme.bubble, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
         #if os(macOS)
+            .background(Theme.bubble, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
             .hoverHighlight(in: Capsule())
         #endif
         .zoomedFrame(minHeight: Self.hitHeight)
@@ -98,7 +103,11 @@ struct LoadEarlierMessagesButton: View {
                 .lineLimit(1)
                 .fixedSize()
         }
-        .foregroundStyle(Theme.ink)
+        #if os(macOS)
+            .foregroundStyle(Theme.ink)
+        #else
+            .foregroundStyle(Theme.secondaryInk)
+        #endif
     }
 }
 

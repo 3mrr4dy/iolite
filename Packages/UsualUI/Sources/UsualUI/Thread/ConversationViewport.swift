@@ -145,6 +145,7 @@ struct ConversationScrollState {
         guard viewport.isUsable else { return nil }
         let previous = self.viewport
         self.viewport = viewport
+        if isScrollingByHand, viewport.offset < -8 { pulledPastTop = true }
         #if os(macOS)
             if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
         #endif
@@ -351,15 +352,40 @@ struct ConversationScrollState {
         return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
-    /// Scrolling never asks for earlier rows: those come from the Load earlier messages button.
+    /// A scroll under way never asks for earlier rows: they come at rest (`takeEarlierAsk`), or
+    /// from the Load earlier messages button.
     var nearsTop: Bool { false }
+
+    /// iPhone: a scroll up by hand that comes to rest within a screen of the top of what's built
+    /// asks for one more lot. Only the hand's own scroll asks, once each: the rows it brings move
+    /// the offset without a gesture, so a lot never asks for the next.
+    var prefetchesEarlier = ComposerBar.onPhone
+    /// Where the scroll by hand under way began.
+    private var handFrom: CGFloat?
+    /// It was pulled past the top of what's built.
+    private var pulledPastTop = false
+    private var asksForEarlier = false
+
+    /// Whether that scroll wants a lot above. Taken once.
+    mutating func takeEarlierAsk() -> Bool {
+        defer { asksForEarlier = false }
+        return asksForEarlier
+    }
+
+    /// The hand's scroll just ended, and what it asked the view to move is known.
+    private func wantsEarlier(from start: CGFloat?) -> Bool {
+        guard prefetchesEarlier, let start, let viewport, !followsEnd else { return false }
+        // Not over a lot, or a move, that hasn't landed: it would be measured from the wrong place.
+        guard heightBeforeAbove == nil, movingAbove == nil else { return false }
+        return viewport.offset < viewport.height && (viewport.offset < start - 8 || pulledPastTop)
+    }
 
     /// Rows above may be built only at rest. A finger down or a coasting scroll holds them;
     /// inserting then would move the content under the scroll, even with no offset correction.
     var mayAddEarlier: Bool { !isScrollingByHand }
 
     /// No background fill: at rest at the bottom a chat keeps its opening page. Rows above
-    /// come only from Load earlier messages. Filling to 150 here built hundreds of rows and
+    /// come only when asked for (`TranscriptWindow.press`). Filling to 150 here built hundreds of rows and
     /// re-ran their bodies on every change (0.14.0).
     var mayFillEarlier: Bool { false }
 
@@ -478,6 +504,17 @@ struct ConversationScrollState {
             gliding = nil
             return correction
         }
+        if scrolling, !wasScrolling {
+            handFrom = viewport?.offset
+            pulledPastTop = false
+            asksForEarlier = false
+        }
+        defer {
+            if wasScrolling, !scrolling {
+                asksForEarlier = wantsEarlier(from: handFrom)
+                handFrom = nil
+            }
+        }
         isScrollingByHand = scrolling
         // A finger takes the conversation from a glide under way.
         if scrolling {
@@ -568,7 +605,18 @@ struct ConversationScrollState {
     }
 
     /// A gesture's final phase can be lost when the app stops being active.
-    mutating func resume() -> CGFloat? { scrollingByHand(false) }
+    mutating func resume() -> CGFloat? {
+        defer { asksForEarlier = false }
+        return scrollingByHand(false)
+    }
+
+    /// You asked for the start of a message: the chat stops following its end, as when you scroll
+    /// away from it.
+    mutating func readFromStart() {
+        opening.touched()
+        followsEnd = false
+        gliding = nil
+    }
 
     /// The conversation changed at its end. A change that came with a new load is history, not news,
     /// and neither is a `quietly` one, such as a call's line: followed to, never "New messages".

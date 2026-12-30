@@ -4,7 +4,7 @@
  * same place while what's beside it changes, and the steps so far open under it.
  */
 import { ChevronRight } from 'lucide-react'
-import { createContext, type CSSProperties, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, type CSSProperties, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import type { Contact } from '@/model/contact'
 import { shownSeconds, spokenSeconds } from '@/model/chat/replyTime'
@@ -13,7 +13,10 @@ import { textDirection } from '@/lib/bidi'
 import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/features/shell/navigation'
 import { leaveCapsule } from '@/features/thread/arrivalMotion'
+import { glideCapsule } from '@/features/thread/capsuleGlide'
+import { LiveSteps } from '@/features/thread/LiveSteps'
 import { StepList, useOpenedRun } from '@/features/thread/StepLines'
+import { toldSteps } from '@/features/thread/usedTools'
 import { thinkingWords, typingWords, stoppingWords, reconnectingWords, type WorkingWords } from '@/features/thread/transcriptRows'
 import '@/features/thread/activity.css'
 
@@ -54,14 +57,17 @@ export function useSteadyWords(words: WorkingWords): WorkingWords {
 }
 
 /** The words, each new ones coming in as the ones before go. */
-function Words({ words }: { words: WorkingWords }) {
+function Words({ words, reduced }: { words: WorkingWords; reduced: boolean }) {
   const shown = useSteadyWords(words)
   // Counts what it's doing, not its progress or a line still being written.
   const [turn, setTurn] = useState({ words: shown, count: 0, before: null as WorkingWords | null })
   if (turn.words !== shown) setTurn(goesOn(turn.words, shown) ? { ...turn, words: shown } : { words: shown, count: turn.count + 1, before: turn.words })
   const { before, count } = turn
+  // The words change after a pause of their own, when nothing around them does.
+  const line = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => glideCapsule(line.current, reduced), [count, reduced])
   return (
-    <span dir="ltr" className="relative flex min-w-0">
+    <span ref={line} dir="ltr" className="relative flex min-w-0">
       {before && (
         <span key={`${count}-before`} aria-hidden="true" className="activity-words-out absolute inset-0 truncate">
           <Phrase words={before} />
@@ -77,9 +83,9 @@ function Words({ words }: { words: WorkingWords }) {
 function Phrase({ words }: { words: WorkingWords }) {
   return (
     <>
-      <bdi dir={textDirection(words.text)}>{words.text}</bdi>
+      <bdi dir={textDirection(words.text)} className="activity-label">{words.text}</bdi>
       {words.target && (
-        <bdi dir={textDirection(words.target)} className="ms-1.5 text-secondary-ink">
+        <bdi dir={textDirection(words.target)} className="activity-target ms-1.5 text-secondary-ink">
           {words.target}
         </bdi>
       )}
@@ -114,11 +120,13 @@ export function WorkingRow({ words, still = false, usingTools = false }: { words
   const waiting = words.text === thinkingWords
   const typing = words.text === typingWords
   const expression = words.text === reconnectingWords ? 'disconnected'
-    : words.text === stoppingWords ? 'stopped'
+    : words.text === stoppingWords ? 'stopping'
     : bot?.activity === 'needsYou' ? 'needs-approval' : usingTools ? 'working' : 'thinking'
   const elapsed = useReplyElapsed(still ? null : words.since ?? null)
+  const row = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => glideCapsule(row.current, reduced))
   return (
-    <span dir="ltr" className="working-row flex h-7 min-w-0 items-center gap-2 text-[13px] text-secondary-ink" data-phase={waiting ? 'waiting' : typing ? 'typing' : 'activity'} data-moving={(!still && !reduced) || undefined}>
+    <span ref={row} dir="ltr" data-tone={expression} className="working-row flex h-7 min-w-0 items-center gap-2 text-[13px] text-secondary-ink" data-phase={waiting ? 'waiting' : typing ? 'typing' : 'activity'} data-moving={(!still && !reduced) || undefined}>
       {bot ? <AgentAvatar contact={{ ...bot, activity: still || reduced ? 'idle' : 'working' }} ioState={expression} size={26} showsStatus={false} className="reply-face" />
         : session && <SessionMark />}
       {!session && (waiting || typing) ? (
@@ -130,10 +138,10 @@ export function WorkingRow({ words, still = false, usingTools = false }: { words
             </>
           ) : <span className="reply-typing text-[15px] leading-[22px]">{typingWords}</span>}
         </span>
-      ) : <Words words={words} />}
+      ) : <Words words={words} reduced={reduced} />}
       {elapsed && (
         // Not part of the status: a screen reader would say every second.
-        <span role="timer" dir="ltr" aria-label={elapsed.spoken} className="shrink-0 text-secondary-ink tabular-nums">
+        <span role="timer" dir="ltr" title="Total reply time" aria-label={`Total reply time, ${elapsed.spoken}`} className="working-time shrink-0 text-secondary-ink tabular-nums">
           {elapsed.text}
         </span>
       )}
@@ -141,15 +149,40 @@ export function WorkingRow({ words, still = false, usingTools = false }: { words
   )
 }
 
+// The local app exposes only an ephemeral cancellation token, never the command or its output.
+// Stop Reply remains a separate action. A stale click cannot cancel the next command.
+function StopMacCommand() {
+  const [token, setToken] = useState<string>()
+  useEffect(() => {
+    const read = () => setToken(document.documentElement.dataset.macCommand)
+    document.addEventListener('iolite:command', read)
+    read()
+    return () => document.removeEventListener('iolite:command', read)
+  }, [])
+  const button = useRef<HTMLButtonElement>(null)
+  const reduced = useReducedMotion()
+  useLayoutEffect(() => glideCapsule(button.current, reduced), [token, reduced])
+  if (!token) return null
+  return (
+    <button ref={button} type="button" aria-label="Stop command" data-stop-command={token} title="Stop just this command on your Mac"
+      className="relative z-10 inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-xs font-medium text-primary hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="size-2 rounded-[2px] bg-current" aria-hidden="true" />
+      <span>Stop<span className="stop-what"> command</span></span>
+    </button>
+  )
+}
+
 /**
  * The waiting line of a chat's running turn. `steps`: the tools used since the Bot last said something,
- * which open under it. A Bot's line is a small bubble, as tall as one line of a message and where the
+ * which open under it; `simple` names them and nothing more. A Bot's line is a small bubble, as tall as one line of a message and where the
  * message will be: the finished reply opens out of it (`arrivalMotion.ts`). This is app UI and stays
  * on the left. The question, response and dynamic tool targets have their own direction.
  */
-export function WorkingLine({ words, steps, agentName, still }: { words: WorkingWords; steps: readonly ToolStep[] | null; agentName: string; still: boolean }) {
+export function WorkingLine({ words, steps, simple = false, agentName, still }: { words: WorkingWords; steps: readonly ToolStep[] | null; simple?: boolean; agentName: string; still: boolean }) {
   const [opened, setOpened] = useOpenedRun(steps)
   const open = opened && steps !== null
+  const count = !steps ? 0 : simple ? toldSteps(steps).length : steps.length
+  const listId = useId()
   const capsule = botOf(useContext(ChatContactContext)) !== null
   const head = useRef<HTMLDivElement>(null)
   // On its way out, while it can still be measured.
@@ -173,21 +206,24 @@ export function WorkingLine({ words, steps, agentName, still }: { words: Working
         <WorkingRow words={words} still={still} usingTools={steps?.some(step => step.state === 'running')} />
         {steps && (
           <>
+            {count > 1 && <span aria-hidden="true" className="activity-count shrink-0 text-[11.5px] text-secondary-ink tabular-nums">{count}</span>}
             <ChevronRight aria-hidden="true" className="activity-chevron size-3 shrink-0 text-secondary-ink opacity-70" />
             <button
               type="button"
               aria-expanded={open}
-              aria-label={`${agentName}’s steps so far, ${steps.length}`}
+              aria-controls={open ? listId : undefined}
+              aria-label={`${agentName}’s steps so far, ${count}`}
               onClick={() => setOpened(!open)}
               className={cn('absolute inset-0 cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:-inset-y-2', capsule ? 'rounded-bubble' : 'rounded-lg')}
             />
           </>
         )}
+        {steps?.some(step => step.state === 'running' && (step.name === 'mac_run' || step.name === 'request_mac_action')) && <StopMacCommand />}
       </div>
       {open && (
         // The steps read as they do in the finished turn's line.
-        <div dir="ltr" className="activity-rows flex min-w-0 flex-col py-0.5 ps-3.5">
-          <StepList steps={steps} />
+        <div id={listId} dir="ltr" className={cn('flex min-w-0 flex-col', capsule ? 'activity-panel bubble-incoming w-fit max-w-full min-w-[min(240px,100%)] rounded-bubble bg-bubble p-1.5' : 'activity-rows py-0.5 ps-3.5')}>
+          {simple ? <LiveSteps steps={steps} /> : <StepList steps={steps} />}
         </div>
       )}
     </div>
@@ -197,7 +233,7 @@ export function WorkingLine({ words, steps, agentName, still }: { words: Working
 /** Seconds before the time shows: one starting at 0 reads as a stalled clock. */
 const firstShown = 5
 
-/** How long the running reply has gone, after the working words: "· 25s". */
+/** How long the running reply has gone, after the working words: "25s". */
 export function useReplyElapsed(since: number | null): { text: string; spoken: string } | null {
   const [, tick] = useState(0)
   useEffect(() => {
@@ -218,5 +254,5 @@ export function useReplyElapsed(since: number | null): { text: string; spoken: s
   if (seconds < firstShown) return null
   // A whole minute keeps its seconds, so the line doesn't shrink for one of them.
   const whole = seconds % 60 === 0 && seconds < 3600 ? ' 0s' : ''
-  return { text: `· ${shownSeconds(seconds)}${whole}`, spoken: spokenSeconds(seconds) }
+  return { text: `${shownSeconds(seconds)}${whole}`, spoken: spokenSeconds(seconds) }
 }

@@ -9,8 +9,8 @@ enum FirstRunLinks {
     static let hermesGuide = URL(string: "https://hermes-agent.nousresearch.com/docs/getting-started/installation")!
     /// Nous Portal, where a Hermes Cloud machine's address is.
     static let nousPortal = URL(string: "https://portal.nousresearch.com/")!
-    /// Usual Bot for the Mac: the public TestFlight beta, which the README links to.
-    static let macApp = URL(string: "https://testflight.apple.com/join/y1wPqfUH")!
+    /// iolite for the Mac: how to build and install it. The upstream TestFlight beta is another app.
+    static let macApp = URL(string: "https://github.com/3mrr4dy/iolite/tree/main/Desktop")!
     /// Hermes's installer for Terminal.
     static let installCommand = "curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash"
 }
@@ -35,7 +35,7 @@ struct FirstRunHeading: View {
                 .padding(.bottom, 12)
             }
             if showsMark {
-                HermesMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
+                IoMark().zoomedFrame(width: 96, height: 96).padding(.bottom, 18)
             }
             title
                 .scaledFont(size: 22, weight: .semibold)

@@ -152,7 +152,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Usual Bot";
+				INFOPLIST_KEY_CFBundleDisplayName = iolite;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos to send to a Bot, and scan a gateway's setup code.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate messages to your Bots, and record voice notes and videos to send them.";
@@ -180,7 +180,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Usual Bot";
+				INFOPLIST_KEY_CFBundleDisplayName = iolite;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos to send to a Bot, and scan a gateway's setup code.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Dictate messages to your Bots, and record voice notes and videos to send them.";

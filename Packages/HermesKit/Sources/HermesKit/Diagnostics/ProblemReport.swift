@@ -31,7 +31,7 @@ public struct ProblemReport: Equatable, Sendable {
     public var minutes: Int
 
     /// Where the repository takes issues. A link the app already shows (Help, About).
-    public static let issuesURL = URL(string: "https://github.com/usual-labs/usual-bot/issues/new")!
+    public static let issuesURL = URL(string: "https://github.com/3mrr4dy/iolite/issues/new")!
     /// Browsers and GitHub turn away longer links.
     static let issueURLLimit = 7000
 
@@ -42,7 +42,7 @@ public struct ProblemReport: Equatable, Sendable {
         sections.append(
             Section(
                 title: String(localized: "App"),
-                lines: [String(localized: "Usual Bot \(appVersion) (\(build))"), system, device]))
+                lines: [String(localized: "iolite \(appVersion) (\(build))"), system, device]))
         if let gateway { sections.append(Section(title: String(localized: "Gateway"), lines: gateway)) }
         sections.append(Section(title: String(localized: "Connection"), lines: [connection]))
         sections.append(
@@ -98,7 +98,7 @@ public struct ProblemReport: Equatable, Sendable {
         }
         let paste = String(
             localized:
-                "The report was too long for a link. Usual Bot copied it: paste it here, and read it before you submit."
+                "The report was too long for a link. iolite copied it: paste it here, and read it before you submit."
         )
         return Issue(url: Self.issueURL(title: title, body: paste) ?? Self.issuesURL, carriesReport: false)
     }

@@ -140,7 +140,7 @@ struct ProblemReportTests {
         let issue = report(events: many).issue(whatHappened: "Slow.")
         #expect(issue.carriesReport)
         #expect(issue.url.absoluteString.count <= ProblemReport.issueURLLimit)
-        #expect(issue.url.absoluteString.hasPrefix("https://github.com/usual-labs/usual-bot/issues/new?"))
+        #expect(issue.url.absoluteString.hasPrefix("https://github.com/3mrr4dy/iolite/issues/new?"))
         // The newest stays.
         #expect(issue.url.absoluteString.contains("ms%3D399"))
     }

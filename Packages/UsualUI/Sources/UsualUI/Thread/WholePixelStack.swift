@@ -162,11 +162,17 @@ final class RowAnchor: Sendable {
         #endif
     }
 
+    /// Who hears of something. A closure kept bare in a `Mutex` is wrapped once more each time it's
+    /// read, and each call then goes that much deeper into the stack.
+    private struct Listener: Sendable {
+        let tell: @Sendable () -> Void
+    }
+
     private let placed = Mutex(Placed())
     /// Told when a layout made a `Landing`.
-    private let told = Mutex<(@Sendable () -> Void)?>(nil)
+    private let told = Mutex<Listener?>(nil)
     /// Told when the stack was offered another width while rows were held at theirs.
-    private let columnChanged = Mutex<(@Sendable () -> Void)?>(nil)
+    private let columnChanged = Mutex<Listener?>(nil)
 
     /// The opening's own load (`ConversationOpening`): the row its first layout puts `margin`
     /// below the top of what's in sight, without moving the scroll view.
@@ -265,7 +271,7 @@ final class RowAnchor: Sendable {
     }
 
     /// `tell` hears of each `Landing` as it's made, maybe off the main thread.
-    func onLanding(_ tell: @escaping @Sendable () -> Void) { told.withLock { $0 = tell } }
+    func onLanding(_ tell: @escaping @Sendable () -> Void) { told.withLock { $0 = Listener(tell: tell) } }
 
     /// Where the first of these rows goes, given how far below it each one is. Rows are told
     /// apart by `rows`, `nil` for one that's never the row held.
@@ -325,8 +331,8 @@ final class RowAnchor: Sendable {
             }
             return (resolved.top, resolved.landed != nil, column)
         }
-        if landed, let tell = told.withLock({ $0 }) { tell() }
-        if column, let tell = columnChanged.withLock({ $0 }) { tell() }
+        if landed, let listener = told.withLock({ $0 }) { listener.tell() }
+        if column, let listener = columnChanged.withLock({ $0 }) { listener.tell() }
         return top
     }
 
@@ -430,7 +436,9 @@ final class RowAnchor: Sendable {
 
     /// `tell` hears when the stack is offered another width while rows are held at theirs,
     /// maybe off the main thread, in a layout.
-    func onColumnChange(_ tell: @escaping @Sendable () -> Void) { columnChanged.withLock { $0 = tell } }
+    func onColumnChange(_ tell: @escaping @Sendable () -> Void) {
+        columnChanged.withLock { $0 = Listener(tell: tell) }
+    }
 
     /// What's in sight: the scroll view's word, or where it was last seen. A conversation never
     /// scrolled counts as at its end.

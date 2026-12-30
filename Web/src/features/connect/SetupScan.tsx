@@ -62,7 +62,7 @@ export function SetupScanButton({ app, prominent = false }: { app: AppModel; pro
         <QrCode aria-hidden="true" />
         Scan Code
       </Button>
-      {prominent && <p className="text-center text-[13px] text-secondary-ink">On your Mac: Usual Bot › Add iPhone</p>}
+      {prominent && <p className="text-center text-[13px] text-secondary-ink">On your Mac: Settings › Gateway › Add iPhone</p>}
       <ScannerDialog
         open={scanning}
         onOpenChange={setScanning}
@@ -72,7 +72,7 @@ export function SetupScanButton({ app, prominent = false }: { app: AppModel; pro
         }}
         picture={(payloads) => {
           setScanning(false)
-          if (payloads === null) setups.showProblem('Usual Bot couldn’t open that picture.')
+          if (payloads === null) setups.showProblem('iolite couldn’t open that picture.')
           else setups.offerFirst(payloads)
         }}
       />
@@ -135,8 +135,8 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
         setProblem(
           denied
-            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera in your browser’s settings for this site to scan a code, or type the address instead.' }
-            : { title: 'The Camera Isn’t Available', text: 'This browser doesn’t let Usual Bot use a camera right now. Type the address instead, or read the code from a picture.' }
+            ? { title: 'iolite Can’t Use the Camera', text: 'Allow the camera in your browser’s settings for this site to scan a code, or type the address instead.' }
+            : { title: 'The Camera Isn’t Available', text: 'This browser doesn’t let iolite use a camera right now. Type the address instead, or read the code from a picture.' }
         )
       })
     return () => {
@@ -151,7 +151,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
       <DialogContent className="bg-floating shadow-float sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{problem?.title ?? 'Scan a Setup Code'}</DialogTitle>
-          <DialogDescription>{problem?.text ?? 'Point the camera at the code from Usual Bot › Add iPhone on your Mac.'}</DialogDescription>
+          <DialogDescription>{problem?.text ?? 'On your Mac, open Settings › Gateway › Add iPhone and point the camera at the code.'}</DialogDescription>
         </DialogHeader>
         {!problem && (
           <div className="relative overflow-hidden rounded-xl bg-black">

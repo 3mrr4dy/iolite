@@ -1,3 +1,4 @@
+import { desktop } from '@/desktop'
 /**
  * What Settings' search finds: each setting by the name its page shows, with other words for it,
  * Arabic ones too. `section` is the heading on the page to scroll to. Activity has its own page
@@ -19,8 +20,16 @@ export interface SettingsEntry {
   needs?: 'gateway' | 'realGateway'
 }
 
+const macEntries: SettingsEntry[] = [
+  { title: 'Mac access', page: 'mac-access', words: 'mac computer use background foreground التحكم في الخلفية المقدمة actions permissions accessibility screen recording window screenshot mouse keyboard project folder account commands terminal SSH files approvals allow deny review الماك الجهاز صلاحيات أذونات تنفيذ أوامر ملفات سماح الموافقات' },
+  { title: 'Quick Message shortcut', page: 'general', section: 'Quick Message', words: 'hotkey keyboard space اختصار لوحة المفاتيح رسالة سريعة' },
+  { title: 'Sign in to Hermes', page: 'gateway', section: 'Hermes sign-in', words: 'login account تسجيل الدخول هيرمس الحساب' }
+]
+
 export const settingsEntries: SettingsEntry[] = [
+  ...(desktop ? macEntries : []),
   { title: 'Simple or Advanced view', page: 'general', section: 'View', words: 'mode tools steps tokens عرض بسيط متقدم' },
+  { title: 'Connect Phone by QR', page: 'general', section: 'Your phone', words: 'mobile iphone android scan camera code link tailscale another device ربط الهاتف الجوال الموبايل رمز مسح الكاميرا' },
   { title: 'Theme', page: 'general', section: 'Appearance', words: 'dark light system colour color المظهر داكن ليلي فاتح' },
   { title: 'Reduce motion', page: 'general', section: 'Appearance', words: 'animation accessibility تقليل الحركة' },
   { title: 'Wider reading column', page: 'general', section: 'Sessions', words: 'width layout عرض الجلسات', wideOnly: true },
@@ -54,7 +63,7 @@ export const settingsEntries: SettingsEntry[] = [
   { title: 'Bot profile and instructions', page: 'bots', words: 'instructions thinking context edit routines vault allowed machine تعليمات ملف' },
   { title: 'Usage', page: 'usage', words: 'tokens cost limits plan subscription quota استخدام استهلاك تكلفة توكن حدود الخطة اشتراك رصيد' },
   { title: 'Activity', page: 'activity', words: 'work tasks jobs approvals running waiting failed history scheduled نشاط مهام جارية موافقات فشل سجل مجدولة', needs: 'gateway' },
-  { title: 'Usual Bot plugin', page: 'plugins', words: 'install update إضافة تثبيت تحديث' },
+  { title: 'iolite plugin', page: 'plugins', words: 'install update إضافة تثبيت تحديث' },
   { title: 'Bot’s Browser and Computer', page: 'plugins', words: 'browse screen desktop متصفح حاسوب' }
 ]
 

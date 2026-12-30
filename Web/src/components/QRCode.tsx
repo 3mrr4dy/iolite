@@ -4,6 +4,7 @@
  * first needed.
  */
 import { useEffect, useState } from 'react'
+import { cn } from '@/lib/utils'
 
 /** `text` as a QR code's image address; `null` while drawing, `'failed'` when it couldn't be. */
 export function useQRCode(text: string): string | null | 'failed' {
@@ -24,13 +25,13 @@ export function useQRCode(text: string): string | null | 'failed' {
   return image
 }
 
-/** The code on a white card, or `failed`'s words when it couldn't be drawn. */
-export function QRCode({ text, label, failed }: { text: string; label: string; failed: string }) {
+/** The code on a white card, or `failed`'s words when it couldn't be drawn. `large` is for a phone held at arm's length, with the full quiet zone. */
+export function QRCode({ text, label, failed, large = false }: { text: string; label: string; failed: string; large?: boolean }) {
   const image = useQRCode(text)
   if (image === 'failed') return <p className="text-center text-[13px] text-secondary-ink">{failed}</p>
   return (
-    <div className="grid size-[188px] place-items-center rounded-xl bg-white p-3.5">
-      {image && <img src={image} alt={label} className="size-40 [image-rendering:pixelated]" />}
+    <div className={cn('grid place-items-center rounded-xl bg-white', large ? 'size-[232px] p-7' : 'size-[188px] p-3.5')}>
+      {image && <img src={image} alt={label} className={cn('[image-rendering:pixelated]', large ? 'size-44' : 'size-40')} />}
     </div>
   )
 }

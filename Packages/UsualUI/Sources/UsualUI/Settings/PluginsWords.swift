@@ -74,7 +74,7 @@ enum PluginRequests {
         var parts = [
             String(
                 localized:
-                    "Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. It's the \(folder) folder of \(repository) on GitHub."
+                    "Install the iolite plugin into every Bot on this Hermes, then check that it loaded in each one. It's the \(folder) folder of \(repository) on GitHub."
             )
         ]
         if let error = error?.trimmingCharacters(in: .whitespacesAndNewlines), !error.isEmpty {
@@ -92,7 +92,7 @@ enum PluginRequests {
             goal.append(
                 String(
                     localized:
-                        "Set up Usual Bot's browser view for \(list(on)): they should browse with my real browser profile, signed in as me, with no window."
+                        "Set up iolite's browser view for \(list(on)): they should browse with my real browser profile, signed in as me, with no window."
                 ))
         }
         if !off.isEmpty {

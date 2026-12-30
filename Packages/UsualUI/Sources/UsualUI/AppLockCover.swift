@@ -12,7 +12,7 @@ public struct AppLockCover: View {
 
     public var body: some View {
         VStack(spacing: 28) {
-            HermesMark()
+            IoMark()
                 .zoomedFrame(width: 120, height: 120)
             // Only while locked: the app switcher's cover over an open app has nothing to unlock.
             if lock.isLocked {
@@ -35,7 +35,7 @@ public struct AppLockCover: View {
         .ignoresSafeArea()
         .tint(Theme.ink)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(lock.isLocked ? Text("Usual Bot is locked. Unlock") : Text("Usual Bot"))
+        .accessibilityLabel(lock.isLocked ? Text("iolite is locked. Unlock") : Text("iolite"))
         .accessibilityHint(lock.isLocked && !lock.canAsk ? Text(Self.noPasscode) : Text(verbatim: ""))
         .accessibilityAddTraits(lock.isLocked ? .isButton : [])
         .accessibilityAction {

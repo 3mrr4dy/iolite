@@ -1,5 +1,6 @@
+import Foundation
+
 #if os(macOS)
-    import Foundation
 
     /// What Settings' search finds: each setting by the name its page shows, with other words for it,
     /// Arabic ones too, as on the web (`settingsIndex.ts`).
@@ -58,7 +59,7 @@
                 title: "Push to Talk", page: .general, group: .pushToTalk,
                 words: "hold microphone key voice read aloud تحدث ميكروفون"),
             .init(
-                title: "About Usual Bot", page: .general, group: .about,
+                title: "About iolite", page: .general, group: .about,
                 words: "version update guide source licenses report problem help حول إصدار تحديث مساعدة"),
             .init(
                 title: "Alerts", page: .notifications, group: .alerts,
@@ -96,7 +97,7 @@
                 title: "Connection and sign-in", page: .gateway, group: .connection,
                 words: "status address name iphone sign out account اتصال تسجيل الخروج", needs: .gateway),
             .init(
-                title: "Usual Bot plugin", page: .plugins, words: "plugins add-ons install update إضافة تثبيت تحديث",
+                title: "iolite plugin", page: .plugins, words: "plugins add-ons install update إضافة تثبيت تحديث",
                 needs: .gateway),
             .init(
                 title: "Bot's Browser and Computer", page: .plugins,
@@ -124,36 +125,37 @@
         }
     }
 
-    enum SettingsSearch {
-        static func words(_ query: String) -> [String] {
-            fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
-        }
+#endif
 
-        /// Whether every folded word is in `text`, an Arabic one with or without its "the" (ال).
-        static func matches(_ words: [String], in text: String) -> Bool {
-            let text = fold(text)
-            return words.allSatisfy { word in
-                text.contains(word) || (word.hasPrefix("ال") && word.count >= 6 && text.contains(word.dropFirst(2)))
-            }
-        }
+enum SettingsSearch {
+    static func words(_ query: String) -> [String] {
+        fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+    }
 
-        /// Case, accents and vowel marks don't count, nor which alef, yaa or taa an Arabic word has.
-        static func fold(_ text: String) -> String {
-            let folded = text.folding(
-                options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-            var scalars = String.UnicodeScalarView()
-            for scalar in folded.unicodeScalars {
-                switch scalar {
-                case "\u{0622}", "\u{0623}", "\u{0625}", "\u{0671}": scalars.append("\u{0627}")
-                case "\u{0649}": scalars.append("\u{064A}")
-                case "\u{0629}": scalars.append("\u{0647}")
-                case "\u{064B}"..."\u{065F}", "\u{0670}", "\u{0640}": break
-                // A typed ’ finds a ' and the other way round.
-                case "\u{2019}": scalars.append("'")
-                default: scalars.append(scalar)
-                }
-            }
-            return String(scalars)
+    /// Whether every folded word is in `text`, an Arabic one with or without its "the" (ال).
+    static func matches(_ words: [String], in text: String) -> Bool {
+        let text = fold(text)
+        return words.allSatisfy { word in
+            text.contains(word) || (word.hasPrefix("ال") && word.count >= 6 && text.contains(word.dropFirst(2)))
         }
     }
-#endif
+
+    /// Case, accents and vowel marks don't count, nor which alef, yaa or taa an Arabic word has.
+    static func fold(_ text: String) -> String {
+        let folded = text.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+        var scalars = String.UnicodeScalarView()
+        for scalar in folded.unicodeScalars {
+            switch scalar {
+            case "\u{0622}", "\u{0623}", "\u{0625}", "\u{0671}": scalars.append("\u{0627}")
+            case "\u{0649}": scalars.append("\u{064A}")
+            case "\u{0629}": scalars.append("\u{0647}")
+            case "\u{064B}"..."\u{065F}", "\u{0670}", "\u{0640}": break
+            // A typed ’ finds a ' and the other way round.
+            case "\u{2019}": scalars.append("'")
+            default: scalars.append(scalar)
+            }
+        }
+        return String(scalars)
+    }
+}

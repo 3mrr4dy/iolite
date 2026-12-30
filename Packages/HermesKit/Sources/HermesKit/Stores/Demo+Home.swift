@@ -71,21 +71,42 @@
         }
 
         var threads: [Contact.ID: ChatThread] {
+            // Exercise the real bubble and Markdown renderers, including a short RTL line with spare room.
+            let arabic = ProcessInfo.processInfo.environment["USUALBOT_DEMO"] == "Arabic"
             let hermes = ChatThread.sample(
                 "default",
                 state: ThreadState(
-                    history: [
-                        HistoryMessage(
-                            role: "user", text: "It's getting cold. Put the heating back on the winter schedule.",
-                            timestamp: ago(5).timeIntervalSince1970),
-                        HistoryMessage(role: "tool", name: "home_assistant", context: "climate.set_schedule winter"),
-                        HistoryMessage(
-                            role: "assistant",
-                            text: """
-                                The heating's back on the **winter schedule**: 21° from 6:30 to 9:00 and from \
-                                17:00 to 22:30, and 16° overnight.
-                                """, timestamp: ago(3).timeIntervalSince1970),
-                    ], running: false))
+                    history: arabic
+                        ? [
+                            HistoryMessage(
+                                role: "user", text: "فين تفاصيل الاجتماع؟ محتاج أعرف المكان والميعاد قبل ما أخرج.",
+                                timestamp: ago(7).timeIntervalSince1970),
+                            HistoryMessage(
+                                role: "assistant",
+                                text:
+                                    "ده [رابط الاجتماع](https://example.com/meeting).\n\nMeeting room 3, second floor.",
+                                timestamp: ago(6).timeIntervalSince1970),
+                            HistoryMessage(role: "user", text: "أهلاً", timestamp: ago(5).timeIntervalSince1970),
+                            HistoryMessage(
+                                role: "assistant", text: "أهلاً بيك", timestamp: ago(4).timeIntervalSince1970),
+                            HistoryMessage(role: "user", text: "الساعة كام؟", timestamp: ago(3).timeIntervalSince1970),
+                            HistoryMessage(
+                                role: "assistant", text: "الموعد **بكرة** الساعة ٣ في Cairo.",
+                                timestamp: ago(2).timeIntervalSince1970),
+                        ]
+                        : [
+                            HistoryMessage(
+                                role: "user", text: "It's getting cold. Put the heating back on the winter schedule.",
+                                timestamp: ago(5).timeIntervalSince1970),
+                            HistoryMessage(
+                                role: "tool", name: "home_assistant", context: "climate.set_schedule winter"),
+                            HistoryMessage(
+                                role: "assistant",
+                                text: """
+                                    The heating's back on the **winter schedule**: 21° from 6:30 to 9:00 and from \
+                                    17:00 to 22:30, and 16° overnight.
+                                    """, timestamp: ago(3).timeIntervalSince1970),
+                        ], running: false))
             hermes.unreadCount = 1
             hermes.playsDemoReplies = true
             hermes.runningProcesses = [

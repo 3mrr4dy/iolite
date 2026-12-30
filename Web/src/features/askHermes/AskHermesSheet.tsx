@@ -90,7 +90,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   return (
     <SheetForm
       title="Ask Hermes"
-      description="A message to your main Bot, for setup Usual Bot has no screen for."
+      description="A message to your main Bot, for setup iolite has no screen for."
       back={isWriting && !opensOnMessage ? { label: 'Back to the list', perform: () => setWriting(false) } : null}
       cancel={close}
       action={isWriting ? { title: 'Send', enabled: canSend, perform: send } : null}
@@ -108,7 +108,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
             </li>
             <li className="flex items-start gap-2">
               <KeyRound aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'}
+              {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the iolite plugin, so keys go in a private card, not the chat.'}
             </li>
           </ul>
           {/* Settings › Plugins' own row, with its Install or Update. */}

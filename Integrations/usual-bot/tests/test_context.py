@@ -64,9 +64,10 @@ class ContextTests(PluginCase):
 
     def test_a_chat_told_the_earlier_text_gets_this_one(self):
         store.note_chat("s1")
-        old = [{"role": "user", "content": "hi", "api_content": "hi\n\n<usual-bot-context>\nThis chat is in Usual Bot"},
-               {"role": "user", "content": "and now?"}]
-        self.assertEqual(self.turn(history=old), {"context": context.TEXT})
+        for tag in ("<usual-bot-context>", '<usual-bot-context version="2">'):
+            old = [{"role": "user", "content": "hi", "api_content": f"hi\n\n{tag}\nThis chat is in Usual Bot"},
+                   {"role": "user", "content": "and now?"}]
+            self.assertEqual(self.turn(history=old), {"context": context.TEXT}, tag)
 
     def test_the_voice_line_never_counts_as_the_context(self):
         self.assertFalse(context.told([{"role": "user", "content": "hi", "api_content": "hi\n\n" + context.VOICE}]))
@@ -117,8 +118,8 @@ class ContextTests(PluginCase):
             self.assertIsNone(self.turn())
 
     def test_the_text_says_who_and_what_shows(self):
-        for words in ("Usual Bot", "isn't Hermes's official app", "Nous Research", "MEDIA:", "::preview",
-                      "also send it on a MEDIA: line"):
+        for words in ("This chat is in iolite", "based on Usual Bot by Usual Labs", "isn't Hermes's official app",
+                      "Nous Research", "MEDIA:", "::preview", "also send it on a MEDIA: line"):
             self.assertIn(words, context.TEXT)
         # Once per chat, so it can say more than the line sent every turn.
         self.assertLess(len(context.TEXT), 3000)

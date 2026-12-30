@@ -141,20 +141,7 @@ public struct WaitingRow: View {
 
     public var body: some View {
         #if os(iOS)
-            // A phone is too narrow for the buttons beside the text: they go under it.
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top, spacing: 12) {
-                    AgentAvatar(contact: row.avatar ?? row.contact, size: 32)
-                    text
-                    Spacer(minLength: 0)
-                }
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    buttons
-                }
-            }
-            .padding(12)
-            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
+            phoneRow
         #else
             HStack(spacing: 12) {
                 AgentAvatar(contact: row.avatar ?? row.contact, size: 28)
@@ -169,6 +156,43 @@ public struct WaitingRow: View {
             .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16))
         #endif
     }
+
+    #if os(iOS)
+        @ViewBuilder private var phoneRow: some View {
+            switch row.action {
+            case .approve(let answer):
+                RequestSlip(
+                    symbol: "hand.raised", title: Text(verbatim: row.title),
+                    notice: online ? nil : String(localized: "You're offline. Answer once it reconnects."),
+                    answers: [
+                        SlipAnswer(
+                            id: "deny", title: Text("Don't Allow"), reach: String(localized: "Skips it"),
+                            isEnabled: online
+                        ) { answer(.deny) },
+                        SlipAnswer(id: "once", title: Text("Allow Once"), isMain: true, isEnabled: online) {
+                            answer(.once)
+                        },
+                    ]
+                ) {
+                    if let detail = row.detail, !detail.isEmpty { DecisionText(text: detail) }
+                    // The row has only a summary; the whole request is in its chat.
+                    RuledLine(title: Text("See the Whole Request")) { openChat(row.contact.id) }
+                        .padding(.bottom, -10)
+                }
+            case .retry(let retry):
+                ReplyProblemNote(
+                    symbol: "exclamationmark.arrow.circlepath", status: "Unfinished reply",
+                    title: Text(verbatim: row.title)
+                ) {
+                    if let detail = row.detail { DecisionText(text: detail) }
+                    Button("Try Again", action: retry).mainAction(symbol: "arrow.clockwise").disabled(!online)
+                    Button("Open Chat") { openChat(row.contact.id) }.wordAction()
+                }
+            case .open:
+                RuledLine(title: Text(verbatim: row.title), detail: row.detail) { openChat(row.contact.id) }
+            }
+        }
+    #endif
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 0) {

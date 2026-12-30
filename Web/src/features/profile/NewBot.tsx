@@ -73,7 +73,7 @@ function NewBotForm({ onDone, onRoom, onRestoring, onBusy }: { onRoom: () => voi
   const canCreate = !creating && !made && nameProblem === null && unavailable === null && gateway !== null
   const use = async (file: Blob) => {
     const square = await preparePicture(file)
-    if (!square) return setProblem('That file isn’t a picture Usual Bot can read.')
+    if (!square) return setProblem('That file isn’t a picture iolite can read.')
     setProblem(null)
     edit({ picture: square })
   }

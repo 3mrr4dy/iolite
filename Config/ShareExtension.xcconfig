@@ -1,4 +1,4 @@
-// The share extension: Usual Bot in the share sheet and the Mac's Share menu. You pick a Bot or
+// The share extension: iolite in the share sheet and the Mac's Share menu. You pick a Bot or
 // room there; on iPhone it sends with the app's sign-in, and otherwise leaves what you shared in
 // the App Group folder for the app to send.
 // The project's Debug or Release config (and so Shared.xcconfig) still applies underneath.
@@ -7,7 +7,7 @@ PRODUCT_NAME = UsualBotShare
 PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).UsualBot.Share
 INFOPLIST_FILE = Config/ShareExtension-Info.plist
 // The name in the share sheet.
-INFOPLIST_KEY_CFBundleDisplayName = Usual Bot
+INFOPLIST_KEY_CFBundleDisplayName = iolite
 INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*] = NO
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone[sdk=iphone*] =
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad[sdk=iphone*] =

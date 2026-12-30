@@ -1,13 +1,15 @@
 #!/bin/bash
-# Run only synthetic fixtures by default. --probe-utilities also runs the four
-# read-only system utilities without displaying, saving or sharing their output.
+# Run only synthetic fixtures by default, including commands in the signed helper.
+# --probe-utilities also runs the four read-only system utilities without
+# displaying, saving or sharing their output. --probe-approval drives the sheets.
 set -eu
 cd "$(dirname "$0")/../.."
-scratch=$(mktemp -d)
+scratch=$(mktemp -d /private/tmp/iolite-tasks.XXXXXXXX)
 trap 'rm -rf "$scratch"' EXIT
 app="$scratch/Usual Mac Task Checks.app"
 mkdir -p "$app/Contents/MacOS"
 taskpolicy -c utility swiftc -swift-version 5 -D MAC_TASK_CHECKS -parse-as-library \
+    Desktop/MacWindowActions.swift Desktop/MacPressSequence.swift Desktop/WindowInput.swift Desktop/WebAppHost.swift Desktop/WindowSnapshot.swift Desktop/MacAccountFile.swift Desktop/MacApplications.swift Desktop/MacCommand.swift Desktop/MacPolicy.swift Desktop/MacProjectFiles.swift \
     Desktop/MacTaskAction.swift Desktop/MacTasks.swift Desktop/Tests/MacTaskChecks.swift -o "$app/Contents/MacOS/Checks"
 python3 - "$app" "$scratch" <<'PY'
 import pathlib, plistlib, sys
@@ -15,10 +17,25 @@ info = dict(CFBundleExecutable="Checks", CFBundleIdentifier="dev.usualbot.local.
             CFBundleName="Usual Mac Task Checks", CFBundlePackageType="APPL", CFBundleVersion="1")
 pathlib.Path(sys.argv[1], "Contents/Info.plist").write_bytes(plistlib.dumps(info))
 ent = plistlib.loads(pathlib.Path("Config/UsualBot-macOS.entitlements").read_bytes())
+ent["com.apple.security.files.bookmarks.app-scope"] = True
 for key in ("com.apple.security.application-groups", "com.apple.security.network.server"):
     ent.pop(key, None)
 pathlib.Path(sys.argv[2], "checks.plist").write_bytes(plistlib.dumps(ent))
 PY
+Desktop/CommandService/build.sh "$app" dev.usualbot.local.taskchecks 1
 codesign --force --sign - --options runtime --entitlements "$scratch/checks.plist" "$app"
 codesign --verify --strict --deep "$app"
-"$app/Contents/MacOS/Checks" "$@"
+mkdir "$scratch/External folder"
+IOLITE_CHECK_FOLDER="$scratch/External folder" "$app/Contents/MacOS/Checks" "$@"
+
+# A command must not outlive the app, even when the app is killed.
+marker="47.$$"
+"$app/Contents/MacOS/Checks" --abandon "$marker" >/dev/null 2>&1 &
+pid=$!
+for _ in $(seq 60); do pgrep -f "sleep $marker" >/dev/null && break; sleep 0.25; done
+pgrep -f "sleep $marker" >/dev/null || { echo "FAILED the command did not start"; exit 1; }
+kill -9 "$pid"
+wait "$pid" 2>/dev/null || true
+for _ in $(seq 20); do pgrep -f "sleep $marker" >/dev/null || break; sleep 0.25; done
+if pgrep -f "sleep $marker" >/dev/null; then echo "FAILED a command outlived the app"; exit 1; fi
+echo "PASS commands end with the app"

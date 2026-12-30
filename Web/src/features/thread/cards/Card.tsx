@@ -147,7 +147,7 @@ export function CardButton({ tone = 'quiet', className, ...props }: ComponentPro
       variant="ghost"
       className={cn(
         'relative h-auto min-h-[30px] max-w-full shrink cursor-pointer rounded-full px-3 py-[5px] text-[13px] leading-5 whitespace-normal has-[>svg]:px-3 max-sm:text-[14px] pointer-coarse:min-h-10 pointer-coarse:px-3.5 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5 dark:hover:bg-ink/10',
-        tone === 'primary' && 'card-primary hover:text-on-color dark:hover:bg-none',
+        tone === 'primary' && 'card-primary dark:hover:bg-none',
         tone === 'soft' && 'bg-ink/8 text-ink hover:bg-ink/14 dark:hover:bg-ink/14',
         tone === 'quiet' && 'text-secondary-ink hover:bg-ink/8 hover:text-ink',
         className

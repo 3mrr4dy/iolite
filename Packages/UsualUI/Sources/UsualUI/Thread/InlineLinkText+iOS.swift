@@ -73,6 +73,9 @@
             let metrics = InlineLinkDisplay.Metrics(size: size)
             let font = UIFont.systemFont(ofSize: size)
             var lines: [InlineLinkHit.Line] = []
+            // Back over the view, where iOS laid right-to-left lines out from a wider one's edge.
+            let stray = InlineLinkHit.stray(of: layout.map(\.typographicBounds.rect), em: size)
+            if stray != 0 { context.translateBy(x: -stray, y: 0) }
             for line in layout {
                 let midY = InlineLinkHit.bandCenter(
                     originY: line.origin.y, typographic: line.typographicBounds.rect)
@@ -90,7 +93,8 @@
                     let padded = rect.insetBy(dx: -metrics.touchPad, dy: 0)
                     lines.append(
                         InlineLinkHit.Line(
-                            id: id, rect: padded, midY: midY, height: line.typographicBounds.rect.height))
+                            id: id, rect: padded.offsetBy(dx: -stray, dy: 0), midY: midY,
+                            height: line.typographicBounds.rect.height))
                     if pressed == id, let baseline = baselines[id] {
                         let fill = ink.opacity(dark ? 0.16 : 0.15)
                         let box = CGRect(
@@ -160,7 +164,8 @@
         }
     }
 
-    /// A reply's words on iPhone: shortened links, per-link touch, and Find's marks.
+    /// A message's words on iPhone, each paragraph from its own side. Outside a table's cell, whose
+    /// column lines it up, don't set a direction or an alignment around it.
     struct InlineLinkReplyText: View {
         let text: AttributedString
         var ink: Color = Theme.ink
@@ -168,6 +173,49 @@
         var inCell = false
         var size: CGFloat? = nil
         var highlight: FindHighlight? = nil
+        @Environment(\.messageTextSize) private var messageSize
+
+        var body: some View {
+            let shown = InlineLinkDisplay.shown(
+                text, size: size ?? messageSize, ink: ink, mine: mine, inCell: inCell, states: [:])
+            if shown.runs.contains(where: { $0[InlineLinkRunKey.self] != nil })
+                || text.runs.contains(where: { $0.link.flatMap(TrackedLink.init(url:)) != nil })
+            {
+                let words = InlineLinkDrawnText(
+                    text: text, ink: ink, mine: mine, inCell: inCell, size: size, highlight: highlight)
+                if inCell { words } else { words.naturalTextDirection() }
+            } else {
+                // Nothing to draw or touch but words, so Text draws them itself: with a renderer, iOS 27
+                // drew short Arabic messages outside their bubble, which looked empty.
+                let words = Text(highlight.map { $0.marked(shown) } ?? shown)
+                if inCell { words } else { words.modifier(OwnSide(sides: TextDirection.sides(of: text))) }
+            }
+        }
+    }
+
+    /// Words that all read from one side are laid out as an app in that language lays them out. Only a
+    /// message with both asks for each paragraph's.
+    private struct OwnSide: ViewModifier {
+        let sides: TextDirection.Sides
+
+        func body(content: Content) -> some View {
+            switch sides {
+            case .neither: content
+            case .left: content.environment(\.layoutDirection, .leftToRight)
+            case .right: content.environment(\.layoutDirection, .rightToLeft)
+            case .both: content.naturalTextDirection()
+            }
+        }
+    }
+
+    /// Words with shortened links: their icons, per-link touch, and Find's marks.
+    private struct InlineLinkDrawnText: View {
+        let text: AttributedString
+        let ink: Color
+        let mine: Bool
+        let inCell: Bool
+        let size: CGFloat?
+        let highlight: FindHighlight?
         @Environment(\.messageTextSize) private var messageSize
         @Environment(\.colorScheme) private var scheme
         @Environment(\.openURL) private var openURL

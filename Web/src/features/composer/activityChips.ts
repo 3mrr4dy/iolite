@@ -162,7 +162,7 @@ export function activityChip(kind: string, { contact, thread }: ComposerAccessor
 /** The connection, once it's been gone a while (`useConnectionNoticed`). */
 export function connectionChip(state: LinkState, onRetry: () => void): Chip {
   const connecting = state.hasNetwork && state.kind === 'connecting'
-  const text = !state.hasNetwork ? 'No network' : connecting ? 'Reconnecting…' : state.problem === errorWords.serverUnreachable ? 'Can’t reach the Usual Bot server' : 'Can’t reach your gateway'
+  const text = !state.hasNetwork ? 'No network' : connecting ? 'Reconnecting…' : state.problem === errorWords.serverUnreachable ? 'Can’t reach the iolite server' : 'Can’t reach your gateway'
   return {
     icon: connecting ? LoaderCircle : state.hasNetwork ? Wifi : WifiOff,
     spins: connecting,

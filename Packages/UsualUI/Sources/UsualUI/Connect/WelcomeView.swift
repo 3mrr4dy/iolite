@@ -16,7 +16,7 @@ struct WelcomeView: View {
         Form {
             Section {
             } header: {
-                FirstRunHeading(title: Text("Usual Bot"), line: Text(tagline), showsMark: true)
+                FirstRunHeading(title: Text("iolite"), line: Text(tagline), showsMark: true)
             }
             #if os(macOS)
                 if let local {

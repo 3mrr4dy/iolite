@@ -95,7 +95,7 @@ struct WorthDoingRow: View {
             switch checkup.pluginProgress {
             case nil:
                 if profiles.contains("default") || profiles.isEmpty {
-                    secondary("Needs the Usual Bot plugin")
+                    secondary("Needs the iolite plugin")
                 } else {
                     Text(NeedsYou.names(profiles, bot: { model.botName(profile: $0) }))
                         .foregroundStyle(Theme.secondaryInk)
@@ -306,7 +306,7 @@ struct WorthDoingRow: View {
 
     static let reachGuide = URL(
         string:
-            "https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md#reach-hermes-from-your-iphone"
+            "https://github.com/3mrr4dy/iolite/blob/main/docs/guides/user-guide.md#reach-hermes-from-your-iphone"
     )!
 }
 

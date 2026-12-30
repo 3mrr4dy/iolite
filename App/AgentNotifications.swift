@@ -193,13 +193,13 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         } else {
             content.body =
                 switch alert.kind {
-                case .message: String(localized: "New message. Open Usual Bot to read it.")
-                case .needsYou: String(localized: "Open Usual Bot to answer.")
-                case .taskFinished: String(localized: "Open Usual Bot to read the result.")
-                case .goalEnded: String(localized: "Open Usual Bot to see how it ended.")
+                case .message: String(localized: "New message. Open iolite to read it.")
+                case .needsYou: String(localized: "Open iolite to answer.")
+                case .taskFinished: String(localized: "Open iolite to read the result.")
+                case .goalEnded: String(localized: "Open iolite to see how it ended.")
                 case .routineResult:
                     #if os(iOS)
-                        String(localized: "Open Usual Bot to see the Bot.")
+                        String(localized: "Open iolite to see the Bot.")
                     #else
                         String(localized: "Open the Inbox to read it.")
                     #endif

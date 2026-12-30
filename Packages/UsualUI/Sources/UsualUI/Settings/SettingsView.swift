@@ -15,6 +15,9 @@ public struct SettingsView: View {
         @State private var pluginChecks = 0
     #else
         @State private var phonePath: [SettingsPage] = []
+        @State private var query = ""
+        @AppStorage(AppPreferences.appearanceKey) private var appearance = "system"
+        @FocusState private var searching: Bool
     #endif
     @Environment(\.dismiss) private var dismiss
 
@@ -55,43 +58,19 @@ public struct SettingsView: View {
             .reportsProblems(model: model)
             .diagnosticsName("settings")
         #else
-            // Grok's phone settings: a close button at the top left, the account (here, the
-            // gateway) on top, then plain rows.
             NavigationStack(path: $phonePath) {
-                List {
-                    Section {
-                        gatewayRows
-                        // Grok keeps usage with the account; here the gateway is the account.
-                        NavigationLink(value: SettingsPage.usage) {
-                            // The gateway card's columns, so the symbol sits under its circle and
-                            // the title under its name.
-                            HStack(spacing: Self.symbolSpacing) {
-                                Image(systemName: SettingsPage.usage.icon)
-                                    .font(.system(size: 18))
-                                    .frame(width: Self.symbolWidth)
-                                    .accessibilityHidden(true)
-                                Text("Usage")
-                            }
-                            .foregroundStyle(Theme.ink)
+                phoneSettings
+                    .navigationTitle("Settings")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationDestination(for: SettingsPage.self) { page in
+                        content(page).navigationTitle(page.title).scrollContentBackground(.hidden).background(
+                            Theme.window)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { dismiss() }
                         }
                     }
-                    Section {
-                        ForEach([SettingsPage.general, .notifications, .voice, .privacy]) { page in
-                            NavigationLink(value: page) { Text(page.title).foregroundStyle(Theme.ink) }
-                        }
-                    }
-                    about
-                }
-                .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: SettingsPage.self) { page in
-                    content(page).navigationTitle(page.title)
-                }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button(role: .close) { dismiss() }
-                    }
-                }
             }
             .tint(Theme.ink)
             .toggleStyle(.systemSwitch)
@@ -114,6 +93,86 @@ public struct SettingsView: View {
     }
 
     #if os(iOS)
+        private var phoneSettings: some View {
+            let words = SettingsSearch.words(query)
+            let pages = SettingsPage.phonePages(matching: query)
+            return List {
+                HStack(spacing: 10) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryInk)
+                        .accessibilityHidden(true)
+                    TextField("Search settings", text: $query)
+                        .textInputTint()
+                        .accessibilityLabel("Search settings")
+                        .frame(minHeight: 46)
+                        .focused($searching)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .submitLabel(.search)
+                    if !query.isEmpty {
+                        Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .buttonStyle(.borderless)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                }
+                .frame(minHeight: 46)
+                .padding(.leading, 14)
+                .contentShape(Rectangle())
+                .onTapGesture { searching = true }
+                .background(Theme.bubble, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .listRowInsets(EdgeInsets(top: 6, leading: 18, bottom: 10, trailing: 18))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Theme.pane)
+                if words.isEmpty {
+                    Section {
+                        gatewayRows
+                    }
+                    .listRowBackground(Theme.pane)
+                    Section {
+                        PhoneAppearancePicker(appearance: $appearance)
+                    }
+                    .listRowBackground(Theme.pane)
+                }
+                Section {
+                    ForEach(pages) { page in
+                        NavigationLink(value: page) {
+                            HStack(spacing: 16) {
+                                Image(systemName: page.icon)
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(Theme.primary)
+                                    .frame(width: 24)
+                                    .accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(page.title).font(.body.weight(.medium))
+                                    Text(page.phoneSummary).font(.subheadline)
+                                        .foregroundStyle(Theme.secondaryInk)
+                                }
+                            }
+                            .frame(minHeight: 54)
+                            .foregroundStyle(Theme.ink)
+                        }
+                    }
+                }
+                .listRowBackground(Theme.pane)
+                if words.isEmpty
+                    || SettingsSearch.matches(
+                        words,
+                        in: "about iolite version support help source guide licenses report حول مساعدة إصدار مشكلة")
+                {
+                    about.listRowBackground(Theme.pane)
+                } else if pages.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .listRowBackground(Theme.pane)
+                }
+            }
+            .listStyle(.plain)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollContentBackground(.hidden)
+            .background(Theme.pane)
+            .onChange(of: phonePath) { searching = false }
+        }
+
         private static let symbolWidth: CGFloat = 44
         private static let symbolSpacing: CGFloat = 14
 
@@ -283,7 +342,7 @@ public struct SettingsView: View {
     private var connectionStatus: String { GatewaySettings.status(of: model) }
 
     private var about: some View {
-        Section("About Usual Bot") {
+        Section("About iolite") {
             LabeledContent("Version", value: version)
             if let newest = model.update.newest {
                 SettingsLink(
@@ -295,13 +354,13 @@ public struct SettingsView: View {
             }
             SettingsLink(
                 title: Text("User Guide"),
-                destination: URL(string: "https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md")!
+                destination: URL(string: "https://github.com/3mrr4dy/iolite/blob/main/docs/guides/user-guide.md")!
             )
             SettingsLink(
-                title: Text("Source Code"), destination: URL(string: "https://github.com/usual-labs/usual-bot")!)
+                title: Text("Source Code"), destination: URL(string: "https://github.com/3mrr4dy/iolite")!)
             SettingsLink(
                 title: Text("Licenses and Credits"),
-                destination: URL(string: "https://github.com/usual-labs/usual-bot#license")!)
+                destination: URL(string: "https://github.com/3mrr4dy/iolite#license")!)
             ReportProblemButton()
             Text("Not made by, affiliated with or endorsed by Nous Research.")
                 .clientFont(.footnote).foregroundStyle(Theme.secondaryInk)
@@ -362,7 +421,7 @@ private struct GeneralSettings: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Preview").font(.caption).foregroundStyle(.secondary)
                     MarkdownView(
-                        "Here's a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`."
+                        "Here's a reply with **bold text**, a [link](https://github.com/3mrr4dy/iolite), and `code`."
                     )
                 }
                 .padding(.vertical, 8)

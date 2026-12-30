@@ -1,6 +1,6 @@
 /**
  * Port of UsualUI/Settings/SettingsView.swift's `about` section: the version, the update link, the
- * guides, the source, licences and credits, and that Usual Bot is independent. On the web the
+ * guides, the source, licences and credits, and that iolite is independent. On the web the
  * version is the server's image (`/api/app`), and the licences include Hermes's client, which the
  * page carries (Web/vendor/hermes, MIT).
  */
@@ -15,14 +15,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ReportProblemButton } from '@/features/report/ErrorCodeLine'
 import { isNewerBuild, updateGuideURL, updateTitle } from '@/features/shell/updates'
 import { SettingsActions, SettingsLink, SettingsNote, SettingsSection, SettingsValue } from '@/features/settings/parts'
+import { projectURL, upstreamURL } from '@/lib/project'
 import { useApp } from '@/model/react'
 
-const repository = 'https://github.com/usual-labs/usual-bot'
-export const userGuideURL = `${repository}/blob/main/docs/guides/user-guide.md`
-export const webGuideURL = `${repository}/blob/main/docs/guides/web.md`
+export const userGuideURL = `${projectURL}/blob/main/docs/guides/user-guide.md`
+export const webGuideURL = `${projectURL}/blob/main/docs/guides/web.md`
 
-/** The words that say Usual Bot is its own project. */
-export const independenceLine = 'Usual Bot isn’t affiliated with Nous Research.'
+/** The words that say iolite is its own project. */
+export const independenceLine = 'iolite isn’t affiliated with Nous Research.'
 
 /** The version only, as in the apps: every image has its own, and its build is in a problem report. */
 export function versionText(build: AppInfo['build']): string {
@@ -51,12 +51,12 @@ export function AboutSection() {
   const update = latest.update && latest.update.build > 0 ? latest.update : null
 
   return (
-    <SettingsSection title="About Usual Bot" footer={independenceLine}>
+    <SettingsSection title="About iolite" footer={independenceLine}>
       <SettingsValue label="Version"><span className="flex items-center gap-2">{versionText(build)}<IoStone className="size-6" /></span></SettingsValue>
       {build.commit && build.commit !== 'local' && <SettingsValue label="Commit">{build.commit.slice(0, 12)}</SettingsValue>}
       {stale && (
         <SettingsActions>
-          <span className="min-w-0 flex-1 text-[13px] text-ink">The Usual Bot server was updated since this page opened.</span>
+          <span className="min-w-0 flex-1 text-[13px] text-ink">The iolite server was updated since this page opened.</span>
           <Button type="button" size="sm" onClick={() => window.location.reload()}>
             Reload
           </Button>
@@ -64,8 +64,8 @@ export function AboutSection() {
       )}
       {update && <SettingsLink href={updateGuideURL}>{`${updateTitle(update, latest.build.version)} How to update`}</SettingsLink>}
       <SettingsLink href={userGuideURL}>User Guide</SettingsLink>
-      <SettingsLink href={webGuideURL}>Usual Bot for the Web</SettingsLink>
-      <SettingsLink href={repository}>Source Code</SettingsLink>
+      <SettingsLink href={webGuideURL}>iolite for the Web</SettingsLink>
+      <SettingsLink href={projectURL}>Source Code</SettingsLink>
       <ReportProblemButton />
       <button type="button" onClick={() => setLicences(true)} className="flex min-h-11 cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection">
         Licenses and Credits
@@ -105,9 +105,13 @@ function LicencesDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <DialogHeader>
           <DialogTitle>Licenses and Credits</DialogTitle>
           <DialogDescription>
-            Usual Bot is open source under the{' '}
-            <a className="underline" href={`${repository}/blob/main/LICENSE`} target="_blank" rel="noreferrer">
+            iolite is open source under the{' '}
+            <a className="underline" href={`${projectURL}/blob/main/LICENSE`} target="_blank" rel="noreferrer">
               Apache License 2.0
+            </a>
+            , and based on{' '}
+            <a className="underline" href={upstreamURL} target="_blank" rel="noreferrer">
+              Usual Bot by Usual Labs
             </a>
             . {independenceLine} Hermes and Hermes Agent are names of Nous Research.
           </DialogDescription>

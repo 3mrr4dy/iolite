@@ -24,6 +24,36 @@ extension View {
     }
 }
 
+#if os(iOS)
+    /// A finger's target: the whole of what it's on, gaps between words included, and at least 44 pt
+    /// each way however small it's drawn. It reaches past the edges by `spill` at most, so it stays
+    /// off a neighbour's.
+    struct FingerArea: Shape {
+        var spill: CGFloat = 12
+
+        func path(in rect: CGRect) -> Path {
+            Path(
+                rect.insetBy(
+                    dx: -min(spill, max(0, 44 - rect.width) / 2), dy: -min(spill, max(0, 44 - rect.height) / 2)))
+        }
+    }
+
+    /// iPhone's plain button: the whole label answers, and it dims and gives a little under the finger.
+    struct PhonePressStyle: ButtonStyle {
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .contentShape(FingerArea())
+                .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.55 : 1)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                // At once under the finger, and easing as it lifts.
+                .animation(configuration.isPressed ? nil : .easeOut(duration: 0.22), value: configuration.isPressed)
+        }
+    }
+#endif
+
 private struct Clickable: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -55,7 +85,12 @@ public struct ClickableButtonStyle<Base: PrimitiveButtonStyle>: PrimitiveButtonS
                 ZoomedButton(configuration: configuration, zooms: Self.drawsOwnLabel).buttonStyle(base).clickable()
             }
         #else
-            Button(configuration).buttonStyle(base).clickable()
+            // A plain button answers only where its words are drawn, and shows nothing as it's pressed.
+            if Base.self == PlainButtonStyle.self {
+                Button(configuration).buttonStyle(PhonePressStyle())
+            } else {
+                Button(configuration).buttonStyle(base)
+            }
         #endif
     }
 
@@ -129,7 +164,11 @@ struct IconButton: View {
                 #if os(macOS)
                     .hoverHighlight(in: Circle())
                 #endif
-                .contentShape(Rectangle())
+                #if os(iOS)
+                    .contentShape(FingerArea())
+                #else
+                    .contentShape(Rectangle())
+                #endif
         }
         #if os(macOS)
             .buttonStyle(.clickable)

@@ -46,7 +46,7 @@ export async function mintPass(home: GatewaySession, machine: string, account: s
   }
   const pass = (await response.json()) as { accessToken?: unknown; expiresIn?: unknown }
   if (typeof pass.accessToken !== 'string' || !pass.accessToken) {
-    throw new GatewayError(502, 'cloud_pass', 'The Hermes that lists this machine sent a pass Usual Bot doesn’t understand.')
+    throw new GatewayError(502, 'cloud_pass', 'The Hermes that lists this machine sent a pass iolite doesn’t understand.')
   }
   const lifetime = typeof pass.expiresIn === 'number' && pass.expiresIn > 0 ? pass.expiresIn : 300
   return { accessToken: pass.accessToken, refreshToken: '', expiresAt: Math.floor(Date.now() / 1000 + lifetime), provider: passProvider, userId: '' }
@@ -127,6 +127,6 @@ export async function addCloudMachine(store: StateStore, home: GatewaySession, r
     state.gateways.push(gateway)
     return gateway
   })
-  if (!added) throw new GatewayError(409, 'too_many', `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Sign out of one to add a machine.`)
+  if (!added) throw new GatewayError(409, 'too_many', `iolite keeps ${MAX_GATEWAYS} gateways at most. Sign out of one to add a machine.`)
   return added
 }
