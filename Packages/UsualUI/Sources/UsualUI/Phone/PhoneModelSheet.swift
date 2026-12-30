@@ -31,7 +31,7 @@
                             Button {
                                 dismiss()
                             } label: {
-                                Hugeicons.bar("xmark")
+                                Image(systemName: "xmark")
                             }
                             .accessibilityLabel(Text("Close"))
                         }

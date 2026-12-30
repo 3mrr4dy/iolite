@@ -98,8 +98,8 @@
         private var scrim: some View {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .overlay(Theme.pane.opacity(0.25))
-                .opacity(0.85)
+                .overlay(Theme.pane.opacity(0.5))
+                .opacity(0.92)
                 .contentShape(Rectangle())
                 .onTapGesture { panels.close() }
                 .accessibilityHidden(true)

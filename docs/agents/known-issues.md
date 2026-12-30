@@ -60,6 +60,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   behavior and troubleshooting live in [the release guide](../guides/releasing.md). Maintainer
   credentials, account administration and release-session diaries don't belong in the public KB.
 
+## iPhone icons
+
+- **A bar draws nothing for a symbol drawn at one size only.** With just Regular-M in its SVG, a
+  Hugeicon showed in our own views but was blank in a navigation bar's button, and a menu's bar
+  button fell back to its title (iOS 27.2). Each `.symbolset` needs Regular and Semibold at S, M and L.
+- **A bar's button or menu shows only its label's icon.** An overlay on it, such as a dot, isn't drawn.
+
 ## Tests
 
 - **Test windows are at 1x, and a length between pixels rounds either way there.** An offscreen

@@ -178,13 +178,7 @@ struct FileViewer: View {
                 .toolbar {
                     if let copy {
                         ToolbarItem(placement: .topBarTrailing) {
-                            ShareLink(item: copy) {
-                                Label {
-                                    Text("Share")
-                                } icon: {
-                                    Hugeicons.bar("square.and.arrow.up")
-                                }
-                            }
+                            ShareLink(item: copy) { Label("Share", systemImage: "square.and.arrow.up") }
                         }
                     }
                 }

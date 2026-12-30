@@ -314,7 +314,7 @@
                     Button {
                         adding = groups[0].id
                     } label: {
-                        Hugeicons.bar("plus")
+                        Image(systemName: "plus")
                     }
                 } else {
                     Menu {
@@ -329,7 +329,7 @@
                             }
                         }
                     } label: {
-                        Hugeicons.bar("plus")
+                        Image(systemName: "plus")
                     }
                 }
             }

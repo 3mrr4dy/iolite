@@ -69,10 +69,10 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight; do
+for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight AssistantLight; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
-    *Light|Assistant) xcrun simctl ui "$udid" appearance light ;;
+    *Light) xcrun simctl ui "$udid" appearance light ;;
     *) xcrun simctl ui "$udid" appearance dark ;;
   esac
   ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"

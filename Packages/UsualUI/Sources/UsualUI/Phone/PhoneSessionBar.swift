@@ -83,7 +83,7 @@
                             Button {
                                 drawer.open()
                             } label: {
-                                Hugeicons.bar("line.3.horizontal")
+                                Image(systemName: "line.3.horizontal")
                             }
                             .accessibilityLabel(Text("Sessions"))
                         }

@@ -143,7 +143,7 @@
                 Button {
                     isDrawerOpen = true
                 } label: {
-                    Hugeicons.bar("line.3.horizontal")
+                    Image(systemName: "line.3.horizontal")
                 }
                 .accessibilityLabel(Text("Sessions"))
             }
@@ -177,7 +177,7 @@
                     model.thread(for: bot).callRequestedAt = .now
                     open(bot.id)
                 } label: {
-                    Hugeicons.bar("waveform")
+                    Image(systemName: "waveform")
                 }
                 .disabled(!model.link.isOnline || bot.id == session.id)
                 .accessibilityLabel(Text("Call \(bot.name)"))

@@ -682,11 +682,7 @@ struct ThreadPane: View {
                 }
                 moreItems
             } label: {
-                Label {
-                    Text("More")
-                } icon: {
-                    Hugeicons.bar("ellipsis")
-                }
+                Label("More", systemImage: "ellipsis")
             }
             // The bar draws the icon alone, so a dot beside it wouldn't show.
             .tint(isBrowsing || isUsingComputer ? Theme.online : Theme.ink)
