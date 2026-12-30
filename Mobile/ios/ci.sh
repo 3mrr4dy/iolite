@@ -62,21 +62,37 @@ launched=$(xcrun simctl launch "$udid" "$bundle")
 echo "$launched"
 pid=${launched##* }
 [[ "$pid" =~ ^[0-9]+$ ]]
-sleep 4
+sleep 15
 kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
+stuck=0
 for screen in Bots NewSession Model Conversation Assistant; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
     Model|Assistant) xcrun simctl ui "$udid" appearance dark ;;
     *) xcrun simctl ui "$udid" appearance light ;;
   esac
+  ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
+  rm -f "$ready"
   launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
-  sleep 4
-  kill -0 "${launched##* }"
+  pid=${launched##* }
+  # Hosted simulators can take a minute to draw the first screen, so wait for it, not for a time.
+  for (( second = 0; second < 90; second++ )); do
+    if [[ -e "$ready" ]] || ! kill -0 "$pid"; then break; fi
+    sleep 1
+  done
+  echo "$screen: ${second}s"
+  if [[ ! -e "$ready" ]]; then
+    stuck=1
+    echo "$screen never appeared" >&2
+    sample "$pid" 3 -file "$out/$screen-stuck.txt" > /dev/null || true
+  fi
+  sleep 6
+  kill -0 "$pid" || stuck=1
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"
 done
 ditto -c -k --keepParent "$app" "$out/UsualBot-Simulator.zip"
 xcrun simctl shutdown "$udid"
+exit "$stuck"

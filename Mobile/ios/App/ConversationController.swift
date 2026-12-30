@@ -70,6 +70,10 @@ final class PhoneState {
 
     func appeared() {
         connected = true
+        #if DEBUG && targetEnvironment(simulator)
+            // ci.sh takes its screenshots once this is there.
+            FileManager.default.createFile(atPath: NSTemporaryDirectory() + "Ready", contents: nil)
+        #endif
         if let queued { shortcut(queued) }
     }
 
