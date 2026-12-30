@@ -99,6 +99,38 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"
 done
+# A chat sometimes takes gigabytes as it opens (docs/agents/known-issues.md): open two of them again
+# and again, and keep what holds the memory the first times it happens.
+swollen=0
+for round in 1 2 3 4 5 6; do
+  for screen in Conversation Assistant; do
+    xcrun simctl terminate "$udid" "$bundle"
+    ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
+    rm -f "$ready"
+    launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" SIMCTL_CHILD_MallocStackLogging=lite \
+      xcrun simctl launch "$udid" "$bundle")
+    pid=${launched##* }
+    began=$SECONDS
+    sizes=""
+    looked=0
+    while (( SECONDS - began < 60 )) && ! [[ -e "$ready" ]]; do
+      size=$(($(ps -o rss= -p "$pid" || echo 0) / 1024))
+      sizes+=" $size"
+      if (( size > 900 && looked == 0 && swollen < 3 )); then
+        looked=1
+        swollen=$((swollen + 1))
+        name="$out/$screen-$round"
+        kill -STOP "$pid"
+        vmmap -summary "$pid" > "$name-regions.txt" 2>&1 || true
+        heap -s "$pid" 2>&1 | head -80 > "$name-heap.txt" || true
+        malloc_history "$pid" -allBySize 2>&1 | head -c 400000 > "$name-stacks.txt" || true
+        kill -CONT "$pid"
+      fi
+      sleep 0.5
+    done
+    echo "$screen $round: $((SECONDS - began))s, MB:$sizes"
+  done
+done
 ditto -c -k --keepParent "$app" "$out/UsualBot-Simulator.zip"
 xcrun simctl shutdown "$udid"
 exit "$stuck"
