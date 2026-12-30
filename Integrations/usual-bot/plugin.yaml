@@ -1,0 +1,15 @@
+name: usual-bot
+version: "0.23.1"
+description: "What Usual Bot needs from your gateway: push to your devices and browsers, waking your iPhone for phone tools, a Bot's browser to watch, a shell for its terminal, telling Bots in the app's chats where they are, and a masked field for the secrets they need"
+provides_tools:
+  - request_secret
+author: "Usual Labs"
+provides_hooks:
+  - post_llm_call
+  - on_interim_message
+  - on_human_input_request
+  - on_session_prompt
+  - on_session_prompt_settled
+  - on_room_member_activity
+  - pre_tool_call
+  - pre_llm_call

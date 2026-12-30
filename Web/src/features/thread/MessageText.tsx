@@ -1,0 +1,193 @@
+/**
+ * Port of UsualUI/Thread/MessageText.swift, Markdown.swift's `MarkdownView`, RichText.swift,
+ * MarkdownTable.swift and Links.swift: a message's words as they read.
+ *
+ * A reply's Markdown goes to Streamdown, drawn with the app's own pieces (no copy bars, the page's
+ * colours); its files and widgets stand between the words (ReplyBody.tsx). Your own messages are plain text with their links. In both, the
+ * dates, addresses, phone numbers and paths a finished message holds can be clicked (DetectedWords.tsx).
+ */
+import { ExternalLink } from 'lucide-react'
+import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 'react'
+import { defaultRehypePlugins } from 'streamdown'
+import { CodeBlock } from '@/features/thread/CodeBlock'
+import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
+import { DetectedData, DetectedWords } from '@/features/thread/DetectedWords'
+import { DiagramBlock } from '@/features/thread/DiagramBlock'
+import { InlineMedia } from '@/features/thread/Media'
+import { isProse, ReplyMarkdown } from '@/features/thread/ReplyMarkdown'
+import { rehypeDirection } from '@/features/thread/messageDirection'
+import { PreviewLink } from '@/features/thread/PreviewLink'
+import { ReplyTable } from '@/features/thread/ReplyTable'
+import { textDirection } from '@/lib/bidi'
+import { cn } from '@/lib/utils'
+import { type DetectedItem, detectedParts } from '@/model/chat/detectedText'
+
+/** Only these open, in a new tab; anything else stays words. */
+export function safeLink(href: string | undefined): string | null {
+  if (!href) return null
+  try {
+    const url = new URL(href, 'https://invalid.example/')
+    if (url.origin === 'https://invalid.example') return null
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null
+  } catch {
+    return null
+  }
+}
+
+function Link({ href, dir, children }: ComponentProps<'a'>) {
+  const safe = safeLink(href)
+  if (!safe) return <span dir={dir}>{children}</span>
+  return (
+    <PreviewLink href={safe} dir={dir} className="text-ink">
+      {children}
+    </PreviewLink>
+  )
+}
+
+/**
+ * A Markdown picture: one on the gateway (an absolute path) shows from it; one from the web shows
+ * as a link to open, as the page doesn't load other sites' pictures (its Content-Security-Policy
+ * keeps a reply from telling a website you read it).
+ */
+/** A picture's path as written, decoded where it can be: `50%off.png` isn't an escape, and mustn't throw. */
+export function decodedPath(source: string): string {
+  try {
+    return decodeURI(source)
+  } catch {
+    return source
+  }
+}
+
+function Picture({ src, alt }: ComponentProps<'img'>) {
+  const source = typeof src === 'string' ? src : ''
+  if (source.startsWith('/')) return <InlineMedia path={decodedPath(source)} alt={alt} />
+  const safe = safeLink(source)
+  if (!safe) return <bdi>{alt}</bdi>
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-ink">
+      <ExternalLink className="size-3.5" aria-hidden="true" />
+      <bdi>{alt || 'Image'}</bdi>
+    </a>
+  )
+}
+
+function Code(props: ComponentProps<'code'> & { 'data-block'?: unknown; node?: unknown }) {
+  const { className, children } = props
+  if (!('data-block' in props)) return <code dir="ltr">{children}</code>
+  const language = /language-([\w+#.-]+)/.exec(className ?? '')?.[1] ?? null
+  const code = String(children ?? '').replace(/\n+$/, '')
+  if (language?.toLowerCase() === 'mermaid') return <DiagramBlock source={code} />
+  return <CodeBlock code={code} language={language} />
+}
+
+const components = {
+  a: Link,
+  img: Picture,
+  code: Code,
+  inlineCode: ({ children }: ComponentProps<'code'>) => <code dir="ltr">{children}</code>,
+  table: ReplyTable,
+  data: DetectedData
+}
+
+const noItems: readonly DetectedItem[] = []
+const plainPlugins = [...Object.values(defaultRehypePlugins), rehypeDirection]
+
+/** Markdown alone, as a side answer or a reply's text shows it. */
+export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems }: { text: string; className?: string; items?: readonly DetectedItem[] }) {
+  const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : plainPlugins), [items])
+  if (!items.length && isProse(text)) {
+    return (
+      <div className={cn('message-markdown message-text text-ink', className)}>
+        <p dir={textDirection(text)}>{text}</p>
+      </div>
+    )
+  }
+  return (
+    <DetectedItemsContext.Provider value={items}>
+      <ReplyMarkdown mode="static" controls={false} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
+        {text}
+      </ReplyMarkdown>
+    </DetectedItemsContext.Provider>
+  )
+})
+
+/** Where a message's widgets belong: its item, and the room member who wrote it (`null` for the chat's Bot). */
+export interface WidgetPlace {
+  item: number
+  author: string | null
+}
+
+/**
+ * Port of Links.swift's `detect`: only what reads as an address, `https://…`, `www.…` or
+ * `name@host`. A file name such as `README.md` isn't a web site (`.md` is a country's domain).
+ */
+const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?،؛؟)\]}]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi
+
+export type TextPart = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
+
+/** `text` split into words and the addresses in them, each with where it opens. */
+export function linkParts(text: string): TextPart[] {
+  const parts: TextPart[] = []
+  let last = 0
+  for (const match of text.matchAll(linkPattern)) {
+    const at = match.index ?? 0
+    if (at > last) parts.push({ kind: 'text', text: text.slice(last, at) })
+    const words = match[0]
+    const href = words.includes('@') && !words.includes('/') ? `mailto:${words}` : words.startsWith('www.') ? `https://${words}` : words
+    parts.push({ kind: 'link', text: words, href })
+    last = at + words.length
+  }
+  if (last < text.length) parts.push({ kind: 'text', text: text.slice(last) })
+  return parts
+}
+
+interface LinePiece {
+  text: string
+  node: ReactNode
+}
+
+/**
+ * Your own words: plain, with the addresses in them as links, and with what `items` finds in them
+ * to click. Each line is its own block, reading in its own direction; it keeps its line break, so
+ * the words select and copy exactly as written.
+ */
+export function PlainText({ text, items = noItems }: { text: string; items?: readonly DetectedItem[] }) {
+  const lines: LinePiece[][] = [[]]
+  const add = (piece: LinePiece) => lines[lines.length - 1].push(piece)
+  for (const part of linkParts(text)) {
+    if (part.kind === 'link') {
+      const link = (
+        <PreviewLink href={part.href} dir="ltr" className="underline underline-offset-2">
+          {part.text}
+        </PreviewLink>
+      )
+      add({ text: part.text, node: link })
+      continue
+    }
+    for (const piece of detectedParts(part.text, items)) {
+      if (piece.item !== null) {
+        // Whole, even over two lines, as an address can be.
+        add({ text: piece.text, node: <DetectedWords item={items[piece.item]}>{piece.text}</DetectedWords> })
+        continue
+      }
+      for (const words of piece.text.split(/(?<=\n)/)) {
+        if (words !== '') add({ text: words, node: words })
+        if (words.endsWith('\n')) lines.push([])
+      }
+    }
+  }
+  let previous: ReturnType<typeof textDirection> = 'auto'
+  const shown = lines.map((line, index) => {
+    if (line.length === 0) return null
+    const direction = textDirection(line.map((piece) => piece.text).join(''))
+    if (direction !== 'auto') previous = direction
+    return (
+      <span key={index} dir={previous} className="message-line">
+        {line.map((piece, at) => (
+          <Fragment key={at}>{piece.node}</Fragment>
+        ))}
+      </span>
+    )
+  })
+  return <span className="block whitespace-pre-wrap">{shown}</span>
+}

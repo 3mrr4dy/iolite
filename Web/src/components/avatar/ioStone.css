@@ -1,0 +1,29 @@
+/* On light surfaces the quiet outline retains the stone's silhouette at menu sizes. */
+.io-stone {
+  display: block;
+  overflow: visible;
+  color: var(--io-ink);
+  transform-origin: center;
+}
+.io-body {
+  fill: var(--io-lilac);
+  stroke: color-mix(in srgb, var(--io-deep) 56%, var(--io-lilac));
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}
+.dark .io-body {
+  stroke: transparent;
+}
+.io-stone[data-io-state='disconnected'] .io-body {
+  fill: var(--io-offline);
+}
+@media (prefers-contrast: more) {
+  .io-stone .io-body {
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+}
+@media (forced-colors: active) {
+  .io-stone { color: Canvas; forced-color-adjust: none; }
+  .io-stone .io-body { fill: CanvasText; stroke: CanvasText; }
+}

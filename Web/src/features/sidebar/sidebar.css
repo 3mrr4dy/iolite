@@ -1,0 +1,52 @@
+/* The sidebar's own look. Everything here is scoped to it. */
+
+/* A shade under the chat beside it. Scoped as --window, so the rings around badges match too. */
+.dark .sidebar-shell {
+  --window: #0e0e0e;
+  --selection: #202020;
+  --floating: #1f1f1f;
+}
+
+/* A list with more past an end fades there, so a row is never cut off by a hard line. */
+@property --more-above {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --more-below {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-edges {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--more-above), #000 calc(100% - var(--more-below)), transparent);
+  transition:
+    --more-above 160ms ease-out,
+    --more-below 160ms ease-out;
+}
+.scroll-edges[data-more-above] {
+  --more-above: 28px;
+}
+.scroll-edges[data-more-below] {
+  --more-below: 28px;
+}
+
+/* A count or dot arriving on a chat. */
+.sidebar-shell .sidebar-badge > * {
+  animation: sidebar-badge-in 220ms cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+@keyframes sidebar-badge-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-edges {
+    transition: none;
+  }
+  .sidebar-shell .sidebar-badge > * {
+    animation: none;
+  }
+}

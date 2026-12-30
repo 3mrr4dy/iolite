@@ -1,0 +1,270 @@
+/* The quiet lines between messages (FoldedLines.tsx, StepLines.tsx, WorkingLine.tsx): what a Bot is doing, its steps, to-dos and helpers. */
+
+/* The rail hangs from the middle of the line's icon. */
+.activity-rows {
+  margin-inline-start: 7px;
+  border-inline-start: 1px solid color-mix(in srgb, var(--secondary-ink) 30%, transparent);
+}
+
+/* A line cut short reads whole once it's open, and always when it can't open. */
+.activity-line[data-whole='true'] > .activity-head .truncate {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A row of the conversation with nothing in it leaves no gap, so the finished message lands exactly where it was written. */
+[data-row-id]:empty,
+[data-row-live]:empty {
+  display: none;
+}
+
+.activity-chevron:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.activity-line[data-open='true'] > :first-child .activity-chevron {
+  transform: rotate(90deg);
+}
+
+.activity-progress > span {
+  transform-origin: left;
+}
+
+.activity-progress:dir(rtl) > span {
+  transform-origin: right;
+}
+
+/* What went stays hidden when nothing moves. */
+.activity-words-out {
+  opacity: 0;
+}
+
+/* The newest words of a session's reply (freshInk.ts), on their way to ink. */
+::highlight(reply-wet) {
+  color: color-mix(in srgb, var(--ink) 45%, var(--secondary-ink));
+}
+
+::highlight(reply-damp) {
+  color: color-mix(in srgb, var(--ink) 75%, var(--secondary-ink));
+}
+
+/* What a session is doing (`SessionMark`). Still, the dots rest on an even grey. */
+.session-mark {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, 3px);
+  gap: 2.5px;
+  padding: 1px;
+}
+
+.session-mark > span {
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--ink);
+  opacity: 0.4;
+}
+
+@media (forced-colors: active) {
+  .session-mark > span {
+    background: CanvasText;
+  }
+}
+
+@property --reply-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* The light round a Bot's waiting bubble. It shows only while it can move. */
+.reply-capsule::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from var(--reply-turn), transparent 35%, color-mix(in oklab, var(--bot-accent, var(--primary)) 75%, var(--ink)) 92%, transparent);
+  mask: linear-gradient(black, black) content-box exclude, linear-gradient(black, black);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reply-capsule:has(> .working-row[data-moving]:not([data-phase='typing']))::before {
+  opacity: 1;
+}
+
+/* With steps to open, it answers the pointer. */
+.reply-capsule:has(> button):hover {
+  background-color: color-mix(in srgb, var(--ink) 6%, var(--bubble));
+}
+
+.thinking-dots i {
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .working-row[data-moving] .thinking-dots i {
+    animation: awaiting-reply 1.35s ease-in-out infinite;
+  }
+  .working-row[data-moving] .thinking-dots i:nth-child(2) { animation-delay: 120ms; }
+  .working-row[data-moving] .thinking-dots i:nth-child(3) { animation-delay: 240ms; }
+  @keyframes awaiting-reply {
+    0%, 52%, 100% { opacity: .46; transform: translateY(0); }
+    26% { opacity: 1; transform: translateY(-2px); }
+  }
+}
+
+/* A band of ink passes over "Typing…". Both ends of it are text colours, so it always reads. */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .working-row[data-moving] .reply-typing {
+    background: linear-gradient(100deg, var(--secondary-ink) 40%, var(--ink) 50%, var(--secondary-ink) 60%) 100% 0 / 300% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: reply-sweep 1.7s linear infinite;
+  }
+
+  @keyframes reply-sweep {
+    to { background-position: 0 0; }
+  }
+}
+
+@media (forced-colors: active) {
+  .reply-capsule::before {
+    display: none;
+  }
+}
+
+/* What opens, arrives or moves on plays once. The rest runs only while a reply does. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes activity-in {
+    from {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
+  }
+
+  @keyframes activity-words-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+
+  @keyframes activity-words-out {
+    to {
+      opacity: 0;
+      transform: translateY(-5px);
+    }
+  }
+
+  .working-row[data-moving] .session-mark > span {
+    animation: session-light 1.5s ease-in-out calc((var(--across) + var(--down)) * 0.13s - 1.5s) infinite;
+  }
+
+  .working-row[data-moving][data-phase='activity'] .session-mark > span {
+    animation: session-light 1.17s ease-in-out calc((var(--across) + var(--down) * 3) * 0.13s - 1.17s) infinite;
+  }
+
+  @keyframes session-light {
+    0%, 60%, 100% { opacity: 0.22; }
+    22% { opacity: 0.95; }
+  }
+
+  .activity-rows,
+  .activity-step[data-state='running'] {
+    animation: activity-in 0.18s cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  }
+
+  .activity-words {
+    animation: activity-words-in 0.22s cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  }
+
+  .activity-words-out {
+    animation: activity-words-out 0.14s ease-in forwards;
+  }
+
+  /*
+   * A Bot's waiting bubble (`WorkingLine`). Waiting, the face breathes and glances about while a
+   * light in the Bot's colour goes round the edge. Typing, the light goes, the bubble opens to its
+   * words and the face bounces along. One glance runs through every phase, so the face never jumps.
+   */
+  .working-row[data-moving] .reply-face :is(.bot-glyph-form, .bot-picture) {
+    transform-origin: 50% 100%;
+    animation: reply-breathe 2.4s ease-in-out infinite;
+  }
+
+  .working-row[data-moving] .reply-face .bot-glyph[data-working] .bot-glyph-gaze {
+    animation: reply-glance 4.8s cubic-bezier(0.3, 0, 0.15, 1) infinite;
+  }
+
+  .working-row[data-moving] .reply-face .bot-glyph[data-working] .bot-glyph-eye {
+    animation: reply-blink 4.8s ease-in-out infinite;
+  }
+
+  .working-row[data-moving][data-phase='typing'] .reply-face {
+    transform-origin: 50% 100%;
+    animation: reply-bounce 0.84s infinite;
+  }
+
+  .reply-capsule:has(> .working-row[data-moving])::before {
+    animation: reply-orbit 1.8s linear infinite;
+    transition: opacity 0.2s ease-out;
+  }
+
+  .reply-capsule:has(> .working-row[data-moving][data-phase='typing']) {
+    animation: reply-open 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reply-capsule:dir(rtl):has(> .working-row[data-moving][data-phase='typing']) {
+    animation-name: reply-open-rtl;
+  }
+
+  @keyframes reply-breathe {
+    0%, 100% { transform: none; }
+    50% { transform: scale(1.05, 0.93); }
+  }
+
+  @keyframes reply-glance {
+    0%, 22% { transform: translate(0, 0); }
+    28%, 46% { transform: translate(-8px, -2px); }
+    54%, 74% { transform: translate(7px, -2px); }
+    82%, 100% { transform: translate(0, 0); }
+  }
+
+  /* As it starts to look away, and as it comes back. */
+  @keyframes reply-blink {
+    0%, 22%, 28%, 76%, 82%, 100% { transform: scaleY(1); }
+    25%, 79% { transform: scaleY(0.1); }
+  }
+
+  @keyframes reply-bounce {
+    0%, 100% { transform: scale(1.07, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+    45% { transform: translateY(-4px) scale(0.97, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
+  }
+
+  @keyframes reply-orbit {
+    to { --reply-turn: 360deg; }
+  }
+
+  @keyframes reply-open {
+    from { clip-path: inset(0 calc(100% - 38px) 0 0 round 19px); }
+    to { clip-path: inset(0 round 19px); }
+  }
+
+  @keyframes reply-open-rtl {
+    from { clip-path: inset(0 0 0 calc(100% - 38px) round 19px); }
+    to { clip-path: inset(0 round 19px); }
+  }
+
+  .activity-chevron {
+    transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .activity-progress > span {
+    transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+  }
+}

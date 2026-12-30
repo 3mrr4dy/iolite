@@ -1,0 +1,55 @@
+/* Only the windowed Mac shares a header with AppKit. */
+:root[data-mac-window] [data-mac-sidebar-header='list'] {
+  gap: 2px;
+  padding: 0 4px 0 var(--mac-controls-width);
+}
+:root[data-mac-window] header > [data-mac-sidebar-header='list'] {
+  margin-inline: -12px;
+}
+:root[data-mac-window] [data-mac-sidebar-header='list'] button {
+  width: var(--mac-button, 30px) !important;
+  height: var(--mac-button, 30px) !important;
+}
+:root[data-mac-window] [data-mac-sidebar-header='list'] button > svg {
+  width: clamp(15px, calc(var(--mac-button, 30px) * 0.57), 17px);
+  height: clamp(15px, calc(var(--mac-button, 30px) * 0.57), 17px);
+}
+:root[data-mac-window] [data-mac-sidebar-header='list'] > [role='group'] {
+  gap: 2px;
+  padding: 2px;
+}
+:root[data-mac-window] [data-mac-sidebar-actions] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+:root[data-mac-window] [data-mac-sidebar-actions] > * {
+  margin-inline: 0;
+}
+:root[data-mac-window] [data-mac-sidebar-header]:not([data-session-label]) [data-new-session] {
+  width: var(--mac-button, 30px) !important;
+  overflow: hidden;
+  justify-content: center;
+  padding: 0;
+}
+:root[data-mac-window] [data-mac-sidebar-header]:not([data-session-label]) [data-new-session] span {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+  pointer-events: none;
+}
+:root[data-mac-window] [data-session-label] [data-new-session] {
+  width: auto !important;
+  padding-inline: 10px 12px;
+}
+:root[data-mac-window] [data-session-label] [data-new-session] span {
+  display: inline;
+  width: max-content;
+}
+:root[data-mac-window] [data-mac-sidebar-header='rail'] {
+  height: 44px;
+  margin-top: var(--mac-controls-height);
+}

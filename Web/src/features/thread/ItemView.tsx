@@ -1,0 +1,318 @@
+/**
+ * Port of UsualUI/Thread/TranscriptView.swift's `ItemView`, `UserBubbleContent` and
+ * Bubbles.swift's `AgentBubble`, RoutineLine.swift and BotTalkLines.swift's `BotExchangeLine`: a
+ * transcript item as a conversation shows it.
+ */
+import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare } from 'lucide-react'
+import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+import { messageParts } from '@/features/composer/quotes'
+import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { splitAttachments } from '@/model/chat/attachment'
+import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
+import { fromRoutine } from '@/model/chat/gatewayTurn'
+import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { type Contact, profileOf } from '@/model/contact'
+import type { WebSource } from '@/model/chat/webSources'
+import { detected } from '@/model/chat/detectedText'
+import { cn } from '@/lib/utils'
+import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCardLines'
+import { Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek } from '@/features/thread/FoldedLines'
+import { ActivityLine } from '@/features/thread/StepLines'
+import { WorkingRow } from '@/features/thread/WorkingLine'
+import { SentMedia } from '@/features/thread/Media'
+import { MediaContext, useMediaSource } from '@/features/thread/mediaSource'
+import { useChatFinder } from '@/features/thread/chatFinder'
+import { PlainText } from '@/features/thread/MessageText'
+import { ReplyBody } from '@/features/thread/ReplyBody'
+import { LongWords } from '@/features/thread/LongWords'
+import { MessageRow } from '@/features/thread/MessageRow'
+import { LinkPreviewRow } from '@/features/thread/LinkPreviewRow'
+import { bubbleCorners } from '@/features/thread/bubbleGroups'
+import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
+import { isToolActivity } from '@/features/thread/transcriptRows'
+import { textDirection } from '@/lib/bidi'
+import { WaitingAsksContext } from '@/features/thread/transcriptContext'
+
+const noSources: readonly WebSource[] = []
+
+/** Rooms only: who wrote a member's reply. */
+export interface MemberAuthor {
+  name: string
+  contact: Contact | null
+  /** The member's handle: a quote of its words mentions it, so the reply goes to that member. */
+  handle?: string | null
+  /** Its avatar's colour, which its name shows in. */
+  color?: MemberColor | null
+}
+
+export interface ItemViewProps {
+  item: TranscriptItem
+  /** The chat or room, for which message Read Aloud reads. */
+  scope: string
+  agentName: string
+  joinsAbove?: boolean
+  joinsBelow?: boolean
+  /** Transcripts for a reply's voice memos, by path. */
+  spokenTexts?: Record<string, string>
+  /** The pages used for this answer. These references stay inline instead of adding duplicate cards. */
+  sources?: readonly WebSource[]
+  /** The message still being written: its dates, addresses and the like aren't looked for until it's done. */
+  writing?: boolean
+  author?: MemberAuthor | null
+}
+
+/** A Bot's message: as wide as its text, up to a message's width. Messages in a row share a corner where they meet. */
+export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; children: ReactNode }) {
+  return (
+    <div
+      // What a jump to this message outlines (`.found-row` in thread.css).
+      data-found-bubble={found || undefined}
+      data-message-words
+      className="bubble-incoming bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3.5 py-2 text-ink"
+      style={{ borderRadius: bubbleCorners('left', { above: joinsAbove, below: joinsBelow }) }}
+    >
+      {children}
+    </div>
+  )
+}
+
+export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, sources = noSources, writing = false, author = null }: ItemViewProps) {
+  const content = item.content
+  const readingKey = `${scope}:${item.id}`
+  switch (content.kind) {
+    case 'user':
+      return (
+        <div className={cn(joinsAbove && '-mt-3')}>
+          <MessageRow item={item} text={messageParts(splitAttachments(content.text).text).flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')} author="You" isMine readingKey={readingKey}>
+            <UserBubbleContent text={content.text} itemId={item.id} detects={!writing} said={item.date} joinsAbove={joinsAbove} joinsBelow={joinsBelow} />
+          </MessageRow>
+        </div>
+      )
+    case 'assistant':
+      return (
+        <div className={cn(joinsAbove && '-mt-3')}>
+          <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
+            {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
+            <div className="flex max-w-full min-w-0 flex-col items-start gap-2">
+              <ReplyBody
+                text={content.text}
+                place={{ item: item.id, author: null }}
+                spokenTexts={spokenTexts}
+                detects={!writing}
+                said={item.date}
+                bubble={(words, { isFirst, isLast }) => (
+                  <AgentBubble joinsAbove={joinsAbove && isFirst} joinsBelow={joinsBelow && isLast} found={isFirst}>
+                    {words}
+                  </AgentBubble>
+                )}
+              />
+              <div className="bot-side flex max-w-full min-w-0 flex-col items-start gap-2 empty:hidden">
+                <LinkPreviewRow text={content.text} excluding={sources} />
+              </div>
+            </div>
+          </MessageRow>
+        </div>
+      )
+    case 'member': {
+      const name = author?.name ?? content.id
+      return (
+        <div className={cn(joinsAbove && '-mt-3')}>
+          <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0}>
+            <div className="flex max-w-full min-w-0 items-start gap-2.5">
+              {/* Its face and name once, on the first of its messages in a row. */}
+              {author?.contact && (joinsAbove ? <span aria-hidden="true" className="w-7 shrink-0" /> : <AgentAvatar contact={author.contact} size={28} showsStatus={false} />)}
+              <div className="flex min-w-0 flex-col items-start gap-1">
+                {!joinsAbove && (
+                  <span dir={textDirection(name)} className={cn('text-[12.5px] font-semibold', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
+                    {name}
+                  </span>
+                )}
+                <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
+                  <ReplyBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} bubble={(words, { isFirst, isLast }) => <AgentBubble joinsAbove={joinsAbove && isFirst} joinsBelow={joinsBelow && isLast} found={isFirst}>{words}</AgentBubble>} />
+                  {/* A pull request's state is asked of the Bot that wrote it. No Sources: a room keeps members' replies, not their steps. */}
+                  <LinkPreviewRow text={content.text} />
+                </MemberMedia>
+              </div>
+            </div>
+          </MessageRow>
+        </div>
+      )
+    }
+    case 'activity':
+      return <ActivityLine steps={content.steps} agentName={agentName} />
+    case 'progress':
+      return <ProgressLines todos={content.todos} helpers={content.helpers} />
+    case 'notice':
+      return <NoticeLine text={content.text} />
+    case 'result':
+      return <ResultLine title={content.title} detail={content.detail} />
+    case 'routine':
+      return <RoutineLine item={item} name={content.name} output={content.output} readingKey={readingKey} />
+    case 'botMessage':
+      return <BotMessageLine from={content.from} text={content.text} />
+    case 'botAsk':
+      return <BotAskRow item={item} />
+    case 'botAnswer':
+      return <BotAnswerLine answers={content.answers} />
+    case 'approvals':
+      return <AnsweredApprovalsLine answers={content.answers} />
+    case 'pluginCard':
+      return <PluginCardLine plugin={content.plugin} text={content.text} />
+    case 'output':
+      return (
+        <MessageRow item={item} text={content.text} author={agentName} isMine={false} readingKey={readingKey}>
+          <CommandOutput text={content.text} />
+        </MessageRow>
+      )
+    case 'background':
+      return (
+        <MessageRow item={item} text={content.result} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="flex items-center gap-1.5 text-[12px] text-secondary-ink">
+              <GitBranch className="size-3 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-1">Background task: {content.task}</span>
+            </span>
+            <ReplyBody text={content.result} place={{ item: item.id, author: null }} bubble={(words) => <AgentBubble>{words}</AgentBubble>} />
+          </div>
+        </MessageRow>
+      )
+  }
+})
+
+function BotAskRow({ item }: { item: TranscriptItem }) {
+  const waiting = useContext(WaitingAsksContext)
+  if (item.content.kind !== 'botAsk') return null
+  return <BotAskLine ask={item.content.ask} waiting={waiting.has(item.content.ask.id)} />
+}
+
+/** Your message as wide as its text: attachments above the bubble, and inside it what it quotes. `itemId`: the message it is, for a quote in it to come back to; absent while it's being sent. */
+export function UserBubbleContent({ text, itemId = null, detects = false, said = null, joinsAbove = false, joinsBelow = false }: { text: string; itemId?: number | null; detects?: boolean; said?: number | null; joinsAbove?: boolean; joinsBelow?: boolean }) {
+  const finder = useChatFinder()
+  const { text: withQuote, attachments } = splitAttachments(text)
+  // A voice note's transcript rides at the end of the text; it shows under the note instead.
+  const spoken = attachments.some((ref) => isVoiceNote(ref.path)) ? splitVoiceNote(withQuote) : { text: withQuote, transcript: null }
+  const parts = messageParts(spoken.text)
+  // Attachments sit above the words, so the words' bubble doesn't meet the message before.
+  const corners = bubbleCorners('right', { above: joinsAbove && attachments.length === 0, below: joinsBelow })
+  return (
+    <div data-found-bubble={itemId !== null || undefined} className="flex max-w-(--bubble-max) min-w-0 flex-col items-end gap-1.5" style={{ borderRadius: corners }}>
+      <SentMedia attachments={attachments} transcript={spoken.transcript} />
+      {parts.length > 0 && (
+        <div data-message-words className="message-text flex min-w-0 flex-col gap-1.5 bg-user-bubble px-3.5 py-2 text-user-bubble-ink select-text" style={{ overflowWrap: 'anywhere', borderRadius: corners }}>
+          <LongWords>
+            {parts.map((part, index) =>
+              part.kind === 'quote' ? (
+                // In a chat or room it shows the message it came from, with a way back.
+                finder && itemId !== null ? (
+                  <button
+                    key={index}
+                    type="button"
+                    dir={textDirection(part.text)}
+                    title="Show the quoted message"
+                    onClick={() => finder.followQuote(part.text, itemId)}
+                    className={cn(
+                      'line-clamp-1 cursor-pointer border-s-2 border-user-bubble-ink/45 ps-2 text-start text-[13px] text-user-bubble-ink/85 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                      index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1'
+                    )}
+                  >
+                    {part.text}
+                  </button>
+                ) : (
+                  // A little more room above a quote that follows your words.
+                  <p key={index} dir={textDirection(part.text)} className={cn('line-clamp-1 border-s-2 border-user-bubble-ink/45 ps-2 text-[13px] text-user-bubble-ink/85', index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1')}>
+                    {part.text}
+                  </p>
+                )
+              ) : (
+                <PlainText key={index} text={part.text} items={detects ? detected(part.text, said) : undefined} />
+              )
+            )}
+          </LongWords>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * A routine's output, posted in its Bot's chat: a message from the Bot with the routine's name over
+ * it. A long one shows its start with Show All; one with nothing in it is only its line. Settings ›
+ * General can fold them back for a Bot whose routines are noise.
+ */
+function RoutineLine({ item, name, output, readingKey }: { item: TranscriptItem; name: string; output: string; readingKey: string }) {
+  const preferences = useChatPreferences()
+  const label = fromRoutine(name)
+  if (!preferences.showsRoutineResults || output === '')
+    return (
+      <FoldedRow icon={Clock} opens={output !== ''} label={label}>
+        <ReportPeek text={output} style="markdown" />
+      </FoldedRow>
+    )
+  return (
+    <MessageRow item={item} text={output} author={label} isMine={false} readsAloud readingKey={readingKey}>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <span className="flex items-center gap-1.5 text-[12px] text-secondary-ink">
+          <Clock className="size-3 shrink-0" aria-hidden="true" />
+          <span className="line-clamp-1">{label}</span>
+        </span>
+        <AgentBubble>
+          <ReportPeek text={output} style="markdown" />
+        </AgentBubble>
+      </div>
+    </MessageRow>
+  )
+}
+
+/**
+ * Another Bot's message and everything this Bot did for it, as one folded line. The reply went back
+ * to that Bot, so none of it is a message to you: it stays folded until you open it.
+ */
+export function BotExchangeLine({ exchange, items, agentName, scope, running, reveals }: { exchange: BotExchange; items: readonly TranscriptItem[]; agentName: string; scope: string; running: boolean; reveals: boolean }) {
+  const preferences = useChatPreferences()
+  const [chosen, setChosen] = useState<boolean | null>(null)
+  const open = chosen ?? reveals
+  const first = items[exchange.start]
+  const rest = items.slice(exchange.start + 1, exchange.end).filter((item) => preferences.advancedView || !isToolActivity(item))
+  const steps = exchangeSteps(exchange, items)
+  let title = exchangeSummary(exchange, false)
+  if (steps > 0 && preferences.advancedView) title += ` · ${steps === 1 ? '1 step' : `${steps} steps`}`
+  const Icon = exchange.isNote ? MessageSquare : MessagesSquare
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-1">
+      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-left text-[13px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {running ? (
+          <WorkingRow words={{ text: exchangeSummary(exchange, true) }} />
+        ) : (
+          <>
+            <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">{title}</span>
+          </>
+        )}
+        <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} />
+      </button>
+      {open && (
+        <div className="ml-[7px] flex min-w-0 flex-col gap-2 border-l-[1.5px] border-secondary-ink/35 pl-3.5">
+          {first?.content.kind === 'botMessage' && first.content.text !== '' && (
+            <>
+              <Caption text={`${exchange.from} wrote`} />
+              <ReportPeek text={first.content.text} style="markdown" />
+            </>
+          )}
+          {rest.map((item, index) => (
+            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} writing={running && index === rest.length - 1} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Files a room member names live in its own profile, as on the Mac (`mediaProfile`). */
+function MemberMedia({ profile, children }: { profile: string | null; children: ReactNode }) {
+  const source = useMediaSource()
+  const value = useMemo(() => (source && profile ? { ...source, profile } : source), [source, profile])
+  return <MediaContext.Provider value={value}>{children}</MediaContext.Provider>
+}

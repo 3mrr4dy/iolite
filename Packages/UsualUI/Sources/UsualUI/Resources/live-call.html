@@ -1,0 +1,529 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>GPT-Live call</title>
+<script>/* live-wire.js */</script>
+<script>
+// A GPT-Live call's media and events, run by WebKit's WebRTC inside the app (LiveCall.swift).
+// Ported from the official Hermes desktop app (apps/desktop/src/lib/voice-live.ts). It never sees
+// the gateway or its sign-in: the app exchanges the SDP offer and answer, and turns each
+// delegation into a Hermes turn. Messages to the app go through `webkit.messageHandlers.live`.
+// Every event goes through live-wire.js (inlined above by LiveCall.page), which speaks the
+// dialect the session answer named.
+
+const APPEND_CHAR_LIMIT = 1400
+const CONTEXT_WINDOW_MS = 5 * 60000
+const CONTEXT_MAX_FRAGMENTS = 80
+const ICE_GATHER_TIMEOUT_MS = 10000
+const CLOSE_TIMEOUT_MS = 15000
+// A connected call where someone spoke (you, or the greeting) but no words came back this long
+// after the later of the two: it's silent, not slow.
+const SILENT_CALL_MS = 12000
+// Mic frames (100 ms each) at a speaking voice's level before you count as having spoken.
+const SPOKEN_FRAMES = 5
+// A speaking voice's RMS after the microphone's own gain control (about -30 dBFS). A room's hum,
+// a fan or typing, after noise suppression, sit well below it.
+const VOICE_RMS = 0.03
+// The Bot's voice, as the dots read it (`read(voice).peak`, doubled), that counts as it speaking:
+// the floor the dots already use to say it speaks. Comfort noise and a muted track sit far under.
+const BOT_VOICE_PEAK = 0.09
+// Voice frames (100 ms each) over it in a row before the call counts as answering without words:
+// half a second, so a click or a burst of static doesn't.
+const BOT_VOICE_FRAMES = 5
+// The frameless dialect's `session.started` this long after the channel opens, or the open
+// channel counts as the start (Hermes waits for the event; it may never come).
+const START_FALLBACK_MS = 2000
+// The connection's numbers for `Trace`: often while the call settles, then now and again.
+const STATS_EARLY_MS = 30000
+const STATS_EARLY_EVERY_MS = 2000
+const STATS_EVERY_MS = 10000
+// The app ends the call if this stops: a suspended page cannot say it ended.
+const HEARTBEAT_MS = 3000
+
+let peer = null
+let events = null
+let microphone = null
+let audio = null
+let context = null
+let probe = null
+let closeTimer = null
+let finalized = false
+let counter = 0
+let transcript = []
+let wire = 'live'
+let greeting = ''
+let started = false
+// The session has shown it's live (see `confirmed`): until then the voice's track stays muted, so
+// a call that never got going plays nothing rather than the transport's comfort noise.
+let audible = false
+// Words came back from the call (either side): it's alive.
+let alive = false
+let spokenFrames = 0
+// The Bot was heard speaking, words or not: the watchdog stands down. Kept apart from `alive`.
+let voiceHeard = false
+let voiceFrames = 0
+// When you were first heard speaking, and when the greeting went out (`now()`), for the watchdog.
+let spokeAt = null
+let greetedAt = null
+let watchdog = null
+let startFallback = null
+let micMuted = false
+// You hung up: nothing is heard or captured from here, whatever arrives.
+let hangingUp = false
+let answeredAt = null
+let statsTimer = null
+let beat = null
+// Which of our events each `event_id` was, so a rejection names it.
+const sentTypes = new Map()
+
+function post(type, body = {}) {
+  window.webkit.messageHandlers.live.postMessage({ type, ...body })
+}
+
+function now() {
+  return Date.now()
+}
+
+function nextId(prefix) {
+  counter += 1
+  return `${prefix}_${counter}`
+}
+
+function send(event) {
+  if (!events || events.readyState !== 'open') return false
+  for (const frame of encodeClientEvent(wire, event)) {
+    events.send(JSON.stringify(frame))
+    if (typeof frame.event_id === 'string') {
+      sentTypes.set(frame.event_id, String(frame.type))
+      if (sentTypes.size > 200) sentTypes.delete(sentTypes.keys().next().value)
+    }
+  }
+  return true
+}
+
+function waitForIce(connection) {
+  if (connection.iceGatheringState === 'complete') return Promise.resolve()
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, ICE_GATHER_TIMEOUT_MS) // the vendor answers with what it has
+    connection.addEventListener('icegatheringstatechange', () => {
+      if (connection.iceGatheringState === 'complete') {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+  })
+}
+
+// Microphone and voice loudness, 0…1, ten times a second.
+function armProbe() {
+  try {
+    context = new AudioContext()
+    const analyser = stream => {
+      const node = context.createAnalyser()
+      node.fftSize = 512
+      context.createMediaStreamSource(stream).connect(node)
+      return node
+    }
+    const mic = analyser(microphone)
+    let voice = null
+    // Peak for the dots, RMS for whether it's a voice.
+    const read = node => {
+      if (!node) return { peak: 0, rms: 0 }
+      const buffer = new Uint8Array(node.frequencyBinCount)
+      node.getByteTimeDomainData(buffer)
+      let peak = 0
+      let energy = 0
+      for (const sample of buffer) {
+        const value = (sample - 128) / 128
+        peak = Math.max(peak, Math.abs(value))
+        energy += value * value
+      }
+      return { peak: Math.min(peak * 2, 1), rms: Math.sqrt(energy / buffer.length) }
+    }
+    let quiet = 0
+    probe = setInterval(() => {
+      if (!voice && audio && audio.srcObject) voice = analyser(audio.srcObject)
+      const spoken = read(voice).peak
+      const heard = read(mic)
+      micFrame(heard.rms)
+      voiceFrame(spoken)
+      quiet = spoken > BOT_VOICE_PEAK ? 0 : quiet + 1
+      post('level', { mic: heard.peak, speaking: quiet < 4 })
+    }, 100)
+  } catch {
+    // No analyser: no dots, the call still works.
+  }
+}
+
+async function start(history) {
+  try {
+    peer = new RTCPeerConnection()
+    audio = new Audio()
+    audio.autoplay = true
+    peer.addEventListener('track', event => {
+      if (hangingUp || finalized) return
+      audio.muted = !audible
+      audio.srcObject = new MediaStream([event.track])
+      audio.play().catch(() => undefined)
+    })
+    peer.addEventListener('connectionstatechange', () => {
+      post('state', { connection: String(peer.connectionState), ice: String(peer.iceConnectionState) })
+      if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') finish('connection_lost', null)
+    })
+    peer.addEventListener('iceconnectionstatechange', () => {
+      post('state', { connection: String(peer.connectionState), ice: String(peer.iceConnectionState) })
+    })
+    microphone = await navigator.mediaDevices.getUserMedia({
+      audio: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
+    })
+    for (const track of microphone.getAudioTracks()) {
+      peer.addTrack(track, microphone)
+      track.addEventListener('mute', () => { if (!micMuted && !hangingUp) post('micmuted') })
+      track.addEventListener('ended', () => { if (!hangingUp) post('micended') })
+    }
+    // Before the offer, so its m-line is negotiated.
+    events = peer.createDataChannel('oai-events')
+    events.addEventListener('message', ({ data }) => handle(String(data)))
+    events.addEventListener('close', () => finish('connection_lost', null))
+    events.addEventListener('open', opened)
+    const offer = await peer.createOffer()
+    await peer.setLocalDescription(offer)
+    await waitForIce(peer)
+    if (!peer.localDescription || !peer.localDescription.sdp) throw new Error('No local SDP offer')
+    armProbe()
+    post('offer', { sdp: peer.localDescription.sdp, history })
+  } catch (error) {
+    post('failed', { message: String((error && error.message) || error), name: (error && error.name) || '' })
+  }
+}
+
+// The session answer: the SDP, the dialect its data channel speaks, and the line to greet with.
+async function answer(sdp, protocol, greetingText) {
+  const parsed = parseWireProtocol(protocol)
+  if (!parsed) {
+    post('unsupported', { protocol: String(protocol) })
+    finish('unsupported_protocol', null)
+    return
+  }
+  wire = parsed
+  greeting = String(greetingText || '').trim()
+  try {
+    await peer.setRemoteDescription({ type: 'answer', sdp })
+  } catch (error) {
+    post('failed', { message: String((error && error.message) || error), name: '' })
+    return
+  }
+  answeredAt = now()
+  statsTimer = setTimeout(sampleStats, 0)
+}
+
+// Greet on `session.started`, as Hermes does. The frameless dialect may not say it: there the
+// open channel counts as the start if the event hasn't come soon after.
+function opened() {
+  if (wire !== 'frameless_bidi') return
+  startFallback = setTimeout(() => {
+    startFallback = null
+    if (!started) markStarted()
+  }, START_FALLBACK_MS)
+}
+
+function markStarted() {
+  if (startFallback) clearTimeout(startFallback)
+  startFallback = null
+  if (!beat && !hangingUp) {
+    post('heartbeat')
+    beat = setInterval(() => { if (!hangingUp) post('heartbeat') }, HEARTBEAT_MS)
+  }
+  if (!started) {
+    started = true
+    if (greeting && !hangingUp) {
+      greetedAt = now()
+      speak(null, greeting)
+      armWatchdog()
+    }
+  }
+  post('started', {})
+}
+
+// The Live API's `session.started`, or on either dialect words or a hand-off from the call. The
+// frameless dialect's open channel isn't enough: it opened on calls that then only hissed.
+function confirmed() {
+  if (audible || finalized || hangingUp) return
+  audible = true
+  if (audio) audio.muted = false
+}
+
+// One microphone frame's RMS. Counts only once the call can hear you, and not while you're muted.
+function micFrame(rms) {
+  if (spokeAt !== null || micMuted || hangingUp || !events || events.readyState !== 'open') return
+  if (rms >= VOICE_RMS) spokenFrames += 1
+  if (spokenFrames < SPOKEN_FRAMES) return
+  spokeAt = now()
+  armWatchdog()
+}
+
+// One frame of the Bot's voice at this peak. A voice that speaks without transcripts the page can
+// decode still answers: half a second of it over the floor stands the watchdog down. Only once
+// the track plays (`audible`): until then nothing is heard, so the call isn't answering.
+function voiceFrame(peak) {
+  if (voiceHeard || !audible || hangingUp) return
+  voiceFrames = peak > BOT_VOICE_PEAK ? voiceFrames + 1 : 0
+  if (voiceFrames < BOT_VOICE_FRAMES) return
+  voiceHeard = true
+  if (watchdog) clearTimeout(watchdog)
+  watchdog = null
+}
+
+// The later of your first words and the greeting; -Infinity before either.
+function silentSince() {
+  return Math.max(spokeAt === null ? -Infinity : spokeAt, greetedAt === null ? -Infinity : greetedAt)
+}
+
+// Fires SILENT_CALL_MS after the later of your first words and the greeting, unless words or the
+// Bot's voice came back.
+function armWatchdog() {
+  if (watchdog) clearTimeout(watchdog)
+  watchdog = null
+  if (alive || voiceHeard || finalized || hangingUp) return
+  const since = silentSince()
+  if (since === -Infinity) return
+  watchdog = setTimeout(checkAlive, Math.max(0, since + SILENT_CALL_MS - now()))
+}
+
+function checkAlive() {
+  watchdog = null
+  if (alive || voiceHeard || finalized || hangingUp) return
+  const since = silentSince()
+  if (now() - since >= SILENT_CALL_MS) post('silent', { protocol: wire })
+  else armWatchdog()
+}
+
+// The connection's numbers for the app's trace (no words): what arrives on the voice's track and
+// how it decodes, what the microphone sends, and how this page plays it.
+async function sampleStats() {
+  statsTimer = null
+  if (finalized || !peer || typeof peer.getStats !== 'function') return
+  try {
+    const report = await peer.getStats()
+    const byId = new Map()
+    report.forEach(stat => byId.set(stat.id, stat))
+    const sample = { at: now() - answeredAt }
+    report.forEach(stat => {
+      if (stat.kind !== 'audio' && stat.mediaType !== 'audio') return
+      if (stat.type === 'inbound-rtp') {
+        const codec = byId.get(stat.codecId) || {}
+        Object.assign(sample, {
+          codec: codec.mimeType, clockRate: codec.clockRate, channels: codec.channels,
+          packetsReceived: stat.packetsReceived, packetsLost: stat.packetsLost, bytesReceived: stat.bytesReceived,
+          jitter: stat.jitter, audioLevel: stat.audioLevel, totalAudioEnergy: stat.totalAudioEnergy,
+          concealedSamples: stat.concealedSamples, totalSamplesReceived: stat.totalSamplesReceived,
+        })
+      } else if (stat.type === 'outbound-rtp') {
+        sample.packetsSent = stat.packetsSent
+      } else if (stat.type === 'media-source') {
+        sample.micLevel = stat.audioLevel
+      }
+    })
+    if (audio) {
+      sample.muted = audio.muted ? 1 : 0
+      sample.paused = audio.paused ? 1 : 0
+    }
+    if (context) sample.contextRate = context.sampleRate
+    if (!finalized) post('stats', sample)
+  } catch {
+    // No numbers this time; the call goes on.
+  }
+  if (finalized) return
+  statsTimer = setTimeout(sampleStats, now() - answeredAt < STATS_EARLY_MS ? STATS_EARLY_EVERY_MS : STATS_EVERY_MS)
+}
+
+// The delegation's text is the user's last words; the spoken exchange around it goes as context.
+function delegation() {
+  const last = transcript[transcript.length - 1]
+  const floor = last ? last.endMs - CONTEXT_WINDOW_MS : 0
+  const recent = transcript.filter(fragment => fragment.endMs >= floor).slice(-CONTEXT_MAX_FRAGMENTS)
+  const turns = []
+  for (const fragment of recent) {
+    const previous = turns[turns.length - 1]
+    if (previous && previous.speaker === fragment.speaker) previous.text += fragment.text
+    else turns.push({ speaker: fragment.speaker, text: fragment.text })
+  }
+  const lastUser = [...turns].reverse().find(turn => turn.speaker === 'user')
+  const prompt = ((lastUser && lastUser.text) || '').replace(/\s+/g, ' ').trim()
+  const spoken = turns
+    .map(turn => `${turn.speaker === 'user' ? 'User' : 'Voice assistant'}: ${turn.text.replace(/\s+/g, ' ').trim()}`)
+    .filter(line => !line.endsWith(': '))
+    .join('\n')
+  return { prompt: prompt || spoken.slice(-400), context: spoken }
+}
+
+// OpenAI's sign-in and limit names, from `type` and `code` nested or at the top level as this
+// page already reads them. Anything else is traced and the call goes on.
+function errorEnds(type, code) {
+  if (type === 'authentication_error' || code === 'invalid_api_key') return 'signin'
+  if (
+    type === 'insufficient_quota' ||
+    type === 'rate_limit_error' ||
+    code === 'insufficient_quota' ||
+    code === 'rate_limit_exceeded' ||
+    code === 'rate_limited'
+  )
+    return 'limit'
+  return ''
+}
+
+function handle(raw) {
+  let event
+  try {
+    const frame = JSON.parse(raw)
+    post('event', { event: String(frame.type || '') })
+    event = decodeServerEvent(frame)
+  } catch {
+    return
+  }
+  // Hung up: only the server's close still matters.
+  if (hangingUp && event.type !== 'session.closed') return
+  switch (event.type) {
+    case 'session.started':
+      confirmed()
+      markStarted()
+      return
+    case 'session.input_transcript.delta':
+    case 'session.output_transcript.delta': {
+      const fragment = {
+        speaker: event.type === 'session.input_transcript.delta' ? 'user' : 'assistant',
+        text: event.delta || '',
+        endMs: event.end_ms || 0,
+      }
+      if (fragment.text.trim()) {
+        alive = true
+        if (watchdog) clearTimeout(watchdog)
+        watchdog = null
+      }
+      confirmed()
+      transcript.push(fragment)
+      if (transcript.length > 2000) transcript.splice(0, transcript.length - 1500)
+      post('transcript', { speaker: fragment.speaker, text: fragment.text })
+      return
+    }
+    case 'session.delegation.created':
+      confirmed()
+      if (event.delegation && event.delegation.id) post('delegation', { id: event.delegation.id, ...delegation() })
+      return
+    case 'error': {
+      // The Live API nests the details under `error`; codex's frameless errors may carry them at
+      // the top level.
+      const error = event.error || {}
+      const code = String(error.code || event.code || '')
+      if (code === 'context_injection_incomplete') return // late appends after our own close
+      const id = error.event_id || error.client_event_id || event.client_event_id || ''
+      const rejected = (id && sentTypes.get(id)) || ''
+      const refused = Boolean(rejected) || code === 'invalid_value' || error.type === 'invalid_request_error'
+      const kind = String(error.type || '')
+      const ends = errorEnds(kind, code)
+      // Before words, only a sign-in or limit error ends the call; a refusal and any other error
+      // are traced and the call goes on. After words, Hermes and the Live API carry on.
+      post('error', {
+        code,
+        kind,
+        rejected,
+        refused,
+        fatal: !alive && Boolean(ends),
+        ends,
+        message: String(error.message || event.message || 'GPT-Live error'),
+      })
+      return
+    }
+    case 'session.closed':
+      finish(event.reason || 'closed', (event.usage && event.usage.seconds) || null)
+      return
+  }
+}
+
+function chunks(text) {
+  const clean = text.replace(/\s+/g, ' ').trim()
+  if (!clean) return []
+  if (clean.length <= APPEND_CHAR_LIMIT) return [clean]
+  const out = []
+  let current = ''
+  for (const sentence of clean.split(/(?<=[.!?])\s+/)) {
+    if (sentence.length > APPEND_CHAR_LIMIT) {
+      if (current) out.push(current)
+      current = ''
+      for (let index = 0; index < sentence.length; index += APPEND_CHAR_LIMIT) {
+        out.push(sentence.slice(index, index + APPEND_CHAR_LIMIT))
+      }
+      continue
+    }
+    const candidate = current ? `${current} ${sentence}` : sentence
+    if (candidate.length > APPEND_CHAR_LIMIT) {
+      out.push(current)
+      current = sentence
+    } else {
+      current = candidate
+    }
+  }
+  if (current) out.push(current)
+  return out
+}
+
+// Hermes's answer, or the greeting (no delegation), for the voice to say (paraphrased).
+function speak(delegationId, content) {
+  for (const chunk of chunks(content)) {
+    send({ type: 'session.commentary.append', delegation_id: delegationId, content: chunk, event_id: nextId('say') })
+  }
+}
+
+// Quiet progress for the voice ("Hermes is running the tests…").
+function think(delegationId, content) {
+  const text = content.replace(/\s+/g, ' ').trim().slice(0, APPEND_CHAR_LIMIT)
+  if (text) send({ type: 'session.thinking.append', delegation_id: delegationId, content: text, event_id: nextId('think') })
+}
+
+function setMuted(muted) {
+  micMuted = muted
+  for (const track of (microphone && microphone.getAudioTracks()) || []) track.enabled = !muted
+  send({ type: muted ? 'session.input_audio.mute' : 'session.input_audio.unmute', event_id: nextId(muted ? 'mute' : 'unmute') })
+}
+
+// Hang up: what you hear and what the call hears stop now; the session closes behind it.
+function close() {
+  if (finalized || hangingUp) return
+  stopMedia()
+  if (!send({ type: 'session.close' })) {
+    finish('close_requested', null)
+    return
+  }
+  closeTimer = setTimeout(() => finish('close_requested', null), CLOSE_TIMEOUT_MS)
+}
+
+// Terminal for media; safe to repeat.
+function stopMedia() {
+  hangingUp = true
+  if (watchdog) clearTimeout(watchdog)
+  watchdog = null
+  if (startFallback) clearTimeout(startFallback)
+  startFallback = null
+  if (probe) clearInterval(probe)
+  probe = null
+  if (beat) clearInterval(beat)
+  beat = null
+  if (microphone) microphone.getTracks().forEach(track => track.stop())
+  if (audio) {
+    audio.muted = true
+    audio.pause()
+  }
+}
+
+function finish(reason, seconds) {
+  if (finalized) return
+  finalized = true
+  if (closeTimer) clearTimeout(closeTimer)
+  if (statsTimer) clearTimeout(statsTimer)
+  stopMedia()
+  if (context) context.close().catch(() => undefined)
+  if (events) events.close()
+  if (peer) peer.close()
+  if (audio) audio.srcObject = null
+  post('closed', { reason, seconds })
+}
+</script>

@@ -1,0 +1,153 @@
+/* A single breakpoint controls both the words and the shape. AppKit measures
+   the space left by the native window controls separately. */
+@container (width < 256px) {
+  :root:not([data-mac-window]) [data-new-session] {
+    width: 32px;
+    padding-inline: 0;
+  }
+  :root:not([data-mac-window]) [data-new-session] span { display: none; }
+}
+@media (pointer: coarse) {
+  @container (width < 296px) {
+    :root:not([data-mac-window]) [data-new-session] {
+      width: 44px;
+      padding-inline: 0;
+    }
+    :root:not([data-mac-window]) [data-new-session] span { display: none; }
+  }
+}
+
+/* Sessions use one reading column with neutral blocks for the user’s messages. */
+.session-pane {
+  --column-max: 736px;
+  --user-bubble: var(--bubble);
+  --user-bubble-ink: var(--ink);
+}
+.dark .session-pane {
+  --user-bubble: #262626;
+}
+
+/* Every turn stands on its own, with room under a reply for its actions. */
+.session-pane [role='log'] > .max-w-\(--column-max\) {
+  gap: 32px;
+  padding-bottom: 36px;
+}
+.session-pane [role='log'] .-mt-3 {
+  margin-top: 0;
+}
+
+.session-pane [role='log'] .message-text {
+  letter-spacing: normal;
+  line-height: 1.6;
+}
+.session-pane [role='log'] .message-text:is([dir="rtl"], :dir(rtl)),
+.session-pane [role='log'] .message-text [dir="rtl"] {
+  line-height: 1.75;
+}
+
+/* A reply: no fill, no edge, the whole column. Each paragraph then starts at its own language's side. */
+.session-pane .bot-side[data-message-words] {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.session-pane .message-row.items-start .message-content {
+  flex: 1;
+  max-width: none;
+}
+
+.session-pane .message-row.items-start .message-content > .flex:has(.bot-side[data-message-words]) {
+  width: 100%;
+}
+
+/* A long reply is a document: its headings carry it, and each opens a new part. */
+.session-pane .bot-side .message-markdown > * + * {
+  margin-top: 0.9em;
+}
+.session-pane .bot-side .message-markdown :is(h1, h2, h3) {
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.session-pane .bot-side .message-markdown :is(h1, h2, h3)[dir="rtl"] {
+  letter-spacing: normal;
+}
+.session-pane .bot-side .message-markdown h1 {
+  font-size: 1.4em;
+}
+.session-pane .bot-side .message-markdown h2 {
+  font-size: 1.22em;
+}
+.session-pane .bot-side .message-markdown h3 {
+  font-size: 1.08em;
+}
+.session-pane .bot-side .message-markdown > * + :is(h1, h2, h3) {
+  margin-top: 1.5em;
+}
+.session-pane .bot-side .message-markdown > :is(h1, h2, h3) + * {
+  margin-top: 0.55em;
+}
+
+/* A reply's actions go in the gap below it: beside it there is no room left. */
+.session-pane .message-row.items-start .message-actions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -5px;
+  padding: 0;
+}
+/* The pointer crosses that gap on its way to them. */
+.session-pane .message-row.items-start .message-actions::before {
+  position: absolute;
+  inset: -4px 0 100%;
+  content: '';
+}
+
+/* No line of a reply ends on a lone word. */
+.session-pane .bot-side .message-markdown p {
+  text-wrap: pretty;
+}
+
+/* Touch and hold opens a row's menu, not the browser's text selection or callout. */
+[data-session-row] {
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+/* What you asked. Its corners are set on the element, joined to its neighbours as in a chat. */
+.session-pane .bg-user-bubble.message-text {
+  background-image: none;
+  border-radius: 16px !important;
+}
+
+/* The strip scrolls by wheel, touch or keyboard; a bar under it would crowd the names. */
+.session-tabs {
+  scrollbar-width: none;
+}
+.session-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Content that takes a skeleton's or nothing's place fades in; the pane also rises a touch. Nothing moves with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .session-pane {
+    animation: session-arrive 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .session-fade,
+  .session-tab {
+    animation: session-fade 180ms ease-out;
+  }
+  .session-working {
+    animation: session-working 1.8s ease-in-out infinite;
+  }
+}
+@keyframes session-arrive {
+  from { opacity: 0; transform: translateY(3px); }
+}
+@keyframes session-fade {
+  from { opacity: 0; }
+}
+@keyframes session-working {
+  50% { opacity: 0.4; }
+}

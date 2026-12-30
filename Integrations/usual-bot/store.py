@@ -1,0 +1,405 @@
+"""The devices Usual Bot pushes to, which chat each has open, and which chats are the app's. Shared by
+every profile on this gateway."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows: the lock then holds only within one process.
+    fcntl = None
+
+_lock = threading.Lock()
+_rooms_seen: dict[str, str] = {}
+# Usual Bot repeats this while a chat is open, so a crashed app can't silence pushes for long.
+PRESENCE_LIFETIME = 15
+
+# Chats a device remembers being notified about. Older ones just stay up when read elsewhere.
+TOLD_LIMIT = 200
+
+# A device's choices. Everything is on until its owner turns it off on that device.
+CHOICES = {"message": True, "needs_you": True, "previews": True, "sound": True}
+# Kept here, never shown back: the relay's key to push to the device, and the key that seals for it;
+# for a browser, its push subscription, whose address and keys let anyone with them push to it.
+SECRETS = ("send_key", "seal_key", "subscription")
+# The Bots this device answers phone tools for. Each Bot's request says only its own, as `phone`.
+PHONE_BOTS = "phone_bots"
+
+# A chat the app hasn't opened, nor a Bot used, in this long is forgotten: it gets no chat context.
+CHAT_LIFETIME = 30 * 24 * 3600
+# How old a chat's last use can get before a turn writes it down again, so most turns write nothing.
+_CHAT_REFRESH = 24 * 3600
+
+
+def _root() -> Path:
+    from hermes_constants import get_default_hermes_root
+
+    # Named for the plugin push came from, so devices added before the plugins merged stay.
+    return get_default_hermes_root() / "usual-push"
+
+
+def _read(name: str) -> dict:
+    try:
+        return json.loads((_root() / name).read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _write(name: str, value: dict) -> None:
+    root = _root()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = root / f".{name}.tmp"
+    temporary.touch(mode=0o600)
+    temporary.write_text(json.dumps(value, indent=2))
+    temporary.replace(root / name)
+
+
+def settings() -> dict:
+    return {"devices": {}, "names": {}, "alerts": {}} | _read("settings.json")
+
+
+def devices() -> dict[str, dict]:
+    return settings()["devices"]
+
+
+def put_device(device_id: str, changes: dict, bot: str = "default") -> dict:
+    """Adds a device or changes it. Fields left out stay as they were. `phone` says whether it gives
+    `bot` Phone access: the file is every Bot's, so it's kept as a list of them (`PHONE_BOTS`)."""
+    changes = dict(changes)
+    phone = changes.pop("phone", None)
+    with _shared("settings"):
+        values = settings()
+        device = CHOICES | {"muted": []} | values["devices"].get(device_id, {}) | changes
+        if isinstance(phone, bool):
+            others = [known for known in _phone_bots(device) if known != bot]
+            device[PHONE_BOTS] = others + [bot] if phone else others
+        values["devices"][device_id] = device
+        _write("settings.json", values)
+        return device
+
+
+def remove_device(device_id: str) -> None:
+    with _shared("settings"):
+        values = settings()
+        if values["devices"].pop(device_id, None) is not None:
+            _write("settings.json", values)
+    with _shared():
+        for name in ("told.json", "cleared.json"):
+            entries = _read(name)
+            if entries.pop(device_id, None) is not None:
+                _write(name, entries)
+
+
+def vapid_key(make) -> dict:
+    """The gateway's key pair for Web Push, made once by `make`. Browsers subscribe with its public
+    half, so a new one would silence every browser until it subscribed again: the lock keeps the
+    gateway and the dashboard from each making their own."""
+    with _shared("vapid"):
+        if known := _read("vapid.json"):
+            return known
+        made = make()
+        _write("vapid.json", made)
+        return made
+
+
+def set_names(names: dict[str, str]) -> None:
+    with _shared("settings"):
+        _write("settings.json", settings() | {"names": names})
+
+
+# How much a chat or room notifies, the same on every device. "needs_you" lets through only
+# approvals, questions and the like, and a run that failed; "none" lets nothing through. A mute
+# silences everything until `until` (seconds since 1970), or until it's turned off when that's None.
+LEVELS = ("all", "needs_you", "none")
+# The kinds of push a "needs_you" level lets through.
+NEEDS_YOU_KINDS = {"needs_you", "failed"}
+
+
+def _alerts_entry(value) -> dict | None:
+    """An entry as kept, or None for one that changes nothing (everything notifies)."""
+    if not isinstance(value, dict):
+        return None
+    level = value.get("level") if value.get("level") in LEVELS else "all"
+    until = value.get("until")
+    until = float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None
+    muted = value.get("muted") is True and (until is None or until > time.time())
+    if level == "all" and not muted:
+        return None
+    return {"level": level, "muted": muted, "until": until if muted else None}
+
+
+def alerts() -> dict[str, dict]:
+    """Every chat's level and mute that holds now, by chat: a profile, or `room:<id>`."""
+    kept = settings().get("alerts")
+    entries = {chat: _alerts_entry(value) for chat, value in (kept.items() if isinstance(kept, dict) else [])}
+    return {chat: entry for chat, entry in entries.items() if entry}
+
+
+def put_alerts(chat: str, value: dict) -> dict:
+    """Sets a chat's level and mute for every device. Answers what's kept now."""
+    entry = _alerts_entry(value)
+    # Under the file lock: the gateway drops gone devices while the dashboard saves, and two
+    # devices can save at once.
+    with _shared("settings"):
+        values = settings()
+        kept = values["alerts"] if isinstance(values.get("alerts"), dict) else {}
+        # Mutes that ended go as anything is saved, so the file doesn't grow.
+        kept = {key: old for key, old in kept.items() if key != chat and _alerts_entry(old)}
+        if entry:
+            kept[chat] = entry
+        values["alerts"] = kept
+        _write("settings.json", values)
+    return entry or {"level": "all", "muted": False, "until": None}
+
+
+def allows(chat: str, kind: str) -> bool:
+    """Whether the chat's level and mute let a push of this kind through. A test always goes."""
+    if kind == "test":
+        return True
+    kept = settings().get("alerts")
+    entry = _alerts_entry(kept.get(chat)) if isinstance(kept, dict) else None
+    if entry is None:
+        return True
+    if entry["muted"] or entry["level"] == "none":
+        return False
+    return entry["level"] == "all" or kind in NEEDS_YOU_KINDS
+
+
+def public(device_id: str, device: dict, bot: str = "default") -> dict:
+    """A device without its keys, for the app to show, and whether it gives `bot` Phone access."""
+    shown = {key: value for key, value in device.items() if key not in SECRETS and key != PHONE_BOTS}
+    return {"id": device_id} | shown | {"phone": bot in _phone_bots(device)}
+
+
+def _phone_bots(device: dict) -> list[str]:
+    """A device from before Phone access has none."""
+    bots = device.get(PHONE_BOTS)
+    return [known for known in bots if isinstance(known, str)] if isinstance(bots, list) else []
+
+
+def phone_devices(bot: str) -> list[str]:
+    """The devices that answer this Bot's phone tools."""
+    return [device_id for device_id, device in devices().items() if bot in _phone_bots(device)]
+
+
+def note_room(member: str, room: str) -> None:
+    """Remembers where a member last spoke. A file, as each profile loads this plugin apart."""
+    if _rooms_seen.get(member) == room:
+        return
+    _rooms_seen[member] = room
+    with _lock:
+        _write("rooms.json", _read("rooms.json") | {member: room})
+
+
+def room_of(member: str) -> str | None:
+    return _read("rooms.json").get(member)
+
+
+def _presence() -> dict[str, dict]:
+    # Only devices' entries: version 0.1 kept a single {"focused", "at"} here.
+    return {key: value for key, value in _read("presence.json").items() if isinstance(value, dict)}
+
+
+def set_open(device_id: str, chat: str | None, active: bool | None = None) -> None:
+    """The chat a device has in front of you, or `None` once it has none. `active` says you're
+    using that device; an app from before it said so is in use whenever it has a chat open. A chat
+    on a device you aren't using (a Mac you walked away from) isn't being read: it holds no push
+    and doesn't count as read."""
+    now = time.time()
+    with _lock:
+        presence = _presence()
+        if chat is None:
+            presence.pop(device_id, None)
+        else:
+            presence[device_id] = {"chat": chat, "at": now} | ({} if active is None else {"active": active})
+        _write("presence.json", presence)
+        in_use = active or (active is None and chat is not None)
+        if not (in_use or chat):
+            return
+        seen = _read("seen.json")
+        used = seen.get("devices", {}) | ({device_id: now} if in_use else {})
+        read = seen.get("chats", {})
+        if chat and active is not False:
+            read = {key: at for key, at in read.items() if key != chat} | {chat: now}
+        _write("seen.json", {"devices": used, "chats": dict(list(read.items())[-TOLD_LIMIT:])})
+
+
+def _used(device_ids: list[str]) -> dict[str, float]:
+    used = _read("seen.json").get("devices", {})
+    return {key: used[key] for key in device_ids if isinstance(used.get(key), (int, float))}
+
+
+def in_use_now(device_ids: list[str]) -> set[str]:
+    """Of these devices, the ones you're using now."""
+    now = time.time()
+    return {key for key, at in _used(device_ids).items() if now - at < PRESENCE_LIFETIME}
+
+
+def first_to_hear(device_ids: list[str]) -> list[str]:
+    """Of these devices, the ones a notification goes to straight away: those you're using, or else
+    the one you used last. The others hear later, if you haven't read it by then. With no device
+    ever seen in use, as with apps from before this, all of them hear at once."""
+    known = _used(device_ids)
+    if not known:
+        return list(device_ids)
+    now = time.time()
+    using = [key for key, at in known.items() if now - at < PRESENCE_LIFETIME]
+    return using or [max(known, key=known.get)]
+
+
+def read_since(chat: str, since: float) -> bool:
+    """Whether you've had this chat open on any device since then."""
+    at = _read("seen.json").get("chats", {}).get(chat)
+    return isinstance(at, (int, float)) and at >= since
+
+
+def is_open(chat: str) -> bool:
+    """Whether you're reading this chat on any device: then none of them hears about it. Not on a
+    device that said you aren't using it; one that doesn't say (an older app) counts."""
+    now = time.time()
+    return any(
+        entry.get("chat") == chat
+        and entry.get("active") is not False
+        and now - entry.get("at", 0) < PRESENCE_LIFETIME
+        for entry in _presence().values()
+    )
+
+
+@contextmanager
+def _shared(name: str = "told"):
+    """For a file both the gateway and the dashboard write: `told.json`, which the gateway writes as
+    it notifies and the dashboard as you read, `chats.json`, and `settings.json`."""
+    with _lock:
+        if fcntl is None:
+            yield
+            return
+        root = _root()
+        root.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with open(root / f".{name}.lock", "a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            yield
+
+
+def note_told(device_ids: list[str], chat: str) -> None:
+    """These devices now show a notification about this chat. The push carried this chat's clear
+    first, so none is owed for it any more: a later one would take down this notification."""
+    if not device_ids:
+        return
+    with _shared():
+        told = _read("told.json")
+        for device_id in device_ids:
+            chats = [known for known in told.get(device_id, []) if known != chat] + [chat]
+            told[device_id] = chats[-TOLD_LIMIT:]
+        _write("told.json", told)
+        _drop_cleared(device_ids, [chat])
+
+
+def take_told(chat: str, reader: str) -> list[str]:
+    """You're reading `chat` on `reader`: the other devices that still show a notification about it.
+
+    Forgets them, so each is cleared once, and `reader`'s own, which it clears itself. Each of the
+    others is also owed the clear in its next notification (`owed_clears`), as iOS can drop the
+    silent push.
+    """
+    with _shared():
+        _drop_cleared([reader], [chat])
+        told = _read("told.json")
+        showing = [device_id for device_id, chats in told.items() if chat in chats]
+        if not showing:
+            return []
+        for device_id in showing:
+            told[device_id] = [known for known in told[device_id] if known != chat]
+            if not told[device_id]:
+                del told[device_id]
+        _write("told.json", told)
+        others = [device_id for device_id in showing if device_id != reader]
+        cleared = _read("cleared.json")
+        for device_id in others:
+            chats = [known for known in cleared.get(device_id, []) if known != chat] + [chat]
+            cleared[device_id] = chats[-TOLD_LIMIT:]
+        if others:
+            _write("cleared.json", cleared)
+    return others
+
+
+def owed_clears(device_id: str) -> list[str]:
+    """Chats read elsewhere since this device was last notified, newest first. Its next
+    notification carries them, so its extension takes those down even when the app can't run."""
+    with _shared():
+        return list(reversed(_read("cleared.json").get(device_id, [])))
+
+
+def paid_clears(device_id: str, chats: list[str]) -> None:
+    """A notification carrying these clears reached the relay."""
+    with _shared():
+        _drop_cleared([device_id], chats)
+
+
+def _drop_cleared(device_ids: list[str], chats: list[str]) -> None:
+    """Under `_shared()`."""
+    cleared = _read("cleared.json")
+    changed = False
+    for device_id in device_ids:
+        kept = [known for known in cleared.get(device_id, []) if known not in chats]
+        if kept != cleared.get(device_id, []):
+            changed = True
+            if kept:
+                cleared[device_id] = kept
+            else:
+                del cleared[device_id]
+    if changed:
+        _write("cleared.json", cleared)
+
+
+def _fresh_chats(now: float) -> dict[str, float]:
+    return _fresh("chats.json", now)
+
+
+def _fresh(name: str, now: float) -> dict[str, float]:
+    return {
+        key: used
+        for key, used in _read(name).items()
+        if isinstance(used, (int, float)) and now - used < CHAT_LIFETIME
+    }
+
+
+def note_chat(session_id: str) -> None:
+    """The app opened this chat: its turns get the chat context."""
+    now = time.time()
+    with _shared("chats"):
+        _write("chats.json", _fresh_chats(now) | {session_id: now})
+
+
+def note_session(session_id: str) -> None:
+    """A page opened this as a Session of its own, not a Bot's chat: pushes about it can say so. Kept
+    apart from `chats.json`, as a Session's turns don't get the chat context."""
+    now = time.time()
+    with _shared("sessions"):
+        _write("sessions.json", _fresh("sessions.json", now) | {session_id: now})
+
+
+def is_session(session_id: str) -> bool:
+    """Whether a page opened this as a Session. One that compression moved to a new ID isn't known
+    until it's opened again, and until then pushes as its Bot's chat."""
+    return bool(session_id) and session_id in _fresh("sessions.json", time.time())
+
+
+def is_app_chat(session_id: str, parent_session_id: str = "") -> bool:
+    """Whether the app opened this chat, or the one it continues: compression can move a chat to a
+    new session, whose parent is the old one. Each use keeps it from being forgotten."""
+    if not session_id:
+        return False
+    now = time.time()
+    chats = _fresh_chats(now)
+    used = chats.get(session_id)
+    if used is None and not (parent_session_id and parent_session_id in chats):
+        return False
+    if used is None or now - used > _CHAT_REFRESH:
+        with _shared("chats"):
+            _write("chats.json", _fresh_chats(now) | {session_id: now})
+    return True

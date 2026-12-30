@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window color from Web/src/styles.css. -->
+<resources>
+    <color name="window">#F6F4F0</color>
+    <color name="lilac">#BAACFF</color>
+    <color name="ink">#181425</color>
+    <color name="accent">#6046AC</color>
+    <color name="on_accent">#FFFFFF</color>
+</resources>

@@ -1,0 +1,130 @@
+/* The shell's own motion and scrollbars. Colours come from the tokens in src/styles.css only. */
+
+/* Lists scroll with a thin bar that keeps out of the way, as the Mac's overlay scrollers do. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;
+}
+
+/*
+ * The side panel slides in from the window's edge on an ease-out quartic, most of the way in the
+ * first frames then a long settle (SidePanel.swift's `motion`). The chat takes its new width at once.
+ * The file panel's; the profile's and the shell's pushed pages move by `slide.ts`, both ways.
+ */
+@keyframes usual-panel-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.panel-slide-in {
+  animation: usual-panel-in 0.24s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* The chat under a panel that has no room beside it. It fades as the panel slides. */
+@keyframes usual-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.panel-backdrop {
+  background: rgb(0 0 0 / 0.22);
+  animation: usual-backdrop-in 0.24s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* On its way out it takes no clicks: the chat is live again. */
+.panel-backdrop-out {
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+  transition: opacity 0.18s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* An overlay (Settings, a Bot's computer) fades and rises a little. */
+@keyframes usual-overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.overlay-in {
+  animation: usual-overlay-in 0.2s ease-out;
+}
+
+/* A phone's file viewer comes in from the right, as iPhone's pages do. */
+@keyframes usual-push-in {
+  from {
+    transform: translateX(24%);
+    opacity: 0.6;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.push-in {
+  animation: usual-push-in 0.24s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* A pushed page's edge over the one it slides across. */
+.pushed-page {
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-slide-in,
+  .panel-backdrop,
+  .overlay-in,
+  .push-in {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* A chat that takes longer than a moment to load (ChatSkeleton): it waits before it shows. */
+@keyframes usual-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes usual-skeleton-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.chat-skeleton {
+  animation:
+    usual-skeleton-in 0.2s ease-out 0.4s backwards,
+    usual-skeleton-breathe 1.8s ease-in-out 0.6s infinite;
+}
+/* Its wait still holds: only the fade and the breathing go. */
+@media (prefers-reduced-motion: reduce) {
+  .chat-skeleton {
+    animation: usual-skeleton-in 0s step-end 0.4s backwards;
+  }
+}
+
+/* A captured pointer can travel past a column's width limit or cross an
+   embedded view. Keep the resize cursor there without restyling every row. */
+:root[data-column-drag],
+:root[data-column-drag]::after {
+  cursor: col-resize;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:root[data-column-drag]::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+}

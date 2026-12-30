@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Per-developer signing (copy Config/Local.xcconfig.example)
+Config/Local.xcconfig
+
+# Avatar design sources that stay on the designer's machine: the full-size originals and
+# their zip (the app ships 256 px copies), third-party reference sheets, and generation
+# receipts that record local file paths.
+design/avatars/*.zip
+design/avatars/*/png/
+design/avatars/*/references/
+design/avatars/*/receipts/
+
+# Python
+__pycache__/
+
+# Local Claude Code state (worktrees, local settings). skills links to .agents/skills.
+.claude/*
+!.claude/skills
+
+# Optional Arabic font, shared with self-hosted builds only.
+/Packages/UsualUI/Sources/UsualUI/Resources/whatsapp-sans.woff2

@@ -1,0 +1,153 @@
+import { useEffect, useState } from 'react'
+import { desktop, desktopAction, desktopDemo, watchDesktopConnection } from '@/desktop'
+import { ApiFailure } from '@/api'
+import { IoStone } from '@/components/avatar/IoStone'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Toaster } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { ConnectView } from '@/features/connect/ConnectView'
+import { SetupScanButton } from '@/features/connect/SetupScan'
+import { PageStartHosts } from '@/features/connect/StartHosts'
+import { FirstRunFlow } from '@/features/connect/Welcome'
+import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
+import { loadAppInfo } from '@/features/notifications/pwa'
+import { routeGatewayId, parseRoute } from '@/features/shell/routes'
+import { Shell } from '@/features/shell/Shell'
+import { AppModel } from '@/model/AppModel'
+import { firstRun } from '@/model/firstRun'
+import { useModel } from '@/model/observable'
+import { gatewaySetups } from '@/model/setup/gatewaySetup'
+import { AppProvider } from '@/model/react'
+
+/**
+ * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
+ * until a gateway is signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
+ */
+export function App() {
+  const [app, setApp] = useState<AppModel | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [needsSignIn, setNeedsSignIn] = useState(false)
+
+  useEffect(() => {
+    let made: AppModel | null = null
+    let cancelled = false
+    let unwatch: (() => void) | undefined
+    // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
+    const source = desktopDemo
+      ? Promise.resolve({ demo: true, gateways: [], allowedGateways: [], build: { build: 0, commit: 'demo', version: 'demo' } })
+      : loadAppInfo()
+    // Only the demo needs its made-up gateways' code.
+    const opening = source.then(async (info) => ({ info, demo: info.demo ? await import('@/demo') : null }))
+    opening.then(
+      ({ info, demo }) => {
+        if (cancelled) return
+        made = demo ? demo.createDemoApp(info) : new AppModel(info)
+        made.start()
+        // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
+        if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
+        // A link or a reload names its gateway: go there before the stored one gets far connecting.
+        const linked = routeGatewayId(parseRoute(window.location.pathname))
+        if (linked) made.switchTo(linked)
+        // For looking at the model from a headless browser while developing.
+        if (import.meta.env.DEV) (window as { usualBot?: AppModel }).usualBot = made
+        unwatch = watchDesktopConnection(made)
+        setApp(made)
+        desktopAction('ready')
+      },
+      (error: unknown) => {
+        if (cancelled) return
+        if (desktop && error instanceof ApiFailure && error.status === 401) setNeedsSignIn(true)
+        setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+      }
+    )
+    return () => {
+      cancelled = true
+      unwatch?.()
+      made?.stop()
+    }
+  }, [])
+
+  return (
+    <TooltipProvider>
+      {app ? (
+        <AppProvider app={app}>
+          <Screen app={app} />
+          <PageStartHosts />
+        </AppProvider>
+      ) : desktop && problem ? (
+        <main className="grid h-full place-items-center bg-pane px-6 text-ink">
+          <section className="max-w-sm text-center">
+            <IoStone className="mx-auto mb-4 size-16" state={needsSignIn ? 'ready' : 'disconnected'} />
+            <h1 className="text-lg font-semibold">{needsSignIn ? 'Sign in to Hermes' : 'Can’t reach Usual Bot'}</h1>
+            <p role="status" className="my-3 text-sm leading-relaxed text-secondary-ink">
+              {needsSignIn ? 'Connect this Mac to open your bots and sessions.' : 'Check your private connection to Hermes, then try again.'}
+            </p>
+            <button type="button" className="mt-2 rounded-full bg-ink px-5 py-2 text-sm font-medium text-pane transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4" onClick={() => desktopAction(needsSignIn ? 'signin' : 'retry')}>
+              {needsSignIn ? 'Sign In' : 'Try Again'}
+            </button>
+          </section>
+        </main>
+      ) : desktop ? (
+        <div className="flex h-full bg-pane" role="status" aria-label="Opening Usual Bot">
+          <div aria-hidden="true" className="w-[250px] shrink-0 space-y-6 border-e border-border bg-window p-5">
+            <Skeleton className="mb-10 h-7 w-16 rounded-full" />
+            {[32, 24, 28, 20].map((width) => (
+              <div key={width} className="flex items-center gap-3">
+                <Skeleton className="size-8 rounded-full" />
+                <Skeleton className="h-3" style={{ width: width * 4 }} />
+              </div>
+            ))}
+          </div>
+          <div aria-hidden="true" className="flex min-w-0 flex-1 flex-col items-center justify-between p-4">
+            <Skeleton className="h-9 w-28 rounded-full" />
+            <Skeleton className="h-12 w-full max-w-3xl rounded-full" />
+          </div>
+        </div>
+      ) : (
+        <div className="grid h-full place-items-center text-secondary-ink">
+          <div role="status" className="flex max-w-sm flex-col items-center gap-4 text-center">
+            <IoStone className="size-14" state={problem ? 'disconnected' : 'ready'} />
+            {problem ? <p>{problem}</p> : <span className="sr-only">Opening Usual Bot</span>}
+          </div>
+        </div>
+      )}
+      <Toaster />
+    </TooltipProvider>
+  )
+}
+
+/** Sign-in while the app asks for it (nothing signed in, Add Gateway, a sign-in that ended), the app otherwise. */
+function Screen({ app }: { app: AppModel }) {
+  useModel(app)
+  const setups = useModel(gatewaySetups(app))
+  const reload = () => void app.reload()
+  const info = { ...app.info, gateways: app.gateways }
+  // The Welcome when this server keeps no gateway, and in the demo with `?demo-welcome`.
+  const welcomes = app.isDemo ? new URLSearchParams(window.location.search).has('demo-welcome') : app.showsConnect && app.gateways.length === 0 && app.returnGatewayId === null
+  if (welcomes) return <FirstRunFlow app={app} info={info} onChange={reload} />
+  if (app.showsConnect) {
+    const ended = app.connect?.gatewayId ? app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId) : undefined
+    const adding = app.connect?.gatewayId === null && app.returnGatewayId !== null
+    return (
+      <ConnectView
+        key={`${app.connect?.gatewayId ?? 'new'}:${app.connect?.problem ?? ''}:${setups.acceptedCount}`}
+        info={info}
+        onChange={reload}
+        gateway={ended}
+        notice={app.connect?.problem ?? null}
+        adding={adding}
+        onCancel={app.returnGatewayId ? () => app.cancelAddingGateway() : undefined}
+        setup={ended ? null : setups.accepted}
+        onSetupUsed={() => setups.used()}
+        footer={
+          <>
+            <SetupScanButton app={app} />
+            {/* Add Gateway: the machines the gateway it left lists. Its Nous sign-in isn't offered here. */}
+            {adding && <CloudMachinesSection app={app} offersSignIn={false} />}
+          </>
+        }
+      />
+    )
+  }
+  return <Shell />
+}

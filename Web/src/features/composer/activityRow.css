@@ -1,0 +1,358 @@
+/*
+ * What stands between a conversation and its message box (ActivityRow.tsx): one card as wide as the
+ * box with a line for each thing, and one 34 px row of quiet chips over it. Colours only through the tokens in src/styles.css.
+ */
+.status-stack {
+  --strip: 38px;
+  --status-fill: color-mix(in srgb, var(--ink) 5.5%, var(--pane));
+  display: flex;
+  min-width: 0;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  container-type: inline-size;
+}
+.dark .status-stack {
+  --status-fill: color-mix(in srgb, var(--ink) 9%, var(--pane));
+}
+/* A phone's width counts as a finger, whatever pointer it reports. */
+@media (pointer: coarse), (max-width: 500px) {
+  .status-stack {
+    --strip: 44px;
+  }
+}
+
+.status-row {
+  position: relative;
+  display: flex;
+  height: 34px;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-card {
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  flex: none;
+  flex-direction: column;
+  border-radius: 18px;
+  background-color: var(--status-fill);
+}
+.status-strip {
+  display: flex;
+  height: var(--strip);
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  color: var(--ink);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.status-strip + .status-strip {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+/* The queue, with its messages in it. */
+.status-list {
+  display: block;
+  height: auto;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.status-chip {
+  display: flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  border-radius: 999px;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.status-chip,
+.status-words,
+.status-action {
+  position: relative;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition:
+    background-color 0.12s ease-out,
+    color 0.12s ease-out,
+    scale 0.1s ease-out;
+}
+
+.status-chip {
+  gap: 6px;
+  padding-inline: 9px 10px;
+}
+
+.status-chip > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.status-count {
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* All of a strip but its action opens it. */
+.status-words {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  border-radius: 18px;
+  padding-inline: 14px 12px;
+  text-align: start;
+}
+.status-words > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--secondary-ink);
+}
+.status-lead {
+  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
+  font-weight: 550;
+  text-overflow: ellipsis;
+}
+.status-detail {
+  overflow: hidden;
+  min-width: 0;
+  /* Only what the name leaves, so the name is never shortened for it, not even by part of a pixel. */
+  flex: 1 1 0;
+  color: var(--secondary-ink);
+  /* Beside the name, in whichever language it is. */
+  text-align: left;
+  text-overflow: ellipsis;
+}
+[dir='rtl'] .status-detail {
+  text-align: right;
+}
+.status-meta {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.status-words > .status-chevron {
+  width: 13px;
+  height: 13px;
+  transition: rotate 0.15s ease-out;
+}
+.status-words[data-state='open'] > .status-chevron {
+  rotate: 180deg;
+}
+@container (max-width: 480px) {
+  .status-words > .status-chevron,
+  .status-omitted {
+    display: none;
+  }
+  /* A sentence by itself takes a second line before it's cut. */
+  .status-lead:only-of-type {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    white-space: normal;
+  }
+}
+
+.status-action {
+  display: flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: 5px;
+  border-radius: 999px;
+}
+.status-action {
+  gap: 5px;
+  padding-inline: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.status-action:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .status-chip:hover {
+    background-color: var(--status-fill);
+    color: var(--ink);
+  }
+  .status-words:hover {
+    background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+  }
+  .status-action:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--ink) 9%, transparent);
+    color: var(--ink);
+  }
+}
+
+.status-chip[data-state='open'] {
+  background-color: color-mix(in srgb, var(--ink) 11%, var(--pane));
+  color: var(--ink);
+}
+
+.status-chip:active,
+.status-action:active:not(:disabled) {
+  scale: 0.97;
+}
+
+.status-chip:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+/* Inside the card, which clips. */
+.status-words:focus-visible,
+.status-action:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ring) 70%, transparent);
+}
+
+.status-chip > svg[data-tone='attention'],
+.status-words > svg[data-tone='attention'] {
+  color: var(--needs-you-ink);
+}
+.status-chip > svg[data-tone='bad'],
+.status-words > svg[data-tone='bad'] {
+  color: var(--danger);
+}
+.status-chip > svg[data-tone='good'],
+.status-words > svg[data-tone='good'] {
+  color: var(--online);
+}
+
+/* `fitRow` says which chips lose their words and which wait behind "+N". Measured with all of it showing. */
+.status-row:not([data-measuring]) > .status-chip[data-compact] > .status-label,
+.status-row:not([data-measuring]) > .status-chip[data-folded] {
+  display: none;
+}
+.status-more {
+  justify-content: center;
+  min-width: 38px;
+  font-weight: 500;
+}
+
+/* 44 px to a finger, though they look smaller. */
+@media (pointer: coarse), (max-width: 500px) {
+  .status-action {
+    height: 36px;
+  }
+  .status-chip::after,
+  .status-action::after {
+    position: absolute;
+    inset: -8px 0;
+    content: '';
+  }
+  .status-action::after {
+    inset-block: -4px;
+  }
+  .status-chip {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+
+/* The panels. A wide window's popover brings the surface; a card from elsewhere gives up its own. */
+.status-panel [data-panel='computerAsk'] > section,
+.status-panel [data-panel='allowed'] > div {
+  background: none;
+  box-shadow: none;
+}
+.status-sheet {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.status-grip {
+  display: flex;
+  height: 22px;
+  width: 100%;
+  flex: none;
+  cursor: grab;
+  touch-action: none;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+.status-grip::before {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--ink) 22%, transparent);
+  content: '';
+}
+.status-grip:focus-visible::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
+}
+.status-grip::after {
+  position: absolute;
+  inset: 0 25% auto;
+  height: 32px;
+  content: '';
+}
+
+/* Gone at once: its panel has nothing left to show while it would fade. */
+.status-panel[data-emptied][data-state='closed'] {
+  animation: none;
+  opacity: 0;
+}
+
+.status-stack [data-leaving] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes status-in {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+  @keyframes status-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes status-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+  .status-stack [data-arrived] {
+    animation: status-in 0.18s cubic-bezier(0.25, 1, 0.5, 1) backwards;
+  }
+  .status-stack [data-leaving] {
+    animation: status-out 0.12s ease-out forwards;
+  }
+  .status-working {
+    animation: status-turn 1.6s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-chip,
+  .status-words,
+  .status-chevron,
+  .status-action {
+    transition: none;
+  }
+  .status-chip:active,
+  .status-action:active:not(:disabled) {
+    scale: 1;
+  }
+}

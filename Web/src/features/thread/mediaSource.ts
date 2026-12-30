@@ -1,0 +1,134 @@
+/**
+ * Port of UsualUI/Thread/Media.swift's `MediaLoading` and DecodedImages.swift, for a page: a file a
+ * message names, fetched from the gateway once and kept a while, so a message scrolled away and
+ * back (or a chat opened again) doesn't fetch it again. Images you sent show from this browser's
+ * copy until the gateway has them.
+ */
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { MediaCache } from '@/features/thread/mediaCache'
+import { fileKind } from '@/features/files/fileKind'
+import { loadFile, type ViewedFile } from '@/features/files/fileSource'
+import { describeError } from '@/gateway/errors'
+
+/** Where a conversation's files come from, and what opens one. */
+export interface MediaSource {
+  gatewayId: string
+  /** Whose files a path names: the chat's Bot, or a room member. */
+  profile: string | null
+  sessionId: string | null
+  isDemo: boolean
+  /** Images you sent, by gateway path, before the gateway has them. */
+  sentImages?: ReadonlyMap<string, Blob>
+  /** Opens a file in the side panel (the whole page on a phone). */
+  openFile: (file: ViewedFile) => void
+  /** Opens a picture full size among the chat's others (PictureViewer.tsx); `profile`: whose files its path names; `from`: the tile it grows out of. */
+  openPicture?: (path: string, profile: string | null, from?: HTMLElement | null) => void
+  /** The gateway's reachable, so a file not fetched yet can be. */
+  isOnline: boolean
+}
+
+export const MediaContext = createContext<MediaSource | null>(null)
+
+export function useMediaSource(): MediaSource | null {
+  return useContext(MediaContext)
+}
+
+/** A file a message names, opened: a picture full size among the chat's others, anything else in the file viewer. */
+export function openMedia(source: MediaSource | null, file: { name: string; path: string }, from?: HTMLElement | null) {
+  if (!source) return
+  if (source.openPicture && fileKind(file.path) === 'image') source.openPicture(file.path, source.profile, from)
+  else source.openFile(file)
+}
+
+/** One file among every gateway's and Bot's; the gateway first. */
+export function fileKey(source: MediaSource | null, path: string | null): string | null {
+  return source && path ? [source.gatewayId, source.profile, path].join('\u0000') : null
+}
+
+/** The file's name, from its path. */
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
+}
+
+const kept = new MediaCache(80 * 1024 * 1024)
+
+export type FilePhase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; url: string; blob: Blob; wasKept: boolean } | { kind: 'failed'; message: string }
+
+/**
+ * The file at `path` as an object URL, once `enabled`. `wasKept`: it was here already, so it
+ * shows without fading in. A failure can be tried again with `retry`; offline, nothing is fetched
+ * until the gateway is back.
+ */
+export function useGatewayFile(path: string | null, enabled = true): { phase: FilePhase; retry: () => void } {
+  const source = useMediaSource()
+  const [phase, setPhase] = useState<FilePhase>({ kind: 'idle' })
+  const [attempt, setAttempt] = useState(0)
+  const key = fileKey(source, path)
+  const sent = path ? source?.sentImages?.get(path) : undefined
+  const online = source?.isOnline ?? false
+  const reachable = useRef(online)
+  const failed = phase.kind === 'failed'
+
+  // Back online, what couldn't be fetched is tried again. A file already here keeps its URL, so a
+  // connection that comes and goes doesn't stop what's playing.
+  useEffect(() => {
+    const cameBack = online && !reachable.current
+    reachable.current = online
+    if (cameBack && failed) setAttempt((value) => value + 1)
+  }, [online, failed])
+
+  useEffect(() => {
+    if (!enabled || !source || !path || !key) return
+    let url: string | null = null
+    const show = (blob: Blob, wasKept: boolean) => {
+      url = URL.createObjectURL(blob)
+      setPhase({ kind: 'ready', url, blob, wasKept })
+    }
+    const known = sent ?? kept.get(key)
+    if (known) {
+      show(known, true)
+      return () => {
+        if (url) URL.revokeObjectURL(url)
+      }
+    }
+    if (!reachable.current && !source.isDemo) {
+      setPhase({ kind: 'failed', message: 'Not downloaded yet. Connect to your gateway to see it.' })
+      return
+    }
+    const controller = new AbortController()
+    setPhase({ kind: 'loading' })
+    const file: ViewedFile = { name: fileName(path), path }
+    loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal }).then(
+      (blob) => {
+        if (controller.signal.aborted) return
+        kept.keep(key, blob)
+        show(blob, false)
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setPhase({ kind: 'failed', message: describeError(error) })
+      }
+    )
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+    // `source` changes identity on each render of the pane; what it names is in `key`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled, attempt, sent])
+
+  const retry = () => {
+    // A copy that couldn't be shown is fetched again rather than kept.
+    if (key) kept.delete(key)
+    setAttempt((value) => value + 1)
+  }
+  return { phase, retry }
+}
+
+let playing: WeakRef<HTMLMediaElement> | undefined
+
+/** One thing plays at a time, as on the Mac (MediaPlayback.swift): starting one pauses the other. */
+export function startedPlaying(element: HTMLMediaElement) {
+  const previous = playing?.deref()
+  if (previous && previous !== element && !previous.paused) previous.pause()
+  playing = new WeakRef(element)
+}

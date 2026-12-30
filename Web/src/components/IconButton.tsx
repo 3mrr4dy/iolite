@@ -1,0 +1,73 @@
+/**
+ * Port of UsualUI/Tip.swift and the round bar buttons (`SidePanelIcon`, the sidebar footer's
+ * Settings): an icon button whose tooltip is also what a screen reader says it does.
+ */
+import type { LucideIcon } from 'lucide-react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+import './ui/surfaces.css'
+
+export type IconButtonLook = 'round' | 'plain'
+
+export function IconButton({
+  label,
+  tip,
+  icon: Icon,
+  look = 'round',
+  size = 36,
+  badge,
+  pressed,
+  tipSide = 'bottom',
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<'button'>, 'children'> & {
+  /** What it does, for screen readers and its tooltip. */
+  label: string
+  /** The tooltip, when it says more than the label, such as the key that does the same. */
+  tip?: string | false
+  icon: LucideIcon
+  /** `round`: on its own disc that floats, as the Mac's glass buttons; `plain`: just the icon. */
+  look?: IconButtonLook
+  size?: number
+  /** A dot or count over the icon's corner. */
+  badge?: ReactNode
+  /** A toggle that's on, such as the terminal while it shows. */
+  pressed?: boolean
+  /** Where the tooltip goes: beside a button in a column. */
+  tipSide?: 'top' | 'right' | 'bottom'
+  children?: ReactNode
+}) {
+  // A transcript can mount hundreds of these at once. Keep the trigger
+  // focusable, but create its portal only once the tip is actually requested.
+  const [visited, setVisited] = useState(false)
+  const button = (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      className={cn(
+        'ui-press relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-ink outline-none transition-[color,background-color,box-shadow,opacity,scale] duration-100 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50',
+        look === 'round' ? 'bg-floating shadow-float hover:bg-accent' : 'text-secondary-ink hover:bg-selection hover:text-ink',
+        '[&[aria-haspopup][aria-expanded=true]]:bg-accent',
+        pressed && (look === 'round' ? 'bg-accent' : 'bg-selection'),
+        className
+      )}
+      style={{ width: size, height: size }}
+      {...props}
+    >
+      <Icon className="size-[17px]" strokeWidth={1.75} aria-hidden="true" />
+      {badge}
+      {children}
+    </button>
+  )
+  // A transcript shares one hint across its many message actions.
+  if (tip === false) return button
+  return (
+    <Tooltip onOpenChange={visited ? undefined : (open) => { if (open) setVisited(true) }}>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      {visited && <TooltipContent side={tipSide}>{tip ?? label}</TooltipContent>}
+    </Tooltip>
+  )
+}

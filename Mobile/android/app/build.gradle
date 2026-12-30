@@ -1,0 +1,29 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'dev.usualbot.mobile'
+    compileSdk = 36
+
+    defaultConfig {
+        // Build under a name of your own with -PapplicationId=com.example.usualbot.
+        applicationId = providers.gradleProperty('applicationId').getOrElse('dev.usualbot.mobile')
+        minSdk = 30
+        targetSdk = 36
+        versionCode = 1
+        versionName = '0.1.0'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The same rules the iPhone app is tested with.
+    sourceSets.test.resources.srcDir '../../shared'
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

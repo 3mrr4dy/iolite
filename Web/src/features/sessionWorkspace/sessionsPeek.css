@@ -1,0 +1,26 @@
+/* The Sessions list over the chat, while the sidebar is collapsed. It slides, never scales: its header measures itself. */
+.sessions-peek {
+  --peek-from: -10px;
+  box-shadow: var(--shadow-float), 1px 0 0 var(--border);
+}
+.sessions-peek:dir(rtl) {
+  --peek-from: 10px;
+}
+.sessions-peek[data-peek='closing'] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduced-motion]) .sessions-peek[data-peek='open'] {
+    animation: sessions-peek-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :root:not([data-reduced-motion]) .sessions-peek[data-peek='closing'] {
+    animation: sessions-peek-out 120ms ease-in;
+  }
+}
+@keyframes sessions-peek-in {
+  from { opacity: 0; translate: var(--peek-from) 0; }
+}
+@keyframes sessions-peek-out {
+  from { opacity: 1; }
+  to { opacity: 0; translate: var(--peek-from) 0; }
+}

@@ -1,0 +1,179 @@
+/**
+ * Port of UsualUI/Contacts/BotPausing.swift and Settings/PauseAllSection.swift: Pause and Resume,
+ * for one Bot or every Bot (`model/bots/pausing.ts`). Pause or Resume on a Bot's sidebar menu, a
+ * small status button next to the Bot's name, Pause Every Bot and Resume All in the sidebar's filter menu
+ * and in Settings › General, with each paused Bot and its own Resume.
+ */
+import { CirclePause, CirclePlay, LoaderCircle } from 'lucide-react'
+import { announce } from '@/components/announce'
+import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import type { MenuEntry } from '@/components/menu'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { NoticePanel } from '@/features/composer/ActivityPanel'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { SettingsSection } from '@/features/settings/parts'
+import { pausesOf } from '@/model/bots/pauses'
+import { everyBotPaused, pauseBot, pauseEveryBot, pausableBots, pausedBotCount, pausingUnavailable, resumeBot, resumeEveryBot } from '@/model/bots/pausing'
+import type { Contact } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
+
+/** What a pause does and doesn't hold, said wherever you pause: in the Simple view, one line. */
+export function pauseExplanation(advanced: boolean): string {
+  if (!advanced) return 'Stops what it’s doing and its routines until you resume it. Messages still reach it.'
+  return 'Pausing stops what it’s doing (its reply, helpers and background commands) and turns its routines off until you resume it. Messages still reach it, from here and from messaging apps, and it answers them. To hold everything on the gateway, send /pause in any chat.'
+}
+
+const startOfDay = (time: number) => {
+  const date = new Date(time)
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+/** "Paused since 9:12 AM", "Paused since yesterday, 9:12 AM" or a date further off. */
+export function pausedSince(since: number, now = Date.now(), locale?: string): string {
+  const time = new Date(since).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+  const days = Math.round((startOfDay(now) - startOfDay(since)) / 86_400_000)
+  if (days <= 0) return `Paused since ${time}`
+  if (days === 1) return `Paused since yesterday, ${time}`
+  return `Paused since ${new Date(since).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}, ${time}`
+}
+
+/** What Resume puts back. */
+export function heldWords(count: number): string {
+  if (count === 0) return 'None of its routines were on, so Resume turns none on.'
+  if (count === 1) return 'Resume turns back on the routine the pause turned off. Ones that were off stay off.'
+  return `Resume turns back on the ${count} routines the pause turned off. Ones that were off stay off.`
+}
+
+/** Pauses or resumes, and says how it went. */
+export function togglePause(gateway: GatewayModel, contact: Contact) {
+  const pauses = pausesOf(gateway)
+  const resuming = pauses.isPaused(contact.id)
+  void (resuming ? resumeBot(gateway, contact) : pauseBot(gateway, contact)).then(() => {
+    const done = resuming ? !pauses.isPaused(contact.id) : pauses.isPaused(contact.id)
+    announce(done ? `${contact.name} ${resuming ? 'resumed' : 'paused'}` : (pauses.problem(contact.id) ?? 'That didn’t work'))
+  })
+}
+
+/** Pause Every Bot or Resume All, and says it's done. */
+export function pauseAll(gateway: GatewayModel, resuming: boolean) {
+  void (resuming ? resumeEveryBot(gateway) : pauseEveryBot(gateway)).then(() => announce(resuming ? 'Paused Bots resumed' : 'Every Bot paused'))
+}
+
+/** Pause or Resume for a Bot's menu. */
+export function pauseMenuEntries(gateway: GatewayModel, contact: Contact): MenuEntry[] {
+  if (contact.kind !== 'agent') return []
+  const pauses = pausesOf(gateway)
+  const disabled = pausingUnavailable(gateway) !== null || pauses.isBusy(contact.id)
+  return pauses.isPaused(contact.id)
+    ? [{ kind: 'item', label: 'Resume', icon: CirclePlay, disabled, onSelect: () => togglePause(gateway, contact) }]
+    : [{ kind: 'item', label: 'Pause', icon: CirclePause, disabled, onSelect: () => togglePause(gateway, contact) }]
+}
+
+/** Pause Every Bot while any Bot runs, and Resume All while any is paused. */
+export function pauseAllEntries(gateway: GatewayModel): MenuEntry[] {
+  const pauses = pausesOf(gateway)
+  const disabled = pausingUnavailable(gateway) !== null || pauses.busy.size > 0
+  const paused = pausedBotCount(gateway)
+  const entries: MenuEntry[] = []
+  if (pausableBots(gateway).length && !everyBotPaused(gateway)) entries.push({ kind: 'item', label: 'Pause Every Bot', icon: CirclePause, disabled, onSelect: () => pauseAll(gateway, false) })
+  if (paused > 0) entries.push({ kind: 'item', label: `Resume All (${paused})`, icon: CirclePlay, disabled, onSelect: () => pauseAll(gateway, true) })
+  return entries
+}
+
+// Pausing is a property of the Bot, not an activity of the current reply.
+export function PauseStatus({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  const pauses = useModel(pausesOf(gateway))
+  const pause = pauses.pause(contact.id)
+  if (!pause) return null
+  const title = `${contact.name} is paused`
+  const problem = pauses.problem(contact.id)
+  const unavailable = pausingUnavailable(gateway)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" data-paused-bot="" aria-label={title} aria-description="See paused routines and resume this Bot"
+          className="group relative flex h-full shrink-0 cursor-pointer items-center gap-1 rounded-full pe-3 ps-1.5 text-[12px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/50 aria-expanded:text-ink motion-safe:transition-colors pointer-coarse:min-w-10">
+          <CirclePause className="size-3.5" aria-hidden="true" />
+          <span className="max-sm:hidden">{problem ? 'Retry' : 'Paused'}</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent aria-label={title} align="center" sideOffset={8} className="w-[min(19rem,calc(100vw-24px))] rounded-2xl p-0">
+        <NoticePanel
+          icon={CirclePause} title={title} note={pausedSince(pause.since)}
+          problem={problem ?? unavailable}
+          action={{ label: 'Resume', spoken: `Resume ${contact.name}`, disabled: unavailable !== null, busy: pauses.isBusy(contact.id), run: () => togglePause(gateway, contact) }}
+        >
+          Its routines are off. What you send still reaches it.
+        </NoticePanel>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Settings › General: Pause Every Bot or Resume All, and each paused Bot with its own Resume. */
+export function PauseAllSection({ gateway }: { gateway: GatewayModel }) {
+  const pauses = useModel(pausesOf(gateway))
+  const advanced = useChatPreferences().advancedView
+  const unavailable = pausingUnavailable(gateway)
+  const paused = pausableBots(gateway)
+    .filter((bot) => pauses.isPaused(bot.id))
+    .sort((lhs, rhs) => lhs.name.localeCompare(rhs.name))
+  const all = pauseAllEntries(gateway)
+  if (!pausableBots(gateway).length) return null
+  return (
+    <SettingsSection
+      title="Pause"
+      footer={
+        <div className="flex flex-col gap-1">
+          {unavailable && <p>{unavailable}</p>}
+          <p>{pauseExplanation(advanced)}</p>
+          <p>Once every Bot is paused, Pause Every Bot also stops new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway restarts.</p>
+        </div>
+      }
+    >
+      {paused.map((bot) => {
+        const pause = pauses.pause(bot.id)
+        const problem = pauses.problem(bot.id)
+        return (
+          <div key={bot.id} className="flex min-h-11 items-center gap-2.5 px-3.5 py-2 text-[14px] text-ink">
+            <ContactAvatar contact={{ ...bot, activity: 'idle' }} members={[]} size={26} showsStatus={false} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate">{bot.name}</span>
+              {pause && <span className="text-[12px] text-secondary-ink">{pausedSince(pause.since)}</span>}
+              {problem && <span className="text-[12px] text-danger">{problem}</span>}
+            </span>
+            {pauses.isBusy(bot.id) ? (
+              <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-label="Working" />
+            ) : (
+              <Button variant="ghost" size="sm" disabled={unavailable !== null} aria-label={`Resume ${bot.name}`} onClick={() => togglePause(gateway, bot)}>
+                Resume
+              </Button>
+            )}
+          </div>
+        )
+      })}
+      {all.map((entry) =>
+        entry.kind === 'item' ? (
+          <button
+            key={entry.label}
+            type="button"
+            disabled={entry.disabled}
+            onClick={entry.onSelect}
+            className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50"
+          >
+            {entry.icon && <entry.icon className="size-4 text-secondary-ink" aria-hidden="true" />}
+            {entry.label}
+          </button>
+        ) : null
+      )}
+      {pauses.busy.size > 0 && (
+        <p role="status" className="flex items-center gap-2 px-3.5 py-2 text-[13px] text-secondary-ink">
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          Working on it…
+        </p>
+      )}
+    </SettingsSection>
+  )
+}

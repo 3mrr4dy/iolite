@@ -1,0 +1,283 @@
+/*
+ * The open chat's bar, after Grok Bot for Mac 1.15: the name in a dark capsule in the middle, with
+ * everything else kept quiet around it. Colours only through the tokens in src/styles.css.
+ */
+
+/* Equal sides, so the name is always in the exact middle; `--side` is the most either holds, and the name shortens before it reaches one. */
+.chat-header {
+  --side: 192px;
+  container: chat-header / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  height: 54px;
+  padding: 10px 12px 3px;
+  /* Only its buttons take the pointer: between them it's the conversation's. */
+  pointer-events: none;
+}
+.chat-header[data-phone] {
+  height: 60px;
+  padding: 8px 12px;
+}
+.chat-header button {
+  pointer-events: auto;
+}
+
+/* How far the conversation reaches up behind the bar: the bar's height (Transcript.tsx). A notice or a call in the page's flow takes that room itself. */
+.chat-under-header {
+  --chat-header-overlap: 54px;
+}
+.chat-under-header:has(> .chat-header[data-phone]) {
+  --chat-header-overlap: 60px;
+}
+/* A notice below the name can wrap to several lines on a narrow screen. */
+.chat-under-header:has(> [data-finding-notice]) {
+  --chat-header-overlap: 0px;
+}
+/* Find and the way back from a quote float under the name: the conversation starts, stops and fades below them (ChatFindBars.tsx). */
+.chat-frame:has(> [data-chat-bars='1']) {
+  --chat-bars: 42px;
+}
+.chat-frame:has(> [data-chat-bars='2']) {
+  --chat-bars: 64px;
+}
+
+/* The conversation dims a little as it goes under the bar, with no edge to the shade: a tall bubble passes behind the name instead of being cut. */
+.chat-under-header .edge-scrim-top {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--pane) 86%, transparent),
+    color-mix(in srgb, var(--pane) 73%, transparent) 20%,
+    color-mix(in srgb, var(--pane) 52%, transparent) 40%,
+    color-mix(in srgb, var(--pane) 29%, transparent) 60%,
+    color-mix(in srgb, var(--pane) 9%, transparent) 82%,
+    transparent
+  );
+}
+/* A phone's words run the whole width, between Back and the name too, so they go out sooner. */
+.chat-under-header:has(> .chat-header[data-phone]) .edge-scrim-top {
+  background: linear-gradient(
+    to bottom,
+    var(--pane) 18%,
+    color-mix(in srgb, var(--pane) 96%, transparent) 46%,
+    color-mix(in srgb, var(--pane) 77%, transparent) 64%,
+    color-mix(in srgb, var(--pane) 32%, transparent) 82%,
+    transparent
+  );
+}
+/* Words under a floating bar would show either side of it. */
+.chat-frame:has(> [data-chat-bars]) .edge-scrim-top {
+  background: linear-gradient(to bottom, var(--pane) 72%, transparent);
+}
+
+/* A date goes out as it reaches the name: half of one would show each side of it (DateLabel). */
+[data-date-label] {
+  transition: opacity 0.12s ease-out;
+}
+[data-date-label][data-under-name] {
+  opacity: 0;
+}
+
+.chat-identity {
+  max-width: min(420px, calc(100cqw - 2 * var(--side) - 16px));
+}
+.chat-identity:has([data-paused-bot]) {
+  align-items: stretch;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 3px 14px color-mix(in srgb, var(--scrim) 20%, transparent);
+}
+.dark .chat-identity:has([data-paused-bot]) { background: var(--bubble); }
+.chat-header .chat-identity:has([data-paused-bot]) .chat-name {
+  padding-inline-end: 6px;
+  background: transparent;
+  box-shadow: none;
+}
+.chat-identity [data-paused-bot] {
+  height: auto;
+}
+.chat-identity [data-paused-bot]::before {
+  content: '';
+  height: 14px;
+  width: 1px;
+  margin-inline-end: 4px;
+  background: color-mix(in srgb, var(--ink) 13%, transparent);
+}
+@container chat-header (max-width: 560px) {
+  .chat-identity [data-paused-bot] span { display: none; }
+}
+
+/* The capsule: a hairline of light round its edge, over a deep soft shadow. */
+.chat-name {
+  max-width: min(420px, calc(100cqw - 2 * var(--side) - 16px));
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 1px 2px color-mix(in srgb, var(--scrim) 24%, transparent),
+    0 8px 24px -6px color-mix(in srgb, var(--scrim) 40%, transparent);
+  transition:
+    background-color 0.16s ease-out,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark .chat-name {
+  background: var(--bubble);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent),
+    0 1px 2px var(--scrim),
+    0 10px 28px -6px var(--scrim);
+}
+.chat-name:hover,
+.chat-name[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+}
+.dark .chat-name:hover,
+.dark .chat-name[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 5%, var(--bubble));
+}
+.chat-name:active {
+  transform: scale(0.985);
+}
+/* The box-shadow above would hide the focus ring, which is one too. */
+.chat-name:focus-visible,
+.chat-header-glass:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
+  outline-offset: 1px;
+}
+
+/* Another chat's name settles in; the capsule stays where it is. */
+@keyframes chat-name-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+.chat-name-content {
+  animation: chat-name-in 0.18s ease-out;
+}
+
+/* A control's own disc: the page's colour with a thin wash, solid so what passes behind it doesn't mix with its icon. */
+.chat-header-glass {
+  color: var(--secondary-ink);
+  background: color-mix(in srgb, var(--ink) 5%, var(--pane));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
+  transition:
+    background-color 0.14s ease-out,
+    color 0.14s ease-out,
+    opacity 0.14s ease-out;
+}
+.chat-header-glass:hover,
+.chat-header-glass[aria-pressed='true'],
+.chat-header-glass[aria-expanded='true'] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--pane));
+}
+.chat-header[data-phone] .chat-header-glass {
+  color: var(--ink);
+}
+
+/* At rest there's the name and Share. The rest wait out of sight for a pointer on one of the bar's buttons, the keyboard in it, or their own menu open. */
+.chat-header-tool {
+  opacity: 0;
+}
+.chat-header:hover .chat-header-tool,
+.chat-header:has(:focus-visible) .chat-header-tool,
+.chat-header-tool[aria-expanded='true'],
+.chat-header[data-phone] .chat-header-tool {
+  opacity: 1;
+}
+
+/* One ⋯ holds the tools: with Share in it on a phone and for touch, which has no hover to show them, and beside Share in a narrow chat. */
+.chat-header .chat-more {
+  display: none;
+}
+.chat-header[data-phone] .chat-more {
+  display: inline-flex;
+}
+.chat-header[data-phone] {
+  --side: 44px;
+}
+@container chat-header (max-width: 659.98px) {
+  .chat-header .chat-more {
+    display: inline-flex;
+  }
+  .chat-header .chat-tools {
+    display: none;
+  }
+  .chat-header:not([data-phone]) > * {
+    --side: 114px;
+  }
+}
+@media (pointer: coarse) {
+  .chat-header .chat-more {
+    display: inline-flex;
+  }
+  .chat-header .chat-tools,
+  .chat-header .chat-share {
+    display: none;
+  }
+  .chat-header .chat-header-tool {
+    opacity: 1;
+  }
+  .chat-header:not([data-phone]) {
+    padding-block: 5px;
+  }
+  .chat-header:not([data-phone]) > * {
+    --side: 90px;
+  }
+  .chat-header .chat-header-glass {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
+/* Room for “Not asking” beside the start's buttons, on both sides so the name stays in the middle. It shows at rest, unlike them. */
+.chat-header:has(.not-asking) > * {
+  --side: 236px;
+}
+.chat-header[data-phone]:has(.not-asking) > * {
+  --side: 90px;
+}
+@container chat-header (max-width: 659.98px) {
+  .chat-header:not([data-phone]):has(.not-asking) > * {
+    --side: 152px;
+  }
+  .chat-header .not-asking-label {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .chat-header:not([data-phone]):has(.not-asking) > * {
+    --side: 138px;
+  }
+  .chat-header .not-asking-label {
+    display: none;
+  }
+}
+
+/* The pinned messages, in a list of their own (PinnedMessages.tsx). */
+.pinned-row .pinned-remove {
+  opacity: 0;
+}
+.pinned-row:hover .pinned-remove,
+.pinned-row:focus-within .pinned-remove {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pinned-row .pinned-remove {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-name,
+  .chat-header-glass,
+  [data-date-label] {
+    transition: none;
+  }
+  .chat-name:active {
+    transform: none;
+  }
+  .chat-name-content {
+    animation: none;
+  }
+}

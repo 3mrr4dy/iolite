@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Package one signed local macOS app with the same React entry as the website."""
+import argparse
+import datetime
+import os
+import plistlib
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+source = Path(__file__).resolve().parent
+root = source.parent
+stage = root/'build'/'SharedMac'
+stage.mkdir(parents=True, exist_ok=True)
+args = argparse.ArgumentParser()
+args.add_argument('--checks', action='store_true', help='Build isolated UI test bundle')
+qa = args.parse_args().checks
+name = 'Usual Desktop QA' if qa else 'Usual Bot'
+identifier = 'dev.usualbot.local.desktopchecks' if qa else 'dev.usualbot.local.UsualBot'
+
+def run(*cmd, cwd=root, **kw):
+    subprocess.run(cmd, check=True, cwd=cwd, **kw)
+
+with tempfile.TemporaryDirectory(dir=stage) as tmp:
+    work = Path(tmp)
+    app = work/(name+'.app')
+    resources = app/'Contents/Resources'
+    resources.mkdir(parents=True)
+    binary = app/'Contents/MacOS/UsualBot'
+    binary.parent.mkdir()
+    flags = ['-D', 'DESKTOP_CHECKS', source/'Tests/HeaderChecks.swift', source/'Tests/DraftIntakeChecks.swift'] if qa else []
+    run('taskpolicy', '-c', 'utility', 'swiftc', '-swift-version', '5', '-O', '-j', '2',
+        '-parse-as-library', *flags, *sorted(source.glob('*.swift')), source/'Tests/Checks.swift', '-o', binary)
+    with (stage/'web-build.log').open('w') as log:
+        run('taskpolicy', '-c', 'utility', 'node_modules/.bin/vite', 'build',
+            '--base=usualassets://bundle/', '--outDir', resources/'Web', '--sourcemap', 'false',
+            cwd=root/'Web', stdout=log, stderr=subprocess.STDOUT,
+            env=dict(os.environ, GOMAXPROCS='2', RAYON_NUM_THREADS='2'))
+    web = resources/'Web'
+    # Dock icons and updates are native. Do not fetch a web manifest or favicon.
+    entry = web/'index.html'
+    entry.write_text('\n'.join(line for line in entry.read_text().splitlines()
+                               if not any(f'rel="{rel}"' in line for rel in ('manifest','icon','apple-touch-icon'))))
+    if not any((web/'assets').glob('whatsapp-sans-*.woff2')):
+        print('Optional local Arabic font is absent. Using the system font.')
+    for path in web.rglob('*.map'):
+        path.unlink()
+    icons = work/'AppIcon.iconset'
+    icons.mkdir()
+    # These Mac exports already contain the tile, shadow and outer margin.
+    # The opaque ios-1024.png in the same catalog is for the iPhone only.
+    catalog = root/'App/Assets.xcassets'/('AppIconDev.appiconset' if qa else 'AppIcon.appiconset')
+    for size in (16, 32, 128, 256, 512):
+        for scale in (1, 2):
+            icon = catalog/f'icon-{size*scale}.png'
+            shutil.copyfile(icon, icons/f'icon_{size}x{size}{"@2x" if scale==2 else ""}.png')
+    run('iconutil','--convert','icns',icons,'--output',resources/'AppIcon.icns')
+    shutil.copyfile(source/'IoTemplate.svg', resources/'IoTemplate.svg')
+    base = plistlib.loads((root/'Config/Info.plist').read_bytes())
+    build = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S')
+    version = next(line.split('=')[1].strip() for line in (root/'Config/Shared.xcconfig').read_text().splitlines()
+                   if line.startswith('MARKETING_VERSION'))
+    version = os.environ.get('USUALBOT_VERSION') or version
+    info = dict(CFBundleIdentifier=identifier, CFBundleName=name, CFBundleDisplayName=name,
+        CFBundleExecutable='UsualBot', CFBundlePackageType='APPL', CFBundleIconFile='AppIcon',
+        CFBundleVersion=build, CFBundleShortVersionString=version, CFBundleDevelopmentRegion='en',
+        CFBundleInfoDictionaryVersion='6.0', LSMinimumSystemVersion='26.0', NSHighResolutionCapable=True,
+        NSPrincipalClass='NSApplication', LSApplicationCategoryType='public.app-category.productivity',
+        NSMicrophoneUsageDescription='Record a voice note or dictate a message when you choose the microphone.',
+        NSLocalNetworkUsageDescription='Connect to your private Hermes gateway.',
+        NSHumanReadableCopyright='An independent app, not made by, affiliated with or endorsed by Nous Research.',
+        UsualLocalRevision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
+        UsualDesktop='WebKit')
+    if not qa:
+        info['NSServices'] = base['NSServices']
+        info['NSServices'][0]['NSSendTypes'] = ['public.utf8-plain-text']
+        info['CFBundleURLTypes'] = [dict(CFBundleURLName='Usual Bot chat link', CFBundleURLSchemes=['usualbot'])]
+    (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+    ent = plistlib.loads((root/'Config/UsualBot-macOS.entitlements').read_bytes())
+    for key in ('com.apple.security.application-groups','com.apple.security.network.server'):
+        ent.pop(key, None)
+    (work/'sandbox.plist').write_bytes(plistlib.dumps(ent))
+    run('codesign','--force','--sign','-','--options','runtime','--entitlements',work/'sandbox.plist',app)
+    run('codesign','--verify','--strict','--deep',app)
+    dest = stage/'dist'
+    dest.mkdir(exist_ok=True)
+    target = dest/app.name
+    if target.exists():
+        target.rename(work/'old.app')
+    app.rename(target)
+    print(target,build)
