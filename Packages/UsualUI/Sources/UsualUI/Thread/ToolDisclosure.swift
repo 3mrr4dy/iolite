@@ -60,7 +60,7 @@
             HStack(spacing: 6) {
                 if let time { Text(verbatim: time).scaledFont(size: 11.5).monospacedDigit().fixedSize() }
                 if isWorking {
-                    WorkingDot().padding(.trailing, 2)
+                    SessionWorkingDot().padding(.trailing, 2)
                 } else {
                     Image(systemName: tools.failed > 0 ? "exclamationmark.circle" : tools.symbols.first ?? "wrench")
                         .scaledFont(size: 12)

@@ -108,7 +108,7 @@ import SwiftUI
                         if let tools {
                             ToolDisclosure(tools: tools, isWorking: waiting)
                         } else if blocks.isEmpty, waiting {
-                            WorkingDot().transition(.opacity)
+                            SessionWorkingDot().transition(.opacity)
                         }
                         if !blocks.isEmpty { answer(blocks) }
                     }
@@ -164,7 +164,7 @@ import SwiftUI
     }
 
     /// A running session's: it has no face, and its title says it's working.
-    struct WorkingDot: View {
+    struct SessionWorkingDot: View {
         @Environment(\.conversationSight) private var sight
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
