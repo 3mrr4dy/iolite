@@ -1088,9 +1088,9 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
         @State private var barWidth: CGFloat = 0
         @Environment(\.overTabBar) private var overTabBar
     #endif
-    /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
-    @State private var bottomInset: CGFloat = 0
-    /// iPhone: the window's own bottom safe area, the home indicator's alone (0 without one).
+    /// Only the first 20 points above the home indicator change composer spacing.
+    /// The safe-area bar itself already tracks the keyboard for the entire drag.
+    @State private var keyboardLift: CGFloat = 0
     @State private var homeIndicator: CGFloat = 0
 
     func body(content: Content) -> some View {
@@ -1128,8 +1128,10 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                         .onGeometryChange(for: CGFloat.self) {
                             $0.safeAreaInsets.bottom
                         } action: {
-                            bottomInset = $0
-                            homeIndicator = UIWindow.homeIndicator
+                            let home = UIWindow.homeIndicator
+                            let lift = min(20, max(0, $0 - home))
+                            if homeIndicator != home { homeIndicator = home }
+                            if keyboardLift != lift { keyboardLift = lift }
                         }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -1245,7 +1247,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
             conversation
                 .topEdgeScrim()
                 .paneBar(edge: .bottom) {
-                    bar.environment(\.keyboardUp, bottomInset > homeIndicator)
+                    bar.environment(\.keyboardUp, keyboardLift > 0)
                         .composerFloor()
                         .padding(.top, ComposerFloor.clearance)
                 }
@@ -1261,8 +1263,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
             // 30 pt from the screen's edge, or 84 over the tab bar.
             let resting: CGFloat =
                 overTabBar ? homeIndicator > 0 ? 94 - homeIndicator : 80 : homeIndicator > 0 ? 30 - homeIndicator : 12
-            let keyboard = max(0, bottomInset - homeIndicator)
-            return resting + (8 - resting) * min(1, keyboard / 20)
+            return resting + (8 - resting) * (keyboardLift / 20)
         }
     #endif
 }

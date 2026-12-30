@@ -8,6 +8,23 @@ struct TranscriptWindowTests {
         ids.map { TranscriptItem(id: $0, content: .assistant("\($0)")) }
     }
 
+    @Test func phoneCountsVisibleMessagesAndKeepsThemWhenANewOneArrives() {
+        let messages = items(0..<90)
+        let visible = { (index: Int) in index.isMultiple(of: 3) }
+        var window = TranscriptWindow(phone: true)
+        let start = window.start(in: messages, shown: visible)
+        #expect(start == 90 - 3 * TranscriptWindow.phoneFirst)
+        window.hold(messages, shown: visible)
+        #expect(window.firstID == start)
+        #expect(window.start(in: items(0..<91), shown: visible) == start)
+        let extended = window.showEarlier(8, in: messages, shown: visible)
+        #expect(extended)
+        #expect(window.firstID == start - 24)
+        window.reset(messages, shown: visible)
+        #expect(window.firstID == start)
+        #expect(window.start(in: messages, including: 3, shown: visible) == 0)
+    }
+
     @Test func aLongConversationOpensOnItsNewestPage() {
         let items = items(0..<100)
         var window = TranscriptWindow()

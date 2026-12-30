@@ -499,14 +499,19 @@ struct MessageBox: View {
                     }
                     if !focused { typesOnHardware = false }
                 }
-                // A hardware keyboard raises no keys, so the box opens a moment after focus instead.
+                // Keep software-keyboard expansion in its own transaction. When no
+                // keyboard moves, show the controls promptly, without changing how soon
+                // dictation is allowed to assume a hardware keyboard.
                 .task(id: focused) {
                     guard focused else { return }
-                    try? await Task.sleep(for: .seconds(0.6))
+                    try? await Task.sleep(for: .milliseconds(150))
                     guard !Task.isCancelled, focused else { return }
-                    if !keyboardUp { typesOnHardware = true }
-                    guard !open else { return }
-                    withAnimation(.smooth(duration: 0.25)) { open = true }
+                    if !open, !keyboardUp {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.18)) { open = true }
+                    }
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard !Task.isCancelled, focused, !keyboardUp else { return }
+                    typesOnHardware = true
                 }
             #endif
     }

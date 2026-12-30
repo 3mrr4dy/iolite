@@ -117,7 +117,7 @@
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.pane)
             .overlay(alignment: .bottom) {
-                PhoneFoot(model: model, tab: tab, go: go) {
+                PhoneFoot(model: model, tab: tab, active: opened == nil && !isDrawerOpen, go: go) {
                     isSearching = true
                     isDrawerOpen = true
                 }
@@ -262,6 +262,7 @@
     private struct PhoneFoot: View {
         let model: AppModel
         let tab: PhoneTab
+        let active: Bool
         let go: (PhoneTab) -> Void
         let find: () -> Void
         @State private var isKeyboardUp = false
@@ -300,10 +301,17 @@
             .allowsHitTesting(!isKeyboardUp)
             // It stays put under the keys rather than riding on them.
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            // The chat and the search drawer own their keyboards. Avoid animating
+            // the tab bar underneath either of them.
+            .onChange(of: active) { _, visible in
+                if !visible, isKeyboardUp { isKeyboardUp = false }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                guard active, !isKeyboardUp else { return }
                 withAnimation(.smooth(duration: 0.2)) { isKeyboardUp = true }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                guard isKeyboardUp else { return }
                 withAnimation(.smooth(duration: 0.25)) { isKeyboardUp = false }
             }
         }

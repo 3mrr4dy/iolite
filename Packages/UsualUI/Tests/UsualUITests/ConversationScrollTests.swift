@@ -4,6 +4,23 @@ import Testing
 @testable import UsualUI
 
 struct ConversationScrollTests {
+    @Test func phoneFetchesAboveOnlyAfterSettlingNearTheTopAndPreservesTheOffset() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 1_300))
+        #expect(!state.canExtendPhoneHistory)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 160))
+        #expect(!state.canExtendPhoneHistory)
+        _ = state.scrollingByHand(false)
+        #expect(state.canExtendPhoneHistory)
+        state.addingAbove()
+        #expect(!state.canExtendPhoneHistory)
+        #expect(state.update(.init(contentHeight: 2_650, height: 700, offset: 160)) == 810)
+        #expect(!state.canExtendPhoneHistory)
+        _ = state.update(.init(contentHeight: 2_650, height: 700, offset: 810))
+        #expect(!state.canExtendPhoneHistory)
+    }
+
     /// iPhone: the bars over the message box grow while you read a little way up. What was at the
     /// bottom of the screen stays there instead of going under them.
     @Test func lessRoomKeepsTheBottomLineInSight() {

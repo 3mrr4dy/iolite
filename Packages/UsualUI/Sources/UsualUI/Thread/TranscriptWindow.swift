@@ -3,9 +3,9 @@ import HermesKit
 
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
-/// took most of a second to open and stuttered as the window resized. A conversation opens on
-/// its newest 24 rows so the first screen stays quick, and keeps that page at rest.
-/// Older rows come only from Load earlier messages, 72 shown rows at a time. Scrolling never adds them.
+/// took most of a second to open and stuttered as the window resized. The Mac and rooms open
+/// with 24 items. Phone chats count visible rows and add an earlier batch as reading pauses
+/// near the top. Load earlier messages remains available on every platform.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
 /// ones (`go`), and adds later ones as you scroll down to them. Built down to the newest, a
@@ -17,6 +17,20 @@ struct TranscriptWindow: Equatable {
     /// where 36 and 48 took a room 370 and 468 ms; on the iPhone Simulator 24 opened 1.3–1.7×
     /// slower than 12 and 36 about 2×. 24 is the most that stays cheap.
     static let first = 24
+    static let phoneFirst = 10
+    static let phoneBatch = 8
+    private let phone: Bool
+
+    init(phone: Bool = false) {
+        self.phone = phone
+    }
+
+    private func newestStart(_ items: [TranscriptItem], shown: (Int) -> Bool) -> Int {
+        phone
+            ? Self.index(before: items.count, rows: Self.phoneFirst, in: items, shown: shown)
+            : max(items.count - Self.first, 0)
+    }
+
     /// How near the newest the last lot down from a far jump's window joins them (`setLast`).
     /// Its own number, kept from when the opening page was 12: tied to the page, that lot built
     /// up to 24 rows in one step of a scroll, where the Mac adds `page` at a time.
@@ -98,11 +112,14 @@ struct TranscriptWindow: Equatable {
         in items: [TranscriptItem], including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
     ) -> Int {
-        let newest = max(items.count - Self.first, 0)
-        var start = newest
+        var start: Int
         if let firstID {
             // Undo can remove the first item shown; the one now in its place takes it.
-            start = items.firstIndex { $0.id == firstID } ?? (firstAt < items.count ? firstAt : newest)
+            start =
+                items.firstIndex { $0.id == firstID }
+                ?? (firstAt < items.count ? firstAt : newestStart(items, shown: shown))
+        } else {
+            start = newestStart(items, shown: shown)
         }
         if !leftOpening, let target, let index = items.firstIndex(where: { $0.id == target }) {
             let padded = Self.index(before: index, rows: Self.jumpPad, in: items, shown: shown)
@@ -159,9 +176,9 @@ struct TranscriptWindow: Equatable {
 
     /// Back to the newest page, held there so messages arriving at the end don't push the top
     /// ones out from under the reader.
-    mutating func reset(_ items: [TranscriptItem]) {
-        loaded = Self.first
-        setFirst(max(items.count - Self.first, 0), in: items)
+    mutating func reset(_ items: [TranscriptItem], shown: (Int) -> Bool = { _ in true }) {
+        loaded = phone ? Self.phoneFirst : Self.first
+        setFirst(newestStart(items, shown: shown), in: items)
         lastID = nil
         leftOpening = false
         jumpedAway = false
@@ -181,8 +198,8 @@ struct TranscriptWindow: Equatable {
 
     /// Held at the newest page as the chat opens, unless a page was added already: a short newest
     /// page asks for one in its first layout, which comes before the view's own setup.
-    mutating func hold(_ items: [TranscriptItem]) {
-        if firstID == nil { reset(items) }
+    mutating func hold(_ items: [TranscriptItem], shown: (Int) -> Bool = { _ in true }) {
+        if firstID == nil { reset(items, shown: shown) }
     }
 
     /// Shows `target`, a message a jump goes to. One near what's shown joins it, as if scrolled
@@ -330,8 +347,7 @@ struct TranscriptWindow: Equatable {
             min(count, loaded - have), in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
-    /// From the button: 72 shown rows, above what's built. Nothing fills in at rest, so
-    /// a press is the only way the window grows upward.
+    /// From the button: 72 shown rows, above what's built.
     mutating func loadEarlier(
         in items: [TranscriptItem], including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []

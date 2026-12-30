@@ -11,7 +11,11 @@ struct TranscriptView: View, @MainActor Equatable {
     var jumped: () -> Void = {}
     /// The last item there was when the waiting cards appeared; `-1` for none, `nil` with no cards.
     @State private var cardsAfter: Int?
-    @State private var window = TranscriptWindow()
+    #if os(iOS)
+        @State private var window = TranscriptWindow(phone: true)
+    #else
+        @State private var window = TranscriptWindow()
+    #endif
     /// A message a search jumped to, kept in what's shown.
     @State private var target: Int?
     /// The transcript load `target` counts in: a reload numbers the items afresh.
@@ -39,18 +43,19 @@ struct TranscriptView: View, @MainActor Equatable {
     var body: some View {
         let items = thread.state.items
         let tools = self.tools
+        let exchanges = self.exchanges
+        let kept = keptFailures
         // Found once: every row asks whether the line goes above it.
         let newLine = newLineID
         // Before the chat places its line, the page holds the one it opens at.
         let shown = TranscriptWindow.shown(
-            in: items, showingTools: showsTools, keeping: keptFailures, beside: tools.told,
+            in: items, showingTools: showsTools, keeping: kept, beside: tools.told,
             exchanges: exchanges)
         let start = window.start(
             in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items),
             shown: shown, exchanges: exchanges)
         // Short of the newest after a jump far up.
         let end = window.end(in: items)
-        let kept = keptFailures
         let rows = Self.rows(
             of: items, cardsAt: cardsIndex, from: start, until: end < items.count ? end : nil, folding: exchanges,
             showingTools: showsTools, keeping: kept, beside: tools.told)
@@ -105,7 +110,12 @@ struct TranscriptView: View, @MainActor Equatable {
                 #endif
             },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads,
-            earlierAnchor: { window.firstID }
+            earlierAnchor: { rows.first?.id },
+            extendHistory: {
+                window.showEarlier(
+                    TranscriptWindow.phoneBatch, in: items, including: target ?? newLine,
+                    shown: shown, exchanges: exchanges)
+            }
         ) {
             if let banner = thread.banner {
                 NoticeLine(text: banner)
@@ -144,7 +154,7 @@ struct TranscriptView: View, @MainActor Equatable {
             }
         }
         .environment(\.waitingAsks, thread.waitingAsks)
-        .onAppear { window.hold(items) }
+        .onAppear { window.hold(items, shown: shown) }
         .onDisappear {
             BuiltTranscripts.forget(thread.contactID)
             #if os(macOS)
@@ -213,7 +223,11 @@ struct TranscriptView: View, @MainActor Equatable {
                 window.reset(items)
             }
         #else
-            window.reset(items)
+            window.reset(
+                items,
+                shown: TranscriptWindow.shown(
+                    in: items, showingTools: showsTools, keeping: keptFailures, beside: tools.told,
+                    exchanges: exchanges))
         #endif
         goToTarget()
     }

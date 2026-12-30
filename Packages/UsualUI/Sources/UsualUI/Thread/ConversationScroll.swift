@@ -57,6 +57,8 @@ struct ConversationScroll<Content: View>: View {
     var lineLoads = 0
     /// iPhone: the row at the top of what's built, held after Load earlier messages.
     var earlierAnchor: () -> Int? = { nil }
+    /// Phone chats can extend the page after a swipe. Rooms still use the button.
+    var extendHistory: (() -> Bool)? = nil
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -280,13 +282,20 @@ struct ConversationScroll<Content: View>: View {
                     // A trackpad on the Mac reports `interacting` too, and a move mid-gesture holds there.
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
+                    let finishedScroll = phase == .idle && scroll.isScrollingByHand
                     apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
                     if byHand {
                         stopFill()
                     } else {
                         fillOpening()
                     }
-                    if takePendingLoad() { performLoad() }
+                    if takePendingLoad() {
+                        performLoad()
+                    } else if finishedScroll, scroll.canExtendPhoneHistory, !loadingEarlier,
+                        let extendHistory, hasEarlier(), jump == nil, tracker.pendingJump == nil
+                    {
+                        prepend(extendHistory)
+                    }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
                 // The call's tray: while its room comes or goes the inset is watched
@@ -640,21 +649,28 @@ struct ConversationScroll<Content: View>: View {
         #else
             DispatchQueue.main.async {
                 defer { loadingEarlier = false }
-                guard sight.isShown, !tracker.state.isScrollingByHand else { return }
-                tracker.heldEarlierRow = earlierAnchor()
-                tracker.state.addingAbove()
-                guard !tracker.state.isScrollingByHand, loadEarlier() else {
-                    _ = tracker.state.addedAbove()
-                    tracker.heldEarlierRow = nil
-                    return
-                }
-                Diagnostics.earlierPlaced(rows: TranscriptWindow.press)
+                if prepend(loadEarlier) { Diagnostics.earlierPlaced(rows: TranscriptWindow.press) }
             }
         #endif
     }
 
-    /// Stops a fill that is waiting or about to build. Leaving the bottom, a finger, or a press
-    /// all do this: rows above then come only from the button.
+    #if os(iOS)
+        /// Both entry points keep the same message under the reader. Never change
+        /// scroll position during a drag or deceleration.
+        @discardableResult private func prepend(_ add: () -> Bool) -> Bool {
+            guard sight.isShown, !tracker.state.isScrollingByHand else { return false }
+            tracker.heldEarlierRow = earlierAnchor()
+            tracker.state.addingAbove()
+            guard add() else {
+                _ = tracker.state.addedAbove()
+                tracker.heldEarlierRow = nil
+                return false
+            }
+            return true
+        }
+    #endif
+
+    /// Stops a pending background fill when the reader takes over.
     private func stopFill() {
         tracker.earlierSoon?.cancel()
         tracker.earlierSoon = nil

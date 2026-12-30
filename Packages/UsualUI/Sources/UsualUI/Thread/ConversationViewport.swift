@@ -351,7 +351,16 @@ struct ConversationScrollState {
         return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
-    /// Scrolling never asks for earlier rows: those come from the Load earlier messages button.
+    /// Checked once at the end of a manual scroll. The previous prepend must have
+    /// landed before its geometry can trigger another one.
+    var canExtendPhoneHistory: Bool {
+        guard let viewport, !followsEnd, !isScrollingByHand, !isAnimating, !waitingForAbove,
+            movingAbove == nil, gliding == nil, endIsBuilt
+        else { return false }
+        return viewport.offset <= viewport.height * 0.65
+    }
+
+    /// The Mac and rooms grow upward only from Load earlier messages.
     var nearsTop: Bool { false }
 
     /// Rows above may be built only at rest. A finger down or a coasting scroll holds them;
