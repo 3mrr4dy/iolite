@@ -79,7 +79,7 @@ export const browserShelf: NotificationShelf = {
   async show(title, options) {
     const registration = await mainRegistration()
     if (!registration || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    await registration.showNotification(title, { ...options, icon: '/icon-192.png?v=io1', badge: '/badge-96.png?v=io1', renotify: true } as NotificationOptions).catch(() => undefined)
+    await registration.showNotification(title, { ...options, icon: '/icon-192.png?v=io2', badge: '/badge-96.png?v=io2', renotify: true } as NotificationOptions).catch(() => undefined)
   },
 
   async shown() {

@@ -149,7 +149,7 @@ export class ConnectorList extends Observable {
     try {
       const started = await rpc.request<unknown>('connectors.connect', { owner, profile: this.profile, connectors: [connector.slug] }, 45_000)
       const id = isObject(started) ? str(started.op_id) : undefined
-      if (!id) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+      if (!id) throw new Error('The gateway sent a response iolite doesn’t understand.')
       if (this.connecting.get(connector.slug) !== starting) {
         const result = { targets: [{ name: connector.slug, status: 'skipped' }] }
         await rpc.request('connection.respond', { owner, profile: this.profile, op_id: id, result }).catch(() => undefined)
@@ -169,7 +169,7 @@ export class ConnectorList extends Observable {
   private settle(connector: Connector, snapshot: unknown, open: (url: string | null) => void): boolean {
     const rows = isObject(snapshot) && Array.isArray(snapshot.targets) ? snapshot.targets : null
     const target = rows?.map(parseTarget).find((item): item is ConnectionTarget => item?.name === connector.slug)
-    if (!target) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (!target) throw new Error('The gateway sent a response iolite doesn’t understand.')
     switch (target.state) {
       case 'connected':
         this.finish(connector, 'connected')

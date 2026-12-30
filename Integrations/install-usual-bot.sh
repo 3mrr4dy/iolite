@@ -46,7 +46,7 @@ for home in "$root"/profiles/*/; do
         [ "$(readlink "$slot")" = "$link" ] || rm "$slot"
     elif [ -d "$slot" ]; then
         if ! is_ours "$slot"; then
-            echo "Skipped $profile: its plugins/$name isn't Usual Bot's. Move it, then run this again."
+            echo "Skipped $profile: its plugins/$name isn't iolite's. Move it, then run this again."
             continue
         fi
         rm -rf "$slot"

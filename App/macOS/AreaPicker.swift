@@ -3,7 +3,7 @@
 
     /// Drag out a rectangle anywhere on screen; Esc, a plain click or switching apps cancels. A
     /// dimmed window over each screen, above everything, that takes the keyboard without bringing
-    /// Usual Bot forward.
+    /// iolite forward.
     @MainActor final class AreaPicker {
         private var windows: [PickerWindow] = []
         /// Another app coming forward (⌘Tab) takes the keyboard, so Esc would no longer reach here.

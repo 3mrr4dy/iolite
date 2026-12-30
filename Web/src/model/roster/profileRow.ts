@@ -14,7 +14,7 @@ import { type PauseCopy, parsePauseCopy } from '@/model/bots/pauseCopy'
 export interface BotMeta {
   title?: string
   color?: string
-  /** Usual Bot's own key: the official app has its own names for shapes under `shape`. */
+  /** iolite's own key: the official app has its own names for shapes under `shape`. */
   usualShape?: string
   hidden?: boolean
   pinned?: boolean
@@ -50,7 +50,7 @@ export interface ProfileRow {
   canonicalSession?: SessionSummary
   /** The names this profile had before `hermes profile rename` (or the dashboard) renamed it. */
   previousNames: string[]
-  /** Usual Bot's copy of the Bot's pause, in `ui_meta['usual-bot']` (`pauseCopy.ts`). */
+  /** iolite's copy of the Bot's pause, in `ui_meta['usual-bot']` (`pauseCopy.ts`). */
   pause?: PauseCopy
 }
 

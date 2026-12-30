@@ -186,15 +186,15 @@ function deliverText(value: unknown): string {
   return 'local'
 }
 
-/** Where a routine's output goes, in the two choices Usual Bot offers and everything else. */
+/** Where a routine's output goes, in the two choices iolite offers and everything else. */
 export type RoutineDelivery =
-  /** Posted into the Bot's Bot Chat, the chat Usual Bot shows. The Bot reads it and replies. */
+  /** Posted into the Bot's Bot Chat, the chat iolite shows. The Bot reads it and replies. */
   | { kind: 'thisChat' }
   /** Kept only in the routine's past runs. */
   | { kind: 'pastRunsOnly' }
   /** Filed in the Bot's Inbox, unread until opened (Hermes 0.23.6 and later). */
   | { kind: 'inbox' }
-  /** Somewhere Usual Bot doesn't set up itself, like Telegram, kept as the gateway has it. */
+  /** Somewhere iolite doesn't set up itself, like Telegram, kept as the gateway has it. */
   | { kind: 'elsewhere'; raw: string }
 
 export const thisChat: RoutineDelivery = { kind: 'thisChat' }

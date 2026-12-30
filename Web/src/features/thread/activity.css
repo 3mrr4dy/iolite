@@ -78,14 +78,78 @@
   initial-value: 0deg;
 }
 
+/* The words lead, in ink; the time and the number of steps stand back behind hairlines. */
+.reply-capsule .activity-label {
+  color: var(--ink);
+  font-weight: 500;
+}
+.working-time::before {
+  content: '· ';
+}
+.reply-capsule .working-time {
+  font-size: 12px;
+}
+.reply-capsule :is(.working-time, .activity-count)::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 11px;
+  margin-inline-end: 8px;
+  vertical-align: -1px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+/* While its width follows new words (capsuleGlide.ts), they're uncovered, not shortened with dots. */
+.reply-capsule[data-gliding] .truncate {
+  text-overflow: clip;
+}
+
+/* A narrow chat keeps what it does and for how long. */
+.activity-line:has(> .reply-capsule) {
+  container: activity-line / inline-size;
+}
+@container activity-line (max-width: 380px) {
+  .reply-capsule .activity-count,
+  .stop-what {
+    display: none;
+  }
+}
+@container activity-line (max-width: 300px) {
+  .reply-capsule .activity-target {
+    display: none;
+  }
+}
+
+/* What opens under a Bot's waiting bubble: a card of its own, its steps' icons in line with the face. */
+.live-step-mark[data-state='running'] {
+  background: var(--reply-light);
+}
+.activity-panel,
+.reply-capsule {
+  --reply-light: color-mix(in oklab, var(--bot-accent, var(--primary)) 75%, var(--ink));
+}
+/* Waiting for you is amber, as its card is; on its way to a stop, or without its gateway, no colour. */
+.reply-capsule:has(> .working-row[data-tone='needs-approval']) {
+  --reply-light: var(--needs-you-ink);
+}
+.reply-capsule:has(> .working-row:is([data-tone='stopping'], [data-tone='disconnected'])) {
+  --reply-light: var(--secondary-ink);
+}
+
 /* The light round a Bot's waiting bubble. It shows only while it can move. */
 .reply-capsule::before {
   content: '';
   position: absolute;
   inset: 0;
-  padding: 2px;
+  padding: 1.5px;
   border-radius: inherit;
-  background: conic-gradient(from var(--reply-turn), transparent 35%, color-mix(in oklab, var(--bot-accent, var(--primary)) 75%, var(--ink)) 92%, transparent);
+  background: conic-gradient(
+    from var(--reply-turn),
+    transparent 48%,
+    color-mix(in oklab, var(--reply-light) 22%, transparent) 68%,
+    var(--reply-light) 92%,
+    color-mix(in oklab, var(--reply-light) 55%, var(--ink)) 97%,
+    transparent
+  );
   mask: linear-gradient(black, black) content-box exclude, linear-gradient(black, black);
   opacity: 0;
   pointer-events: none;
@@ -136,6 +200,9 @@
   .reply-capsule::before {
     display: none;
   }
+  .live-step-mark[data-state='running'] {
+    background: CanvasText;
+  }
 }
 
 /* What opens, arrives or moves on plays once. The rest runs only while a reply does. */
@@ -179,6 +246,43 @@
     animation: activity-in 0.18s cubic-bezier(0.25, 1, 0.5, 1) backwards;
   }
 
+  /* The card opens down from the bubble, its steps a moment apart. Its height is there at once: the conversation scrolls by it. */
+  .activity-panel {
+    animation: activity-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .live-step {
+    animation: activity-in 0.22s cubic-bezier(0.25, 1, 0.5, 1) calc(min(var(--at, 0), 6) * 22ms) backwards;
+  }
+
+  .activity-line:has(.working-row[data-moving]) .live-step-mark[data-state='running'] {
+    animation: live-step-pulse 1.6s ease-in-out infinite;
+  }
+
+  .live-step-mark:not([data-state='running']) {
+    animation: live-step-settle 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes activity-panel-in {
+    from {
+      opacity: 0;
+      clip-path: inset(0 12% 40% 0 round 19px);
+      transform: translateY(-4px);
+    }
+    to { clip-path: inset(0 round 19px); }
+  }
+
+  @keyframes live-step-pulse {
+    50% { opacity: 0.4; }
+  }
+
+  @keyframes live-step-settle {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+
   .activity-words {
     animation: activity-words-in 0.22s cubic-bezier(0.25, 1, 0.5, 1) backwards;
   }
@@ -192,7 +296,7 @@
    * light in the Bot's colour goes round the edge. Typing, the light goes, the bubble opens to its
    * words and the face bounces along. One glance runs through every phase, so the face never jumps.
    */
-  .working-row[data-moving] .reply-face :is(.bot-glyph-form, .bot-picture) {
+  .working-row[data-moving] .reply-face :is(.bot-glyph-form, .bot-picture, .io-stone) {
     transform-origin: 50% 100%;
     animation: reply-breathe 2.4s ease-in-out infinite;
   }
@@ -205,14 +309,29 @@
     animation: reply-blink 4.8s ease-in-out infinite;
   }
 
+  /* Io thinks with its eyes, as the glyphs do, and waits on a tool with its cursor. */
+  .working-row[data-moving] .reply-face .io-stone[data-working] .io-look {
+    animation: reply-glance 4.8s cubic-bezier(0.3, 0, 0.15, 1) infinite;
+  }
+
+  .working-row[data-moving] .reply-face .io-stone[data-working] .io-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: reply-blink 4.8s ease-in-out infinite;
+  }
+
+  .working-row[data-moving] .reply-face .io-stone[data-working] .io-cursor {
+    animation: io-cursor 1.2s ease-in-out infinite;
+  }
+
   .working-row[data-moving][data-phase='typing'] .reply-face {
     transform-origin: 50% 100%;
     animation: reply-bounce 0.84s infinite;
   }
 
   .reply-capsule:has(> .working-row[data-moving])::before {
-    animation: reply-orbit 1.8s linear infinite;
-    transition: opacity 0.2s ease-out;
+    animation: reply-orbit 2.6s linear infinite;
+    transition: opacity 0.28s ease-out;
   }
 
   .reply-capsule:has(> .working-row[data-moving][data-phase='typing']) {
@@ -233,6 +352,11 @@
     28%, 46% { transform: translate(-8px, -2px); }
     54%, 74% { transform: translate(7px, -2px); }
     82%, 100% { transform: translate(0, 0); }
+  }
+
+  @keyframes io-cursor {
+    0%, 45%, 100% { opacity: 1; }
+    65%, 85% { opacity: 0.2; }
   }
 
   /* As it starts to look away, and as it comes back. */

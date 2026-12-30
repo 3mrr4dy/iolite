@@ -26,7 +26,7 @@
             } header: {
                 Text("Mac")
             } footer: {
-                Text("Usual Bot stays in the menu bar after you close its window.")
+                Text("iolite stays in the menu bar after you close its window.")
             }
             .settingsGroup(.mac)
             Section {

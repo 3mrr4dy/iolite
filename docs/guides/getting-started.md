@@ -1,4 +1,4 @@
-<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> Usual Bot</a> / <a href="user-guide.md">User guide</a>
+<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> iolite</a> / <a href="user-guide.md">User guide</a>
 
 # Getting started
 
@@ -21,7 +21,7 @@ directly to your Hermes gateway.
 
 ### Install the beta (Mac and iPhone)
 
-The public TestFlight link installs the upstream project’s beta. Its appearance and
+The public TestFlight link installs Usual Bot, the upstream project’s beta. Its appearance and
 features can differ from builds of this repository.
 
 1. Install Apple's [TestFlight](https://apps.apple.com/app/testflight/id899247664) app on your Mac
@@ -94,11 +94,11 @@ your Keychain password after each rebuild (see [Troubleshooting](troubleshooting
 
 ## 2. Get your gateway ready
 
-Usual Bot talks to your Hermes gateway's own web listener, the one Hermes calls the **Webapp**
+iolite talks to your Hermes gateway's own web listener, the one Hermes calls the **Webapp**
 (port 9120 by default). Chats there run on the gateway itself, the same process behind the CLI,
 the official desktop app and messaging, so routines and other Bots can post into your Bot Chats.
 
-Usual Bot can also connect to the older **Hermes dashboard** (`hermes dashboard`, port 9119). It
+iolite can also connect to the older **Hermes dashboard** (`hermes dashboard`, port 9119). It
 works, but the dashboard holds your Bot Chats itself, so routine results and messages from other
 Bots can't reach them while you're connected. The app says so in its connection status.
 
@@ -128,7 +128,7 @@ The Webapp listens on `127.0.0.1` only, which other devices can't reach. Pick on
   ```
 
   `tailscale serve status` shows the address. On iPhone, keep the Tailscale app's VPN on while you
-  use Usual Bot, or turn on **Built-in Tailscale** on Find your Hermes.
+  use iolite, or turn on **Built-in Tailscale** on Find your Hermes.
 - **Your tailnet only, over plain `http`.** To reach the machine by its tailnet address without a
   certificate, have Tailscale forward a port instead. Tailscale already encrypts traffic between
   your devices.
@@ -139,15 +139,15 @@ The Webapp listens on `127.0.0.1` only, which other devices can't reach. Pick on
   hermes gateway restart
   ```
 
-  Use the machine's own tailnet address (`tailscale ip -4`), and sign in to Usual Bot with
+  Use the machine's own tailnet address (`tailscale ip -4`), and sign in to iolite with
   `100.101.102.103:9121`. Use `--tcp`, not `--http`: Tailscale's `--http` mode answers only at the
   machine's name, and Hermes accepts only the address in `webapp.public_url`.
 - **Every network the machine is on.** `hermes config set webapp.host 0.0.0.0`. The Webapp then
   answers on the machine's local and tailnet addresses, over plain `http`; use it only on networks
-  you trust. The first time, iOS asks whether Usual Bot may find devices on your local network;
+  you trust. The first time, iOS asks whether iolite may find devices on your local network;
   allow it.
 - **The internet.** Put the Webapp behind `https` (a reverse proxy or tunnel with a certificate)
-  and set `webapp.public_url` to that address. Usual Bot refuses plain `http` to public addresses,
+  and set `webapp.public_url` to that address. iolite refuses plain `http` to public addresses,
   so your sign-in never travels unencrypted.
 
 `webapp.host` takes only a loopback address, `0.0.0.0` or `::`, because Hermes's own apps on the
@@ -158,7 +158,7 @@ the Webapp off; to reach it by its tailnet address, use one of the Tailscale opt
 
 When the Webapp is reachable from other machines (`0.0.0.0`, `::`, or a `public_url`), Hermes
 requires the same sign-in as the dashboard, and serves the Webapp only once one is set up. Either
-works with Usual Bot:
+works with iolite:
 
 - **Username and password**, the simplest for a home or tailnet setup.
 - **OAuth** through an identity provider, for example Nous Portal.
@@ -177,11 +177,11 @@ curl http://100.101.102.103:9120/api/status
 ```
 
 Look for `"auth_required": true` and `"native_pkce"` in `auth_flows`. `native_pkce` is the browser
-sign-in for apps that Usual Bot uses. If it's missing, update Hermes on the gateway.
+sign-in for apps that iolite uses. If it's missing, update Hermes on the gateway.
 
 ## 3. Sign in
 
-Usual Bot opens on **Welcome**, which asks how you're starting:
+iolite opens on **Welcome**, which asks how you're starting:
 
 - **I use Hermes** goes to **Find your Hermes** below.
 - **I'm moving from another bot** opens **Where are you coming from?** Its first step connects your
@@ -208,21 +208,21 @@ If it answers without sign-in, the card says to turn on Web Access. Nothing is s
      can't read Tailscale's machine list. Tap **Connect**. A machine whose Hermes has no sign-in
      says to turn on Web Access in Hermes, and one without the browser sign-in for apps says to
      update Hermes.
-   - **Scan it** (iPhone). Tap **Scan Code** and point it at the code the Mac shows in **Usual Bot ›
+   - **Scan it** (iPhone). Tap **Scan Code** and point it at the code the Mac shows in **iolite ›
      Add iPhone** (see below).
    - **Type it.** The port is part of the address, for example `100.101.102.103:9120` or
      `https://hermes.example.com`. Without a scheme, private and tailnet addresses use `http` and
      everything else `https`. Then **Sign In with Browser**.
-2. Usual Bot checks the gateway and opens its sign-in page: on the Mac in your default browser, so
+2. iolite checks the gateway and opens its sign-in page: on the Mac in your default browser, so
    saved passwords and existing sign-ins carry over; on iPhone in a sign-in sheet. Sign in there as
    you would in the official app.
 3. The page hands the sign-in back to the app, and your Bots appear as contacts. On the Mac,
-   switch back to Usual Bot; the browser tab says you can close it.
+   switch back to iolite; the browser tab says you can close it.
 
 The app keeps your sign-in in the Keychain and refreshes it as it goes, so you won't sign in again
 unless the gateway ends your session.
 
-**Add your iPhone from the Mac.** Once the Mac is signed in, choose **Usual Bot › Add iPhone**
+**Add your iPhone from the Mac.** Once the Mac is signed in, choose **iolite › Add iPhone**
 (or **Settings › Gateway › Add iPhone**). It shows the gateway's setup code and two checks:
 whether an iPhone can reach the address at all (not when it's `127.0.0.1` or `localhost`: turn on
 Web Access in Hermes and sign in on the Mac with an address other devices can reach), and whether
@@ -234,15 +234,15 @@ hermes.example.com?" and you sign in as above. A code with plain `http` to a pub
 refused, as when you type it; one with `http` on your home network says others there could read
 what you send.
 
-**A second gateway.** Usual Bot signs in to two gateways at most and uses one at a time. Add the
+**A second gateway.** iolite signs in to two gateways at most and uses one at a time. Add the
 other from the connection status at the bottom of the sidebar (**Add Gateway**), or on iPhone from
 **Settings › Add Gateway**; Cancel goes back to the one you were using. Switch from the same places.
 The gateway you leave disconnects, but keeps its sign-in, its chats on this device and, with the
 push plugin, its notifications. Signing out signs out of the gateway in use only.
 
 **Moving from the dashboard to the Webapp.** The Webapp has its own address, so sign out of the
-dashboard in Usual Bot and sign in again with the Webapp's address. Your Bots and chats are the same
-on both. If you use push notifications, update the [Usual Bot plugin](../../Integrations/usual-bot/README.md#install)
+dashboard in iolite and sign in again with the Webapp's address. Your Bots and chats are the same
+on both. If you use push notifications, update the [iolite plugin](../../Integrations/usual-bot/README.md#install)
 from **Plugins** on the Mac: older versions don't notify you when a Bot on the Webapp needs you.
 
 ## What's next

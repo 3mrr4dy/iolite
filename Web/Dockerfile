@@ -1,4 +1,4 @@
-# Usual Bot for the web. Build from the repository root (the page reads the Apple apps' artwork):
+# iolite for the web. Build from the repository root (the page reads the Apple apps' artwork):
 #   docker build -f Web/Dockerfile -t usual-bot-web .
 FROM node:24-bookworm-slim AS build
 WORKDIR /repo
@@ -10,6 +10,7 @@ COPY Packages/UsualUI/Sources/UsualUI/Resources Packages/UsualUI/Sources/UsualUI
 COPY Web Web
 ARG VERSION=0.0.0
 ARG BUILD=0
+ARG VITE_USUALBOT_PHONE_ORIGIN=
 ARG COMMIT=local
 RUN cd Web \
   && USUALBOT_VERSION="$VERSION" pnpm build \
@@ -21,9 +22,9 @@ ARG VERSION=0.0.0
 ARG COMMIT=local
 # Only images the Web image workflow builds (UPDATES=1) ask bot.usual.dev for a newer one.
 ARG UPDATES=0
-LABEL org.opencontainers.image.title="Usual Bot for the web" \
+LABEL org.opencontainers.image.title="iolite for the web" \
       org.opencontainers.image.description="A self-hosted web client for Hermes gateways. Not affiliated with Nous Research." \
-      org.opencontainers.image.source="https://github.com/usual-labs/usual-bot" \
+      org.opencontainers.image.source="https://github.com/3mrr4dy/iolite" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="$VERSION" \
       org.opencontainers.image.revision="$COMMIT"

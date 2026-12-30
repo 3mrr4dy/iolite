@@ -250,6 +250,7 @@ export class ThreadState {
     if (index < 0) return
     this.items = this.items.slice(0, index)
     this.failure = null
+    this.confirmedReplyAt = null
     this.setStreamed('')
     this.isRunning = false
     this.live.endTurn()
@@ -348,9 +349,11 @@ export class ThreadState {
         const confirmed = this.isRunning && !this.replayingEvents && field(payload, 'status') === 'complete' &&
           !field(payload, 'error') && !field(payload, 'partial') &&
           (outcome === undefined || outcome === 'success' || outcome === 'completed')
+        // Ending the turn marks every step done, so look for one with no result of its own first.
+        const unanswered = this.items.slice(began).some(({ content }) => hasRunningWork(content))
         this.complete(payload)
         const turn = this.finishReplyTime(began, now)
-        this.confirmedReplyAt = confirmed && confirmedReply(turn) ? now : null
+        this.confirmedReplyAt = confirmed && !unanswered && confirmedReply(turn) ? now : null
         break
       }
       case 'error': {
@@ -612,12 +615,19 @@ export class ThreadState {
   }
 }
 
+/** A tool or a message to another Bot that never said how it went. */
+function hasRunningWork(content: Content): boolean {
+  if (content.kind === 'botAsk') return content.ask.state === 'running'
+  return content.kind === 'activity' && content.steps.some((step) => step.state === 'running')
+}
+
 /** Never celebrate a denial, an unsuccessful tool, or a stream that ended without a reply. */
 function confirmedReply(turn: readonly TranscriptItem[]): boolean {
   let replied = false
   for (const { content } of turn) {
     if (content.kind === 'assistant' && content.text.trim()) replied = true
     if (content.kind === 'activity' && content.steps.some(step => step.state !== 'done')) return false
+    if (content.kind === 'botAsk' && content.ask.state !== 'done') return false
     if (content.kind === 'approvals' && content.answers.some(answer => answer.choice === 'deny')) return false
     if (content.kind === 'progress' && content.helpers.some(helper => helper.status !== 'done')) return false
   }

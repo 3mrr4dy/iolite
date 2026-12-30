@@ -155,7 +155,7 @@ export class RoutineList extends Observable {
   async createFromTemplate(template: RoutineTemplate, values: Record<string, string>, delivery: RoutineDelivery): Promise<TemplateRoutine> {
     const job = await this.backend.createFromTemplate(template.key, filledValues(template, values, delivery, this.profile))
     let created = parseRoutine(job)
-    if (!created) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (!created) throw new Error('The gateway sent a response iolite doesn’t understand.')
     // Instantiate takes only the template's fields, so the time asked is the gateway's clock until
     // the job is pinned to this browser's. A gateway that refuses keeps its own, and the routine
     // says which.

@@ -33,7 +33,7 @@ export type NotificationOutcome = { kind: 'done' } | { kind: 'settled' } | { kin
 export const maxChoices = 4
 export const maxChoiceLength = 40
 
-const offline = 'Usual Bot isn’t connected to your gateway right now. Open the chat to answer once it is.'
+const offline = 'iolite isn’t connected to your gateway right now. Open the chat to answer once it is.'
 const failed = (reason: string): NotificationOutcome => ({ kind: 'failed', reason })
 
 /** The choices a question can show as buttons: none when they don't fit or several may be picked. */
@@ -126,10 +126,10 @@ export function answerInThread(thread: ChatThread, response: NotificationRespons
 export function notAnswerable(app: Pick<AppModel, 'active' | 'gateways' | 'signedIn' | 'isDemo'>, gatewayId: string | null): string | null {
   if (gatewayId !== null) {
     if (!app.isDemo && !app.signedIn.some((gateway) => gateway.id === gatewayId)) return 'You’ve signed out of the gateway it’s from.'
-    if (app.active?.id !== gatewayId) return 'It’s from another gateway than the one Usual Bot has open. Open it to answer.'
+    if (app.active?.id !== gatewayId) return 'It’s from another gateway than the one iolite has open. Open it to answer.'
   } else if (app.gateways.length > 1) {
     // An older plugin's: it doesn't say which gateway's `default` it means.
-    return 'It doesn’t say which gateway it’s from. Open Usual Bot to answer.'
+    return 'It doesn’t say which gateway it’s from. Open iolite to answer.'
   }
   return app.active ? null : 'You’re signed out. Sign in to answer.'
 }

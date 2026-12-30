@@ -92,7 +92,7 @@
             fit.fitNow()
             place(panel)
             // The shortcut fires while another app is active: order the panel in regardless,
-            // then take the keyboard without activating Usual Bot.
+            // then take the keyboard without activating iolite.
             panel.orderFrontRegardless()
             panel.makeKey()
             model.setPanelOpen(true)

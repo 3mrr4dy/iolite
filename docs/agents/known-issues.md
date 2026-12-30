@@ -3,6 +3,12 @@
 Record a new issue as symptom → source-supported cause → verified fix or explicitly unverified
 recommendation → prevention and status. Once fixed, keep only the trap and how to avoid it.
 
+## Mac window actions
+
+- Chromium browsers may install the same web app under different IDs. When names collide, require a single running match at the exact installed path. Test closed, running and ambiguous duplicates with `Desktop/Tests/MacApplicationsChecks.sh`.
+
+- A gateway round trip per press and another per inspection multiply latency. Use one native sequence for a stable panel and verify the resulting view. An accepted AXPress alone does not establish a visible effect. Run `Desktop/Tests/MacWindowChecks.sh` for foreground, background, cancellation, private fields and changed targets before shipping.
+
 ## CI and releases
 
 - **CI builds with the Xcode in `.xcode-version`, the one releases ship from.** `scripts/xcode.sh`
@@ -203,9 +209,19 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **Cold launches can change the first AX reading.** In a small background window the first inspection can return references before native controls finish initializing. Refresh the read before issuing references and reject a changed window. Never replay a write. Resolve names in the account helper because the sandbox may see running apps but miss closed ones under `~/Applications`.
+
+- **An installed web app may expose only window buttons.** Chromium app shims own the window and their browser serves the content. Verify the shortcut binding and signed browser process. Traverse only descendants of the selected window, never arbitrary browser windows.
+- **Background actions must stay targeted.** A global hit test sees the foreground app. Resolve controls on the chosen process instead. Return `foreground_required` for unsupported gestures and never replay an uncertain press. The macOS Accessibility and screen recording grants remain separate.
+
+- **A streaming document can invalidate a stationary sidebar button.** Hash named navigation buttons with their process, window, ancestor state, path and own state. Keep full-tree validation for fields and other controls. Verify the destination after pressing because the window title may also match a child thread.
+
+- **An ad hoc rebuild can lose privacy grants.** Test the installed app through Launch Services. A terminal-launched status probe can show different grants. Use the same Apple Development identity for the app and both helpers on repeated builds. A screenshot depends on Screen Recording. Without Accessibility, the front-window path requires a single window and local image review.
+- **Progress sheets block typing and scrolling.** Reserve sheets for decisions. Show Stop on the activity line and in the native menus. Always check the running command's ticket before cancelling.
+
 - **Reload cannot update a signed desktop bundle.** A newer web server can make a desktop tab look permanently stale, especially when the checkout version is 0.0.0. Offer reload only to a browser that can actually fetch a new build. The desktop still reloads its own resources with the View menu.
 - **The desktop header mixes two coordinate systems.** AppKit can reset the standard buttons together during window layout. Reposition them after the batch, and convert their reserved space from points to CSS pixels using the page zoom. A WebKit snapshot alone leaves those buttons out. Check the native hit targets too.
-- **iOS 27 draws a right-to-left `Text` with a `textRenderer` from the far edge of the width it's placed with,** not of its own size: short Arabic messages landed beside their bubble, yours past the screen (an iPhone 11 on 27.3.1). macOS 26 doesn't, so the Mac can't show it. `HuggedWords` places the words in their own width; check it on an iPhone with a one-word Arabic message.
+- **Short Arabic messages could be blank on iOS 27.** The custom text renderer placed the words outside the bubble. Constraining the proposed width alone still reproduced this on iOS 27.3. Plain messages now use native Text with the paragraph direction. The link renderer moves stray lines and their tap areas together. Check the Arabic demo screenshot in both appearances. A Mac layout test alone missed this.
 - **A short Arabic message can wrap only in flight.** Moving the copy outside the transcript loses the session typography, and WebKit can round its fractional width down at higher zooms. Measure the moving copy in the signed demo. The settled message can look correct in both the broken and fixed builds.
 - **`NSApp` is nil in `UsualBotApp.init`, and in everything it makes.** SwiftUI makes the
   application after it. `GlanceWatcher` read it there (#379), so the Mac app of 26 December 2026

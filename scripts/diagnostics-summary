@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Summarises a Usual Bot diagnostics export (Settings > Diagnostics > Export).
+"""Summarises a iolite diagnostics export (Settings > Diagnostics > Export).
 
-    scripts/diagnostics-summary "Usual Bot Diagnostics 20261222-161500.zip"
+    scripts/diagnostics-summary "iolite Diagnostics 20261222-161500.zip"
 
 Takes the zip, or a folder of its files. Prints the sessions, what changed hour by hour since each
 launch (for what gets worse the longer the app runs), the worst stalls with what was on screen,

@@ -1,4 +1,6 @@
 /** Port of UsualUI/Thread/ActivitySummary.swift. */
+import { macAction } from '@/features/thread/macActivity'
+import { nowDoing } from '@/features/thread/liveActivity'
 import type { LucideIcon } from 'lucide-react'
 import { FileText, Globe, Pencil, Search, SquareTerminal, Wrench } from 'lucide-react'
 import { shownSeconds } from '@/model/chat/replyTime'
@@ -10,19 +12,23 @@ const categories: Category[] = ['read', 'edit', 'run', 'search', 'web', 'other']
 
 export function category(tool: string): Category {
   switch (tool) {
+    case 'mac_read':
     case 'read_file':
     case 'read_terminal':
     case 'skill_view':
     case 'skills_list':
       return 'read'
+    case 'mac_write':
     case 'write_file':
     case 'patch':
       return 'edit'
+    case 'mac_run':
     case 'terminal':
     case 'execute_code':
     case 'process_manage':
     case 'close_terminal':
       return 'run'
+    case 'mac_search':
     case 'search_files':
     case 'session_search':
       return 'search'
@@ -40,6 +46,11 @@ export function category(tool: string): Category {
  * word: "delegate task" broke over two lines there.
  */
 const otherVerbs: Record<string, string> = {
+  mac_list: 'list',
+  mac_share_image: 'image',
+  mac_window: 'window',
+  mac_app: 'app',
+  request_mac_action: 'Mac',
   delegate_task: 'helper',
   skill_manage: 'skill',
   memory: 'memory',
@@ -68,8 +79,10 @@ export function symbol(steps: readonly ToolStep[]): LucideIcon {
   return icons[[...kinds][0]]
 }
 
-/** What using a tool looks like while it runs. */
+/** What using a tool looks like while it runs, before what it works on (`stepTarget`). On its own, `nowDoing` says more. */
 export function doing(tool: string): string {
+  const mac = macAction(tool)
+  if (mac) return mac[0]
   switch (category(tool)) {
     case 'read':
       return 'Reading'
@@ -79,10 +92,8 @@ export function doing(tool: string): string {
       return 'Running a command'
     case 'search':
       return 'Searching'
-    case 'web':
-      return 'Browsing the web'
     default:
-      return `Using ${tool.replaceAll('_', ' ')}`
+      return nowDoing(tool)
   }
 }
 

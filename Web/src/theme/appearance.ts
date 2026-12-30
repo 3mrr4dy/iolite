@@ -26,9 +26,12 @@ export function setAppearance(choice: Appearance) {
 export function apply() {
   const dark = isDark()
   document.documentElement.classList.toggle('dark', dark)
+  // From here the choice decides, not the device (styles.css).
+  document.documentElement.dataset.appearance = dark ? 'dark' : 'light'
   // The window's colour from the tokens in styles.css, read once `.dark` is on or off.
   const windowColour = getComputedStyle(document.documentElement).getPropertyValue('--window').trim()
-  if (windowColour) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', windowColour)
+  // One for each of the device's themes (index.html): a choice of your own goes for both.
+  if (windowColour) for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', windowColour)
   listeners.forEach((listener) => listener())
 }
 

@@ -82,7 +82,7 @@ export function chooseBotPicture(gateway: GatewayModel, contact: Contact) {
 /** Gives `contact` the picture in `file` (picked or dropped), or says why it didn't. */
 export async function applyBotPicture(gateway: GatewayModel, contact: Contact, file: Blob) {
   const picture = await preparePicture(file)
-  if (!picture) return reportBotProblem('That file isn’t a picture Usual Bot can read.')
+  if (!picture) return reportBotProblem('That file isn’t a picture iolite can read.')
   try {
     await setBotPicture(gateway, contact, picture)
   } catch (error) {

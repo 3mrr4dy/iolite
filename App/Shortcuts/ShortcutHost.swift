@@ -26,7 +26,7 @@ final class ShortcutHost {
 
     static func current() throws -> ShortcutHost {
         guard let shared else {
-            throw ShortcutFailure(String(localized: "Usual Bot is still starting. Try again in a moment."))
+            throw ShortcutFailure(String(localized: "iolite is still starting. Try again in a moment."))
         }
         return shared
     }
@@ -44,7 +44,7 @@ final class ShortcutHost {
                 }
             }
         }
-        guard let result else { throw ShortcutFailure(String(localized: "Usual Bot couldn't finish that. Try again.")) }
+        guard let result else { throw ShortcutFailure(String(localized: "iolite couldn't finish that. Try again.")) }
         return result
     }
 
@@ -67,7 +67,7 @@ final class ShortcutHost {
             throw ShortcutFailure(
                 String(
                     localized:
-                        "Usual Bot is locked. Unlock it, then try again."
+                        "iolite is locked. Unlock it, then try again."
                 ))
         }
     }

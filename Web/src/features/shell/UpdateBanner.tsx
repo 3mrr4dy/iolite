@@ -25,7 +25,7 @@ export function UpdateNotices({ watch, compact = false, className }: { watch: Up
       {watch.isStale && (
         <section aria-label="New version" className="flex flex-col gap-2 rounded-[16px] bg-floating p-3 text-[13px] shadow-float">
           <p className="font-semibold text-ink">Reload to use the new version</p>
-          <p className="text-secondary-ink">The Usual Bot server was updated since this page opened.</p>
+          <p className="text-secondary-ink">The iolite server was updated since this page opened.</p>
           <div>
             <Button size="sm" onClick={() => window.location.reload()}>
               Reload

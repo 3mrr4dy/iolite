@@ -1,8 +1,8 @@
-<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> Usual Bot</a> / <a href="getting-started.md">Getting started</a>
+<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> iolite</a> / <a href="getting-started.md">Getting started</a>
 
 # User guide
 
-A tour of what Usual Bot does, in the order you'll meet it. Everything works the same on Mac and
+A tour of what iolite does, in the order you'll meet it. Everything works the same on Mac and
 iPhone unless a section says otherwise.
 
 - [Simple and Advanced](#simple-and-advanced)
@@ -15,12 +15,12 @@ iPhone unless a section says otherwise.
 - [Side questions and background tasks](#side-questions-and-background-tasks)
 - [Model, thinking and context](#model-thinking-and-context)
 - [Dictation and voice calls](#dictation-and-voice-calls)
-- [The Usual Bot plugin](#the-usual-bot-plugin)
+- [The iolite plugin](#the-iolite-plugin)
 - [A Bot's computer](#a-bots-computer)
 - [A Bot's browser](#a-bots-browser)
 - [A Bot's terminal (Mac)](#a-bots-terminal-mac)
 - [Rooms](#rooms)
-- [A Bot's profile: routines, skills, apps, vault, allowed and machine](#a-bots-profile-routines-skills-apps-vault-allowed-and-machine)
+- [A Bot's profile: routines, skills, apps, vault, allowed, phone and machine](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine)
 - [Quick message (Mac)](#quick-message-mac)
 - [Sharing from other apps](#sharing-from-other-apps)
 - [Offline and reconnecting](#offline-and-reconnecting)
@@ -30,7 +30,7 @@ iPhone unless a section says otherwise.
 
 ## Simple and Advanced
 
-Usual Bot has two views. **Simple**, the one it starts with, shows what your Bots say and what they
+iolite has two views. **Simple**, the one it starts with, shows what your Bots say and what they
 need from you. **Advanced** also shows how they work: each tool step and how long a reply took, the
 commands a Bot runs or asks to run, branches, the terminal on the Mac, token counts, and the kinds of
 tokens in Usage. You pick one when you first sign in, and can change it in **Settings › General ›
@@ -53,7 +53,7 @@ In the Simple view:
 
 ## Contacts and the sidebar
 
-Usual Bot follows Hermes [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode).
+iolite follows Hermes [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode).
 Each Bot (a Hermes profile) on your gateway is a contact, with one ongoing chat: the same "Bot
 Chat" the Hermes desktop app keeps for it. Bot Mode's group chats are the rooms, in the same
 list. Pinned chats come first, in the order you put them, then the rest by their newest message.
@@ -81,7 +81,12 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - **Unread only:** on iPhone, **+** at the top of Bots has **Unread Only** and
   **Mark All as Read**; on iPad they're under the filter button. On the Mac they're in the View menu and in ⌘K. The filter keeps chats with
   something unread or waiting on you, and the chat you have open; **Show All** at the top of the
-  list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
+  list, or on iPhone **Unread ×**, turns it off. Mark All as Read covers every chat and room,
+  snoozed ones too.
+- On iPhone, the menu button or a swipe right in a chat opens the sidebar. **Recent** has your chats,
+  rooms and sessions together, the latest first; **Bots** and **Sessions** have one kind each. The
+  conversation you're in shows **…** for its menu; touch and hold any other. **New Session** opens a
+  page to write in, with the last few conversations to go back to.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
   **Go › Search**) finds a chat or room, and opens New
   Bot, New Room, Settings or a theme. Esc closes it. On iPhone, search is at the top of the drawer.
@@ -127,12 +132,12 @@ the message box. Click the Bot's name there for its menu: a call, Find, its comp
 It's the same chat in both windows: what you type shows in both, a message read in one is read in
 the other, and each window keeps its own place in the conversation. A chat open in its own window
 counts as read while you're in the app, and this Mac doesn't show its notifications. Close it as any window; the main
-window stays. macOS reopens these windows when you open Usual Bot again, if it reopens windows.
+window stays. macOS reopens these windows when you open iolite again, if it reopens windows.
 A chat on the gateway that isn't in use offers to switch to it.
 
 ### Two gateways
 
-Usual Bot signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
+iolite signs in to two gateways and uses one at a time: the sidebar, search, Quick Message and
 sharing show only the one in use. Switch from the top of Settings (on the Mac, its Gateway tab, which
 **Gateways** in the sidebar capsule's menu opens). The gateway you leave disconnects; a
 reply still running there carries on. Each gateway reopens the chat you left open in it.
@@ -263,7 +268,7 @@ directly to a page. Search for a page in English or Arabic.
   Open the Inbox for results and Routines for earlier runs.
 - **From My Mac** lets you choose files, paste text or a PNG, and select an area of your
   screen. You can also select files in Finder or text in an app and choose
-  **Services → Add to Usual Bot Draft**. Review the selection, choose a Bot or existing
+  **Services → Add to iolite Draft**. Review the selection, choose a Bot or existing
   Session, then press **Add to Draft**. It appends to what you typed. Send from the chat
   when ready. Switching gateway, locking the app or closing Workspace clears the staging area.
   The limit is eight files and 50 MB combined, with at most 25 MB per image.
@@ -292,7 +297,7 @@ routines are still on before trying again.
   middle square.
 - **Renaming** changes only the name you see, here and in the Hermes app. The Bot's chats, routines
   and settings stay as they are. If a Bot's profile is renamed elsewhere, such as with `hermes
-  profile rename`, Usual Bot keeps its chat, picture and section.
+  profile rename`, iolite keeps its chat, picture and section.
 - **Hiding** takes the Bot out of the sidebar, search and Quick Message on every device, and out
   of the Hermes app's list too. It keeps working: its routines run and it replies in rooms, but it
   doesn't notify you (with the push plugin 0.3.0 or later on the gateway). To bring it back, use
@@ -391,17 +396,19 @@ tasks, the goal, and in the Advanced view background commands) and last the noti
 chat). On the Mac, active work shares one card. Less urgent notices use small buttons above it. Select background tasks to read the full list. Opening a fold near the bottom of a chat scrolls it into sight.
 
 A plan limit's notice says when the subscription a chat runs on is at 90% of a limit or past it.
-In a chat it has **Switch Model**, and a click or tap on its words does the same: both open the
-chat's models, as a failed reply's **Switch Model** does. It's left out while the chat isn't
-connected. While a used-up limit's Bot is replying on a fallback model, the notice says so in place
+On iPhone, tap the percentage for details and **Switch Model**. When the allowance runs out,
+the details stay visible. On Mac, clicking the notice opens the model list directly.
+**Switch Model** is available while the chat is connected. While a used-up limit's Bot is replying on a fallback model, the notice says so in place
 of when it can reply again. A room's notice has none, since its Bots don't share one model.
 
 On the Mac, a chat with messages you haven't read opens at the first of them, with the **New messages** line
 near the top, so a long reply reads from its start. When everything new fits on the screen, or
-there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
+there's nothing new, it opens at its newest message, as it does on iPhone. A chat you left while
+reading a little further up on iPhone opens where you were, until you quit the app. It follows new
 replies while you’re at the end.
 Scroll up to read older messages without being pulled back down. A long chat opens on its latest
-page; **Load earlier messages** at the top of what's built brings about 70 more. The round arrow button above the
+page; **Load earlier messages** at the top of what's built brings about 70 more on the Mac and 16 on iPhone, where scrolling up to
+the top brings the next ones too. The round arrow button above the
 message box takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
 says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same; on the Mac, so does a message that waits to send until the chat is connected. On iPhone,
@@ -728,7 +735,7 @@ To start the Bot’s own chat over on the Mac, open the chat, then choose
 Confirm only when you want Hermes to archive the current conversation. This
 keeps the Bot’s memory, skills, routines and draft. Its pinned messages stay
 out of the new chat. End calls, resolve requests and let the Bot finish first.
-If the connection drops during the change, wait for Usual Bot to check which
+If the connection drops during the change, wait for iolite to check which
 conversation is active before sending anything else.
 
 The Mac lists previous chats it observed on this gateway. The list is local.
@@ -789,7 +796,7 @@ Atlas". Click the line to see Atlas's message, each step and the reply. You can 
 anything you type waits until it's done. If it needs your OK or has a question, the card shows and
 notifies you as usual.
 
-With the Usual Bot plugin installed, a Bot answering another Bot is also told that its reply goes
+With the iolite plugin installed, a Bot answering another Bot is also told that its reply goes
 back to that Bot, so it writes to it rather than to you.
 
 ### Finding your way on iPhone
@@ -910,8 +917,8 @@ the reply, come after it.
 When a Bot needs a secret, such as an API key or a bot token, or a command needs your sudo password,
 a card asks for it in a masked field. **Send** gives it to your gateway, and **Skip** lets the Bot
 carry on without it. A secret is saved in the Bot's `.env` on the gateway under the name the card
-shows; the Bot never sees it, and Usual Bot keeps no copy. A skill asks when it needs a key you
-haven't set. With [Usual Bot's plugin](../../Integrations/usual-bot/README.md) on your gateway, a
+shows; the Bot never sees it, and iolite keeps no copy. A skill asks when it needs a key you
+haven't set. With [iolite's plugin](../../Integrations/usual-bot/README.md) on your gateway, a
 Bot can also ask whenever you tell it about a key, so you never paste one into the chat.
 If your gateway uses plain `http` away from this device and outside Tailscale, others on your
 network could read what you send, so the card warns you and the button says **Send Unencrypted**.
@@ -962,7 +969,7 @@ Type `/` anywhere in the message box to open a menu of the Bot's skills (✦) an
 Commands that only make sense in a terminal or the desktop app are left out of the menu.
 
 **`/restart`** restarts Hermes, as Settings' **Restart** does. Hermes runs it only from a messaging
-app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
+app's chat, so iolite runs it itself when you type it alone in a chat's message box. If replies
 are running, it says how many and waits for `/restart` again within two minutes, as a restart
 stops them; a message you send in between ends that wait, so the next `/restart` counts again. The
 chat shows "You asked Hermes to restart." rather than your message, since nothing goes to the Bot. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
@@ -975,7 +982,8 @@ at the end: a Bot can't restart the Hermes it runs on.
 - **`/btw <question>`** asks about the conversation without interrupting the Bot. The answer
   stays out of the main chat. On the Mac, select the speech bubble in the message
   box to view the answer, copy it or dismiss a question. A dot marks new answers
-  and errors. On iPhone the card appears above the box.
+  and errors. On iPhone, tap the question above the box to read the answer. **Done** keeps it
+  available. The **×** beside the question dismisses it.
 - **`/bg <task>`** (or `/background`) has the Bot do the task separately, in the background, while
   you keep chatting. A bar above the message box shows what's running; when a task finishes, its
   result joins the chat and you get a notification if the app isn't in front. If you quit the app
@@ -1041,7 +1049,7 @@ Bot's name above the chat):
   pick under **Send to**; if that one is gone, it says so instead of sending to another. Each
   gateway keeps its own pick. The first hold asks for the microphone and sends nothing. The reply arrives as usual, in the chat, the ⌥Space panel and a
   notification; turn on **Read Bot replies aloud** to hear it. Choosing a key asks for **Input
-  Monitoring**, which lets Usual Bot notice the key while you're in other apps; if it's off,
+  Monitoring**, which lets iolite notice the key while you're in other apps; if it's off,
   Settings says so with a button to open it in System Settings. Push to talk hears you the way
   dictation does, on the device or through the gateway.
 - **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose a Gateway
@@ -1055,7 +1063,7 @@ Bot's name above the chat):
   counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
   can't transcribe, the box says why, with **Try Again** to send the recording to your gateway once
   more when that could work; the words land in the box unsent. It never falls back to your device
-  on its own. On iPhone, dictation stops when Usual Bot leaves the screen; the words stay in the
+  on its own. On iPhone, dictation stops when iolite leaves the screen; the words stay in the
   box, and gateway dictation transcribes what it recorded.
 - **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, click
   the Bot's name and choose **Call**, or right-click the name and choose **Voice Call**. It hears you, answers aloud as it writes, and stops when
@@ -1068,7 +1076,7 @@ Bot's name above the chat):
   if you switch engines), then settings, mute and end. Switching chats ends the call, and so does
   closing the window on the Mac (⇧⌘H there too). On iPhone a call keeps going when you lock the
   phone or switch to another app; the system's microphone indicator stays up, and there are no
-  Lock Screen controls. Dictation still stops when Usual Bot leaves the screen, and the words
+  Lock Screen controls. Dictation still stops when iolite leaves the screen, and the words
   stay in the box. When a call that connected ends, a line such as **Voice call · 1:12** stays in
   that call's chat. If the call fails, its time reads –:–– and the tray says why; End closes it.
   Your words show in the chat once your turn is sent, not while you speak. On iPhone the settings
@@ -1105,30 +1113,30 @@ Bot's name above the chat):
   microphone works too; talking over the Bot still takes a clearly raised voice, and a turn ends
   after 30 seconds whatever the noise.
 
-## The Usual Bot plugin
+## The iolite plugin
 
-Usual Bot's plugin runs on your gateway. It sends notifications to your devices, lets you watch a
-Bot's browser, opens a shell for a Bot's terminal, and tells your Bots, in the chats you open in Usual Bot, that you're talking through
-Usual Bot, how to write in a chat (short messages with the answer first, unless a Bot's own
+iolite's plugin runs on your gateway. It sends notifications to your devices, lets you watch a
+Bot's browser, opens a shell for a Bot's terminal, and tells your Bots, in the chats you open in iolite, that you're talking through
+iolite, how to write in a chat (short messages with the answer first, unless a Bot's own
 instructions say otherwise) and what shows there: Markdown, files and widgets. It tells them
 nothing about you or your device, and does nothing for chats in your other apps. Rooms get only
 the reminder to write like a chat.
 
 ### The Plugins sheet (Mac)
 
-**Plugins**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
+**Plugins**, in the iolite menu, is one card with three rows: the iolite plugin, Bot's
 Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
-looks again; **Done** closes it. When a Usual Bot plugin update is waiting, **Needs You** in the sidebar lists
+looks again; **Done** closes it. When an iolite plugin update is waiting, **Needs You** in the sidebar lists
 it quietly, below the counted rows.
 
-- **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
+- **iolite plugin** shows Installed, Update available, Older version, Not installed, or the
   error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
-  your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it,
+  your main Bot, from iolite's GitHub, and links each other Bot, hidden ones included, to it,
   so an update changes that one copy. A Bot with a different plugin of the same name keeps it. An
   older plugin can't link yet, so the first install gives each Bot its own copy, and the next
   update turns those into links; when that happens, the row says each Bot has its own copy. Hermes checks plugins first and marks this one "caution",
   because it reads your browser's version and its notifications mention sudo; agreeing accepts
-  that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
+  that. A Bot you make in iolite is linked to it too. Afterwards the row says **Updated.
   Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even
   when Hermes says it loaded the plugin already. Restart asks first, saying how many replies still
   running it stops.
@@ -1145,19 +1153,19 @@ message in your main Bot's box, for you to send. The Plugins sheet is what insta
 ## Needs You (Mac)
 
 The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
-on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
+on the gateway in use, with a yellow count of the rows: a Hermes update, the iolite plugin
 missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
 problems, other plugins' updates, and, when Hermes answers only this Mac, **iPhone can't connect**.
 A row whose update or install is already running from Settings › Gateway leaves the list until
-it's done. Below a line, in grey and not counted, it offers **Usual Bot plugin** with
+it's done. Below a line, in grey and not counted, it offers **iolite plugin** with
 **Update** when the main Bot's copy is older than this app's, and **Set up** for Bot's Browser when
 no Bot browses signed in as you. With nothing there it says "Nothing needs you."; offline it can't
 check, and says so.
 
 **No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
-**No Usual Bot plugin** means the main Bot lacks it. **Plugin broken** means the plugin is
+**No iolite plugin** means the main Bot lacks it. **Plugin broken** means the plugin is
 on in the main Bot but its settings page answers with an error. Hover a missing or broken row to
-see the Bots' names; hover **Usual Bot plugin** to see which version is installed. **Restart to finish** asks first, then Usual Bot restarts Hermes.
+see the Bots' names; hover **iolite plugin** to see which version is installed. **Restart to finish** asks first, then iolite restarts Hermes.
 
 **Update**, **Fix** and **Set up** don't change anything themselves. Each puts a message in your
 main Bot's message box, after anything you'd typed, and opens its chat, for you to read, change and
@@ -1169,14 +1177,14 @@ are in Settings › Gateway › Worth doing, and **Fix** drafts the same way.
 
 ## Ask Hermes
 
-For setup Usual Bot has no screen for, **Ask Hermes** writes a message to your main Bot (the
+For setup iolite has no screen for, **Ask Hermes** writes a message to your main Bot (the
 gateway's own Bot, `default`), which does the work in its chat. It's in Settings › Gateway, and on
-the Mac in the Usual Bot menu too.
+the Mac in the iolite menu too.
 
 Pick what you want from the list: connect email or a calendar, add a skill, set up voice replies,
 back up Hermes, connect Discord, Slack or Signal, or "Something isn't working". The message shows
 before it goes, and you can change it. Every message asks the Bot to explain its plan and ask before
-changing anything. Commands it runs still ask for your approval. With the Usual Bot plugin, a Bot
+changing anything. Commands it runs still ask for your approval. With the iolite plugin, a Bot
 asks for keys and passwords in a private card, never in the chat; without it, the message tells the
 Bot not to ask for them there, and the sheet offers to install the plugin. **Send** puts the message in your main Bot's chat and opens it.
 
@@ -1197,7 +1205,7 @@ computer right now.
   it full screen, and you pinch to zoom. The bar at the top says who's in control.
 - **Take Over** gives you the mouse and keyboard; the Bot waits until you hand it back. On the
   Mac, ⌘ works as Control on the Bot's computer (⌘C copies there), while ⌘Q and ⌘W stay with
-  Usual Bot. On iPhone, tap to click, touch and hold to right-click, drag to drag, use two fingers
+  iolite. On iPhone, tap to click, touch and hold to right-click, drag to drag, use two fingers
   to scroll, and the keyboard button to type.
 - **Hand Back** returns control. Closing the window hands it back too. If the connection drops while
   you're in control, you keep it until you hand it back, so the Bot can't carry on behind you, say
@@ -1231,7 +1239,7 @@ gateway neither shows, and the **Computer** button works as before.
 
 Hermes gives a Bot a computer when its gateway runs on Linux with the desktop packages installed,
 or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
-Hermes; Usual Bot only shows it. On the Mac, **Plugins** sums it up across your Bots: On or
+Hermes; iolite only shows it. On the Mac, **Plugins** sums it up across your Bots: On or
 Ready (naming the Bots when it's one or two), Not installed, or Not on this gateway. When your
 Hermes could run one but hasn't the desktop installed, **Set Up** asks your main Bot to install
 it and check it works. Rooms have no Computer button: open the Bot's own chat.
@@ -1240,10 +1248,10 @@ it and check it works. Rooms have no Computer button: open the Bot's own chat.
 
 A Bot can browse with a copy of your own browser profile, signed in where you are, in a browser
 that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). With the
-[Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, there's
+[iolite plugin](../../Integrations/usual-bot/README.md) on your gateway, there's
 a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
-On the Mac, **Plugins** in the Usual Bot menu helps set it up. Its Bot's
+On the Mac, **Plugins** in the iolite menu helps set it up. Its Bot's
 Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
 the plugin". **Set Up** asks "Who can browse signed in as you?" and lists every Bot, with the ones
 that do now checked and marked On. They get your browser's sign-ins, so check only Bots you trust
@@ -1276,7 +1284,7 @@ taller. It stays open as you move between Bots, and remembers its height and tab
 
 - **Shell** opens a shell on your gateway's computer, as the gateway's user, in the folder the Bot
   runs its commands in, with `HERMES_HOME` set to the Bot's profile. Click it and type: Control
-  keys, arrows and Tab work as in Terminal, ⌘V pastes, and ⌘ shortcuts stay Usual Bot's.
+  keys, arrows and Tab work as in Terminal, ⌘V pastes, and ⌘ shortcuts stay iolite's.
   Right-click to copy everything shown. It's a shell for typing commands; full-screen programs such
   as `vim`, `top` and `less` don't draw properly in it. Hiding the drawer or opening another chat
   leaves the shell running. Typing `exit` ends it, and **New Shell** starts another. If the
@@ -1286,7 +1294,7 @@ taller. It stays open as you move between Bots, and remembers its height and tab
   they ended. A chat opened again later shows the commands without their output, because Hermes
   doesn't keep it.
 
-The shell needs the [Usual Bot plugin](../../Integrations/usual-bot/README.md) 0.10.0 or later on
+The shell needs the [iolite plugin](../../Integrations/usual-bot/README.md) 0.10.0 or later on
 your gateway. A Bot whose commands run in a Docker, SSH or other sandbox has no shell here, because
 its commands run somewhere else; its Commands tab still works. Rooms have no terminal: open the
 Bot's own chat.
@@ -1447,24 +1455,24 @@ where you are, through this iPhone. Each Bot has its own switches on its profile
 - **Contacts:** **Look Up Contacts** searches by name, email address or phone number and gives the
   Bot that person's phone numbers, email addresses, birthday and address. There's no way for it to
   list your whole address book.
-- **Location:** **Current Location**, only while Usual Bot is open on the iPhone.
+- **Location:** **Current Location**, only while iolite is open on the iPhone.
 
 Switching one on asks you first; the first time for each kind, iOS asks too. If you said no to
-iOS, the switch stays off and **Open Settings** takes you to Usual Bot's page in the iPhone's
+iOS, the switch stays off and **Open Settings** takes you to iolite's page in the iPhone's
 Settings. Switching off takes effect at once: anything the Bot asked for that hadn't been answered
 is cancelled. What the Bot reads goes into the chat and to its model provider, like anything else
 it reads. Settings › Privacy lists the Bots that use the iPhone, with **Turn Off for All**.
 
 How it works: your Bots ask through Hermes Mobile, the phone connector Hermes installs on every
-Bot from 0.23.6. Usual Bot is the phone that answers. When a Bot asks, Hermes wakes the iPhone with
-a silent notification (with the Usual Bot plugin 0.20.0 or later), and Usual Bot answers in the
+Bot from 0.23.6. iolite is the phone that answers. When a Bot asks, Hermes wakes the iPhone with
+a silent notification (with the iolite plugin 0.20.0 or later), and iolite answers in the
 background. It also answers whenever you open the app, and at once while you watch the chat. If
 iOS doesn't wake the app in time, the Bot hears its answer is pending and gets it a little later.
 A gateway without Hermes Mobile says **Needs Hermes 0.23.6 or later**, with **Ask Hermes** to have
 the main Bot turn it on.
 
 - Hermes's own text for these tools tells the Bot to send you to "Hermes Agent Settings → Device
-  Access". In Usual Bot that's the Bot's **Phone** page.
+  Access". In iolite that's the Bot's **Phone** page.
 - Not yet: Health, alarms and timers, and the Mac. The Mac has no Phone page; set it up on the
   iPhone.
 
@@ -1474,7 +1482,7 @@ The Apps tab lists the Bot's MCP servers with where each runs: a web address or 
 gateway's machine. The switch turns one on or off. One marked Plugin comes with a Hermes plugin and
 can't be changed here.
 
-- **See its tools.** Click an app. Usual Bot connects to it from the gateway and lists its tools.
+- **See its tools.** Click an app. iolite connects to it from the gateway and lists its tools.
   Test Connection does that again. Where the server says so, a tool reads "Reads only" or "Can change
   things".
 - **Switch single tools.** On Hermes 1.0 and later, each tool has its own switch. A tool that's off
@@ -1485,7 +1493,7 @@ can't be changed here.
   Custom adds one by web address, with an optional token, or by a command and its arguments. Keys and
   tokens go to the gateway and are saved there, not on this device. On a plain http gateway away from
   this device and outside Tailscale, tick "Send it anyway" to send one.
-- **Sign in.** An app that signs in with its provider's page shows Sign In. Usual Bot opens the page
+- **Sign in.** An app that signs in with its provider's page shows Sign In. iolite opens the page
   in your browser; sign in there and come back. The sheet updates on its own. The provider sends your
   browser back to the gateway, so the gateway's address must open in this device's browser.
 - **Remove** takes the app off the Bot. A key or sign-in saved for it stays on the gateway.
@@ -1507,7 +1515,7 @@ you’re doing.
 - Pick the Bot along the top (Tab moves to the next), type, and press Return to send. The answer
   shows in the panel. If that chat is still opening, the message waits and sends once it's open;
   **Cancel** puts it back in the box. Offline, a message to a Bot waits in its chat and sends once
-  Usual Bot reconnects, and the panel says so; a message to a room, or a command, stays in the box
+  iolite reconnects, and the panel says so; a message to a room, or a command, stays in the box
   and the panel says why.
 - A long paste goes in as **Pasted text**, as in a chat; ⌘Z right after puts it back in the box.
   When it can't go up as a file (offline, the chat opening, a reply running), it goes as text,
@@ -1518,7 +1526,7 @@ you’re doing.
   answer opens it beside its chat in the main window.
 - To ask about what's on screen, click the viewfinder at the start of the message box:
   - **<App> Window** (⌥⌘1) adds a picture of the window you were in when you opened the panel. The
-    panel isn't in it. Opened from Usual Bot's own window, it means the app you used before.
+    panel isn't in it. Opened from iolite's own window, it means the app you used before.
   - **Pick an Area** (⌥⌘2) lets you drag a rectangle anywhere on screen. Esc, a click or switching
     apps cancels.
   - **Selected Text** (⌥⌘3) adds the text selected in that app, quoted above your question.
@@ -1528,17 +1536,17 @@ you’re doing.
   attachment and aren't saved anywhere else. The first picture asks for Screen Recording and the
   first text for Accessibility; the panel says why first, and if you said no, where to turn it on in
   System Settings › Privacy & Security. After turning on Screen Recording, macOS may ask you to
-  reopen Usual Bot, and from macOS 15 it asks again about once a month whether Usual Bot may keep
+  reopen iolite, and from macOS 15 it asks again about once a month whether iolite may keep
   recording the screen. If the chat is still opening, the message waits and sends once it's open.
   A picture goes only when its Bot isn't replying, and to a
   room only on a gateway whose rooms take files; otherwise it stays in the box and the panel says
-  why. On iPhone, share a screenshot or selected text to Usual Bot from the share sheet instead.
+  why. On iPhone, share a screenshot or selected text to iolite from the share sheet instead.
 - If the answer fails, the panel shows the same card as the chat, with its one button.
 - **Waiting on you** lists what every Bot and room is waiting for: approvals, with Allow Once and
   Don't Allow; room replies that stopped partway, with Try Again; and questions, passwords, sign-ins and
   apps to connect, with Open.
 
-Usual Bot keeps running in the menu bar after you close its window. Quick Message stays available
+iolite keeps running in the menu bar, as Io's outline, after you close its window. Quick Message stays available
 there even if you disable its shortcut. Quit the app from the menu bar item.
 
 While anything waits on you, the menu bar item shows how many, and its menu lists them at the top.
@@ -1554,46 +1562,46 @@ or Notification Center on the Mac. It lists which Bots and rooms wait on you, th
 working, each with its avatar; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
 command. On a locked iPhone, iOS can hide the names until you unlock it.
 
-The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
+The widget shows what iolite last saw, and says when that was. It changes only while the app
 runs: on iPhone, while it's open and for a short while after you leave it. Open the app to bring
-it up to date. Before you've signed in it says so.
+it up to date. Before you've signed in it says so, and the small and round widgets show Io.
 
 ## Sharing from other apps
 
-Send a link, a photo, a file or selected text to a Bot from the app you're in: choose **Usual Bot**
+Send a link, a photo, a file or selected text to a Bot from the app you're in: choose **iolite**
 in the share sheet on iPhone, or in the **Share** menu on the Mac. If it isn't listed on iPhone,
 scroll the row of apps to **More** and turn it on; on the Mac, turn it on in System Settings ›
 General › Login Items & Extensions › Sharing.
 
 - Pick a Bot or room from the list, add a message if you like, and tap **Send**. The Bots and
   rooms you message most are at the top. On iPhone, the Bots you message also show in the share
-  sheet's top row: picking one there opens Usual Bot's sheet with that Bot already picked.
-- On iPhone it sends from the share sheet, and the reply comes in Usual Bot as usual. If a reply is
+  sheet's top row: picking one there opens iolite's sheet with that Bot already picked.
+- On iPhone it sends from the share sheet, and the reply comes in iolite as usual. If a reply is
   running, your message waits behind it.
-- Sometimes Usual Bot opens to send it instead, and opens that chat: when Usual Bot reaches your
+- Sometimes iolite opens to send it instead, and opens that chat: when iolite reaches your
   gateway through its built-in Tailscale, when the files are over 10 MB in all or a photo is a
   large HEIC (most from recent iPhones), when the gateway doesn't answer, when your sign-in needs
   renewing, or when the Bot is waiting for an answer from you.
-  Offline, text waits in the chat and goes once Usual Bot reconnects; files that can't be sent
+  Offline, text waits in the chat and goes once iolite reconnects; files that can't be sent
   after a few seconds go in the chat's message box for you to send.
-- On the Mac, Usual Bot sends it in the background, even with its window closed. If it can't, the
+- On the Mac, iolite sends it in the background, even with its window closed. If it can't, the
   window opens on that chat with it in the message box.
 - If the gateway stopped answering while it went, the share sheet says it may not have arrived.
-  Check the chat before you send it again: Usual Bot keeps a copy under **Send to**.
-- Before you've signed in, Usual Bot opens on **Send to**, with what you shared at the top. Pick a
+  Check the chat before you send it again: iolite keeps a copy under **Send to**.
+- Before you've signed in, iolite opens on **Send to**, with what you shared at the top. Pick a
   Bot or room: its chat opens with the text in the message box, after anything you'd already typed
-  there, and the files attached. **Don't Send** deletes it. Closing **Send to** keeps it, and Usual
-  Bot asks again the next time you come back to it. If Usual Bot doesn't open, the share sheet says
+  there, and the files attached. **Don't Send** deletes it. Closing **Send to** keeps it, and iolite
+  asks again the next time you come back to it. If iolite doesn't open, the share sheet says
   so.
 - Text, web links, images up to 25 MB and other files up to 50 MB, ten at a time. Anything larger,
-  or a kind Usual Bot can't take, is left out, and the share sheet says so.
+  or a kind iolite can't take, is left out, and the share sheet says so.
 - Rooms take text and links only, so a room is greyed out when you're sharing a file.
 - The share sheet's list of Bots and rooms, and anything waiting to be sent, stay on this device
   only. Signing out deletes them, and the suggestions in the top row.
 
 ## Siri, Shortcuts and the app icon
 
-Usual Bot's actions are in the Shortcuts app, in Spotlight and in Siri on iPhone and Mac, with no
+iolite's actions are in the Shortcuts app, in Spotlight and in Siri on iPhone and Mac, with no
 setup. They use the gateway you're signed in to, and connect to it if the app isn't running.
 
 - **Message a Bot** sends text to a Bot or room, as if you'd typed it. **Ask a Bot** sends a
@@ -1606,10 +1614,10 @@ setup. They use the gateway you're signed in to, and connect to it if the app is
   the Bot has finished any reply it's writing.
 - **Run a Routine Now** runs one of a Bot's routines, as Run Now does, after you confirm. Its
   result goes wherever the routine sends it.
-- Say things like "Message Forge in Usual Bot", "Ask a Bot in Usual Bot" or "Talk to Forge in
-  Usual Bot". To run one from the Action button, make a shortcut with the action, then choose
+- Say things like "Message Forge in iolite", "Ask a Bot in iolite" or "Talk to Forge in
+  iolite". To run one from the Action button, make a shortcut with the action, then choose
   **Shortcut** for the Action button in the iPhone's Settings.
-- If Usual Bot isn't signed in, or can't reach your gateway, the action says so and sends nothing.
+- If iolite isn't signed in, or can't reach your gateway, the action says so and sends nothing.
 
 On iPhone, touch and hold the app icon for **Waiting on You** (when a chat needs an answer; it
 opens the list),
@@ -1617,7 +1625,7 @@ opens the list),
 
 ### Links
 
-A `usualbot://` link opens Usual Bot at a chat. Links never send anything: text a link carries goes
+A `usualbot://` link opens iolite at a chat. Links never send anything: text a link carries goes
 into the message box, after anything you'd typed, for you to read and send.
 
 | Link | Opens |
@@ -1679,7 +1687,8 @@ the app; signing out deletes them.
 
 - **Edit** and **Delete** are in a waiting message's menu (right-click, or touch and hold).
 - If your gateway turns one down, it says **Not sent** and why, with **Retry**, **Edit** and
-  **Delete**. Messages written after it wait for it, so they still go in order.
+  **Delete**. On iPhone, **Delete** is in the **•••** menu beside **Retry**.
+  Messages written after it wait for it, so they still go in order.
 - A message written while others are still waiting goes after them, even once you're connected.
   Files wait until those have gone.
 - **Stop** holds waiting messages, as it holds the queue: they go with your next message, or when
@@ -1697,7 +1706,7 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 
 ## Settings
 
-Open **Settings** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
+Open **Settings** from the iolite menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
 the capsule at the foot of the sidebar. On iPhone the gear sits at the foot of the drawer of sessions,
 and Settings opens with your gateway at the top. Preferences stay on this device.
 
@@ -1730,7 +1739,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
   a message, in a chat or a room. The answer shows in the chat as if you'd given it there. If the
   question was already answered on another device, timed out or was withdrawn, a notification says
-  so and nothing is sent; if Usual Bot can't reach your gateway in time, one says that, and a reply
+  so and nothing is sent; if iolite can't reach your gateway in time, one says that, and a reply
   waits in the chat to send once you're connected (or, if the chat can't hold it, in its message
   box). Answering needs your iPhone unlocked, except Don't Allow. An approval's
   notification is time-sensitive, so it can come through a Focus that allows that. On a push,
@@ -1738,21 +1747,21 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   Questions asking several things at once, secrets and passwords, and a room's approvals still
   open the app. The app's icon, in
   the Dock and on the Home Screen, shows how many replies you haven't read, leaving out chats you
-  muted. If you'd allowed notifications before this came in, turn on **Badges** for Usual Bot in
+  muted. If you'd allowed notifications before this came in, turn on **Badges** for iolite in
   the system's notification settings.
-- **Push** (in Notifications): with the [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, every device you sign in on is reached, even with Usual Bot closed. The device you're
+- **Push** (in Notifications): with the [iolite plugin](../../Integrations/usual-bot/README.md) on your gateway, every device you sign in on is reached, even with iolite closed. The device you're
   using hears first, or the one you used last if you're using none; your other devices hear 20
   seconds later, unless you've read that chat by then (plugin 0.13.0 or later). What a Bot says
   on the way to its reply reaches only the device that hears first; the others hear just the reply
   (plugin 0.15.0 or later). A Mac you've left
-  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or
+  alone for a minute doesn't count as in use, even with iolite in front. After two minutes, or
   as soon as it's locked, its display sleeps or the screen saver starts, it isn't reading the chat
   on its screen either. Replies then count as unread there too, and your other devices hear about
   them. When you come back, your first touch of the keyboard or pointer reads the chat, with the
   **New** line above what came while you were away. Your
   gateway seals each notification for that device, and Usual's relay and Apple pass it on without
   reading it. Reading a chat on one device keeps it quiet on the others, and takes down the
-  notifications they already show about it (push plugin 0.4.0 or later). If you swiped Usual Bot
+  notifications they already show about it (push plugin 0.4.0 or later). If you swiped iolite
   away in the iPhone's app switcher, they go when you next open it. On iPhone, a notification also
   lets the app load that chat in the background when iOS allows it, so tapping it soon opens the
   chat already there and connected; iOS doesn't do this for an app swiped away, or always in Low
@@ -1760,7 +1769,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   device**, turn a Bot off to keep it quiet here only; **Send Test** checks the whole way. Signing
   out stops pushes to that device. Without the plugin, the Mac alerts while the app runs (the menu
   bar is enough), and the iPhone only while connected or when iOS lets it check in. Push works in
-  the TestFlight app; a copy you build yourself alerts only the same way as without the plugin.
+  the original Usual Bot's TestFlight app; a copy of iolite you build yourself alerts only the same
+  way as without the plugin.
 - **A Bot's or a room's notifications:** in a Bot's profile, a room's details, the Notifications
   menu on its sidebar row (right-click on a Mac, touch and hold on iPhone), the chat's **…** menu on
   iPhone, or View ▸ Notifications on a Mac, choose **All**, **Only When It Needs Me** (approvals,
@@ -1783,7 +1793,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,
-  whichever the device has) locks Usual Bot behind a plain cover with its icon and **Unlock**. It's
+  whichever the device has) locks iolite behind a plain cover with its icon and **Unlock**. It's
   off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15 minutes or an
   hour away, even if a Mac window stays in view behind another app; it always locks when the app
   opens. Face ID or Touch ID falls back to the passcode, and cancelling leaves the cover up with
@@ -1796,7 +1806,7 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   you've left the app, the app switcher shows the cover instead of your chats, whether or not the
   lock is on; with the lock on it's covered as soon as you swipe up. The lock doesn't
   hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
-  in the system's notification settings for Usual Bot, or turn off **Show previews** in
+  in the system's notification settings for iolite, or turn off **Show previews** in
   Notifications. Widgets never show message text. Siri and Shortcuts can still
   send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
   until you unlock; **Start a Voice Chat** waits behind the cover until you do.
@@ -1820,25 +1830,25 @@ The About section has the app version, guide, source and license links, and
 
 The top names your gateway, with its Hermes version, how many Bots it has and how you reach it:
 Tailscale, your network, the internet or, for an address like `localhost`, this Mac only. On the
-Mac, **Check Hermes** in the Usual Bot menu opens this page.
+Mac, **Check Hermes** in the iolite menu opens this page.
 
 - **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
   can connect.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
   (Mac), the yellow count on **Needs You** in the sidebar (Mac), the same count on the chat list's
   gear (iPhone) and a dot by your gateway at the top of Settings (iPhone) says something's there.
-  - The Usual Bot plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
-    **No Usual Bot plugin**, **Plugin broken**, **Restart to finish**, or the quiet
-    **Usual Bot plugin**. **Fix** and **Update** put a message in your main Bot's box, for
-    you to send; they don't install. **Restart** asks first, then Usual Bot restarts Hermes and
+  - The iolite plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
+    **No iolite plugin**, **Plugin broken**, **Restart to finish**, or the quiet
+    **iolite plugin**. **Fix** and **Update** put a message in your main Bot's box, for
+    you to send; they don't install. **Restart** asks first, then iolite restarts Hermes and
     waits for it to come back; a Hermes that can't be restarted from the app says to restart it
     yourself. If this device can't tell the plugin you're here, the row says **Notifications think
     you're away**. On the Mac, **Needs You** lists the same rows.
   - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
-    and package installs update where they run). Before it starts, Usual Bot says what stops:
+    and package installs update where they run). Before it starts, iolite says what stops:
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a
     minute. While it runs, the row shows where it's got to, with **Cancel** until Hermes starts
-    changing files. Usual Bot reconnects by itself afterwards.
+    changing files. iolite reconnects by itself afterwards.
   - **Config problems** (Hermes 1.0) lists the parts of each Bot's `config.yaml` Hermes ignores,
     such as a custom provider with no address or a timezone it doesn't know, grouped by Bot. Each
     shows Hermes's message and hint, and **Ask Hermes to Fix** opens Ask Hermes with the problem
@@ -1847,8 +1857,8 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
     version you have and the newest. **Update** asks first, then Hermes updates the plugin from
     where it came; **Update All** does each in turn. An update that asks for more access, or that
     Hermes's safety scan flags, changes nothing and offers **Ask Hermes**, as does a plugin whose
-    update address changed. If an update needs a restart, the list offers **Restart**. The Usual
-    Bot plugin isn't listed here: it has its own row.
+    update address changed. If an update needs a restart, the list offers **Restart**. The iolite
+    plugin isn't listed here: it has its own row.
   - **iPhone can't connect** shows on the Mac when Hermes answers only this Mac. **How** opens
     [Reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
 - **Model** shows what powers Hermes: the provider and model your main Bot uses, or **Not
@@ -1856,7 +1866,7 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
   these settings. Its page (in place on the Mac, with **Gateway** to go back) has:
   - **Free Model:** on Hermes 1.0, Nous's free model (`nous/welcome`), which needs no account or
     key. It shows only when Hermes offers it, and Hermes offers it only once its own Desktop app
-    or `hermes setup` on that computer has claimed it; Usual Bot can't claim it. **Use Free
+    or `hermes setup` on that computer has claimed it; iolite can't claim it. **Use Free
     Model** asks first, then makes it the default like **Make Default**. It's free with limits;
     signing in to Nous Portal gives a bigger allowance. While Hermes is on the free trial, Accounts
     shows Nous Portal as **Free trial** with **Sign In**, and signing in ends the trial. When Nous
@@ -1877,14 +1887,14 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
     the new one.
   - **Your Servers:** OpenAI-compatible servers Hermes lists (`providers` in its config), and the
     one in use. Their models are in the Default list. Add one in Hermes for now.
-  Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
+  Keys and sign-ins are the main Bot's. Bots made in iolite share its sign-ins but got a copy
   of its keys when they were made. Offline, the page shows what it last read and changes wait. On
   a Hermes without these settings the row doesn't show.
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
 - Below the checkup: on the Mac, the gateways to switch between and **Add Gateway**; then the
   gateway's name (for this device only), its notifications on this device, its address, **Add
-  iPhone** (Mac, also in the **Usual Bot** menu: the code your iPhone scans, and whether it can
+  iPhone** (Mac, also in the **iolite** menu: the code your iPhone scans, and whether it can
   connect), its status, who you're signed in as, and **Sign Out**. Signing out
   removes the saved sign-in and cached chats for that gateway from this device, so the app asks
   first; with two gateways, the app goes on to the other one.
@@ -1898,20 +1908,27 @@ list.
 
 Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it from your iPhone,
 reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
-in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone** (or **Add iPhone** in Settings › Gateway)
+in on the iPhone with that address. On the Mac, **iolite › Add iPhone** (or **Add iPhone** in Settings › Gateway)
 gives the iPhone the address to scan.
 
 ### Updates
 
+A copy of iolite you build yourself doesn't check for updates. Get the latest source and build it
+again: the [Mac app](../../Desktop/README.md#build-and-check), the [phone apps](../../Mobile/README.md),
+the [web](web.md#updates) or the [SwiftUI app](getting-started.md#build-it-yourself).
+
+iolite isn't on TestFlight. The rest of this section is about apps installed from there, which today
+is only [the original Usual Bot's beta](getting-started.md#install-the-beta-mac-and-iphone).
+
 When TestFlight has a newer build, a note below the chat list says so (at the bottom of the list on
 iPhone). An app can't install itself from TestFlight, so updating takes two taps: **Update** opens
-Usual Bot's page in TestFlight, where you tap **Update** again. **Later** hides that build until the
+its page in TestFlight, where you tap **Update** again. **Later** hides that build until the
 next one comes out, and Settings › About still offers **Update**. The app checks every few hours and
 sends nothing about you.
 
 The first time the app opens after an update, the same place says **Updated to** the new version and
 offers TestFlight's Automatic Updates, which install the next one without any taps. **Show Me** opens
-Usual Bot's page in TestFlight, where the Automatic Updates switch is; the close button hides the
+its page in TestFlight, where the Automatic Updates switch is; the close button hides the
 tip. It shows once, and never on a first install.
 
 ## Reporting a problem
@@ -1935,7 +1952,7 @@ the rest), **Save Report** on the Mac, **Copy Report**, or **Open a GitHub Issue
 new issue in your browser, filled in, for you to read and submit. The report travels in the
 link, so GitHub receives it and your browser's history keeps it as soon as the issue opens; once
 submitted, anyone can read it. If it's too long for a link, the app copies it and the issue asks
-you to paste it. The link can't carry the screenshot: attach it there yourself if you want it in. Usual Bot has no server
+you to paste it. The link can't carry the screenshot: attach it there yourself if you want it in. iolite has no server
 that collects reports.
 
 Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also
@@ -1976,7 +1993,7 @@ send to whoever's looking into it; nothing goes anywhere on its own. **Delete** 
 own performance reports for the app (MetricKit) are kept beside it when the system delivers them,
 with any text they hold taken out.
 
-**Keep crash reports** is on until you turn it off. When Usual Bot quits unexpectedly, it saves a
+**Keep crash reports** is on until you turn it off. When iolite quits unexpectedly, it saves a
 report on this device: the kind of crash and the call stack, never messages, names or keys. On
 iPhone, a crash inside Built-in Tailscale also says what kind of error it was and where in
 Tailscale's code it happened. The next

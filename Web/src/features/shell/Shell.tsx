@@ -6,6 +6,7 @@
  * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
+import { desktop } from '@/desktop'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
@@ -115,6 +116,15 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('newBot', () => shell.newBot())
   useShortcut('newRoom', () => (bots >= 2 ? shell.newRoom() : false))
   useShortcut('settings', () => navigation.openSettings())
+  useEffect(() => {
+    if (!desktop) return
+    const open = (event: Event) => {
+      event.preventDefault()
+      if (route.kind !== 'settings') navigation.openSettings()
+    }
+    document.addEventListener('iolite:open-settings', open)
+    return () => document.removeEventListener('iolite:open-settings', open)
+  }, [navigation, route.kind])
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))

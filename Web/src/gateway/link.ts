@@ -18,7 +18,7 @@ import type { RejoinPoint } from '@/model/chat/botChat'
 import { Observable } from '@/model/observable'
 
 /**
- * Hermes's own TypeScript client (vendored), announcing itself as Usual Bot's web app. Hermes
+ * Hermes's own TypeScript client (vendored), announcing itself as iolite's web app. Hermes
  * stamps each turn with this (`client.capabilities`); `webapp` is the kind it knows for browsers.
  */
 class UsualGatewayClient extends JsonRpcGatewayClient {

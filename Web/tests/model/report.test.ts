@@ -24,7 +24,7 @@ describe('setup codes', () => {
 
   it('uses only a well-formed http address', () => {
     expect(() => readSetupCode('https://hermes.example.com')).toThrow(SetupProblem)
-    expect(() => readSetupCode('usualbot://setup')).toThrow('That isn’t a Usual Bot setup code.')
+    expect(() => readSetupCode('usualbot://setup')).toThrow('That isn’t an iolite setup code.')
     for (const address of ['hermes.example.com', 'ftp%3A%2F%2Fhermes.example.com', 'https%3A%2F%2Fme%3Asecret%40hermes.example.com']) {
       expect(() => readSetupCode(`usualbot://setup?address=${address}`)).toThrow('That doesn’t look like a gateway address.')
     }
@@ -105,12 +105,12 @@ describe('problem reports', () => {
   it('says only what kind of address the gateway has', () => {
     expect(addressKind('http://100.101.102.103:9119')).toBe('a Tailscale address, over http')
     expect(addressKind('http://192.168.1.20:9119')).toBe('a local network address, over http')
-    expect(addressKind('http://127.0.0.1:9119')).toBe('the Usual Bot server’s own machine, over http')
+    expect(addressKind('http://127.0.0.1:9119')).toBe('the iolite server’s own machine, over http')
     expect(addressKind('https://hermes.example.com')).toBe('hermes.example.com (a public address, not the real one), over https')
   })
 
   const report: ProblemReport = {
-    app: 'Usual Bot for the web 0.7.0 (1)',
+    app: 'iolite for the web 0.7.0 (1)',
     browser: 'Chrome on Mac, in a tab, wide layout',
     gateway: ['Address: a Tailscale address, over http'],
     connection: 'Offline for under a minute (UB-CONN-502)',

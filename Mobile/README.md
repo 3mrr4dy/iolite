@@ -1,6 +1,6 @@
-# Usual Bot mobile
+# iolite mobile
 
-The iPhone app uses UIKit, SwiftUI and the local HermesKit and UsualUI packages. It connects to a private deployment of [Usual Bot](../docs/guides/web.md). Its inbox, sessions, conversations, attachments, model controls and settings run on the phone. UI updates require an app update.
+The iPhone app uses UIKit, SwiftUI and the local HermesKit and UsualUI packages. It connects to a private deployment of [iolite](../docs/guides/web.md). Its inbox, sessions, conversations, attachments, model controls and settings run on the phone. UI updates require an app update.
 
 The Android app uses Java and the system WebView. Its conversation UI comes from the server. Neither app bundles credentials or a server address.
 
@@ -12,7 +12,7 @@ The server must be reachable from the phone over HTTPS, normally through the Tai
 
 On a supported iPhone, choose **Scan Code** and point it at **Settings → General → Connect Phone by QR** in iolite. The same code opens the web client in the system camera. It holds only the HTTPS origin of the private relay. Use the address field for other HTTPS hosts or when a camera isn’t available. Scanning does not transfer a session. Existing sign-in and server change checks still apply.
 
-Use a server with one authenticated Usual Bot gateway, Hermes password sign-in, cookie-based session checks, and the Hermes single-use WebSocket ticket endpoint on the same HTTPS origin. The phone reads the signed-in identity and the gateway list before loading its own local data. Messages use the Hermes socket. The gateway HTTP relay handles API requests including attachments. A server offering only an HTML login page cannot serve this client.
+Use a server with one authenticated iolite gateway, Hermes password sign-in, cookie-based session checks, and the Hermes single-use WebSocket ticket endpoint on the same HTTPS origin. The phone reads the signed-in identity and the gateway list before loading its own local data. Messages use the Hermes socket. The gateway HTTP relay handles API requests including attachments. A server offering only an HTML login page cannot serve this client.
 
 When updating the earlier iPhone app in place, the app looks once for a matching secure WebKit sign-in cookie. Sign in again if that session has expired. Conversations saved on the server stay there. Finish or copy unsent web drafts before updating. The new app keeps its own drafts and offline cache per server and account.
 
@@ -62,7 +62,7 @@ Mobile/ios/check.sh
 node --test Mobile/android/tests/save.test.mjs
 ```
 
-`check.sh` runs the address and link rules in [shared/rules.tsv](shared/rules.tsv), then checks project links, parses the iPhone shell and type-checks the setup UI against Mac Catalyst. The iPhone workflow builds the release IPA and captures the initial screen and demo conversations in a debug simulator build. The IPA must be signed before installation. Android's unit test runs the same rules.
+`check.sh` runs the address and link rules in [shared/rules.tsv](shared/rules.tsv), then checks project links, parses the iPhone shell and type-checks the setup UI against Mac Catalyst. The iPhone workflow builds the release IPA and captures setup, the sidebar, the model picker and demo conversations in a debug simulator build. The Arabic demo checks short messages and mixed-direction text on iOS itself. The IPA must be signed before installation. Android's unit test runs the same rules.
 
 ## Limits
 

@@ -98,6 +98,6 @@ async function failureWords(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as { detail?: unknown; message?: unknown } | null
   const detail = typeof body?.detail === 'string' ? body.detail : typeof body?.message === 'string' ? body.message : ''
   if (response.status === 404) return 'The file isn’t on the gateway anymore, or this Bot can’t see it.'
-  if (response.status === 401 || response.status === 403) return 'The gateway didn’t let Usual Bot read this file. Sign in again, then try again.'
+  if (response.status === 401 || response.status === 403) return 'The gateway didn’t let iolite read this file. Sign in again, then try again.'
   return detail ? `The gateway couldn’t send the file: ${detail}` : `The gateway couldn’t send the file (it answered ${response.status}).`
 }

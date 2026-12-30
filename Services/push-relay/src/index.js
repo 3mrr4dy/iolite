@@ -10,9 +10,9 @@ const APNS_HOSTS = {
 };
 // Shown only if the app can't open the sealed text, so it names nothing.
 const FALLBACK = {
-  message: { title: "Usual Bot", body: "New message" },
-  needs_you: { title: "Usual Bot", body: "A Bot needs you" },
-  test: { title: "Usual Bot", body: "Notifications from your gateway are working." },
+  message: { title: "iolite", body: "New message" },
+  needs_you: { title: "iolite", body: "A Bot needs you" },
+  test: { title: "iolite", body: "Notifications from your gateway are working." },
 };
 const MAX_PUSHES = 20;
 const MAX_SEALED = 3000; // APNs takes 4 KB in all.

@@ -28,7 +28,7 @@ export function parseSkill(value: unknown): Skill | null {
 }
 
 export function parseSkills(body: unknown): Skill[] {
-  if (!Array.isArray(body)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+  if (!Array.isArray(body)) throw new Error('The gateway sent a response iolite doesn’t understand.')
   return body.map(parseSkill).filter((skill): skill is Skill => skill !== null)
 }
 

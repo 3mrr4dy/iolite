@@ -117,8 +117,8 @@ export class ChatAlertRules extends Observable {
   /** Why the level and mute apply to this browser alone, or `null` when every device shares them. */
   hereOnly(plugin: Pick<PluginStatus, 'phase'>): string | null {
     if (this.onGateway) return null
-    if (plugin.phase === 'notInstalled') return 'This applies to this browser only. Install the Usual Bot plugin on your gateway to keep it the same on every device.'
-    return 'This applies to this browser only. Update the Usual Bot plugin on your gateway to keep it the same on every device.'
+    if (plugin.phase === 'notInstalled') return 'This applies to this browser only. Install the iolite plugin on your gateway to keep it the same on every device.'
+    return 'This applies to this browser only. Update the iolite plugin on your gateway to keep it the same on every device.'
   }
 
   // MARK: - Changing

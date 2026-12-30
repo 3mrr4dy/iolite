@@ -26,6 +26,25 @@ extension Color {
     }
 }
 
+/// Io, the app's mark: one colour with its eyes cut out, so it also reads on a tinted Home Screen
+/// and the Lock Screen.
+struct IoMark: View {
+    nonisolated static let lilac = "#BAACFF"
+    nonisolated static let ink = "#181425"
+    /// The lilac for a light ground.
+    nonisolated static let deep = "#6046AC"
+
+    var size: CGFloat
+
+    var body: some View {
+        Image("IoMark")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 /// A Bot's avatar as the app drew it (`GlanceStore.picture`), or its colour and initial where the
 /// app hasn't drawn one; a room as its colour and two people.
 struct ChatDot: View {
@@ -33,13 +52,20 @@ struct ChatDot: View {
     let name: String
     let tint: String
     var isRoom = false
+    /// The widget gallery's sample of the main Bot. A real one shows what the app drew for it.
+    var isSampleIo = false
     var size: CGFloat = 26
 
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Group {
-            if !isRoom, let picture = Self.picture(id, dark: colorScheme == .dark) {
+            if isSampleIo {
+                Circle()
+                    .fill(Color(hex: IoMark.ink))
+                    .frame(width: size, height: size)
+                    .overlay { IoMark(size: size * 0.7).foregroundStyle(Color(hex: IoMark.lilac)) }
+            } else if !isRoom, let picture = Self.picture(id, dark: colorScheme == .dark) {
                 picture
                     .resizable()
                     .interpolation(.high)
@@ -54,17 +80,20 @@ struct ChatDot: View {
                         if isRoom {
                             Image(systemName: "person.2.fill")
                                 .font(.system(size: size * 0.42, weight: .semibold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(onTint)
                         } else {
                             Text(String(name.prefix(1)).uppercased())
                                 .font(.system(size: size * 0.5, weight: .semibold, design: .rounded))
-                                .foregroundStyle(tint.uppercased() == "#BAACFF" ? Color(hex: "#181425") : .white)
+                                .foregroundStyle(onTint)
                         }
                     }
             }
         }
         .accessibilityHidden(true)
     }
+
+    /// White is too faint on lilac.
+    private var onTint: Color { tint.uppercased() == IoMark.lilac ? Color(hex: IoMark.ink) : .white }
 
     private static func picture(_ id: String, dark: Bool) -> Image? {
         guard let data = GlanceStore.appGroup()?.picture(for: id, dark: dark) else { return nil }

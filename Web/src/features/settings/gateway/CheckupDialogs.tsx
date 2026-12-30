@@ -73,7 +73,7 @@ export function PluginUpdatesDialog({ gateway, open, onOpenChange }: { gateway: 
 
   return (
     <ListDialog open={open} onOpenChange={onOpenChange} title="Plugin Updates" description="Each plugin with an update, in its Bot.">
-      <PlainSection label="Plugins" footer="The Usual Bot plugin updates from its own row.">
+      <PlainSection label="Plugins" footer="The iolite plugin updates from its own row.">
         {plugins.rows.map((row) => (
           <PluginUpdateLine key={row.id} gateway={gateway} row={row} ask={(problem) => closeThen(onOpenChange, () => checkup.askToFixPlugin(row, problem))} />
         ))}

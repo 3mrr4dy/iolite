@@ -84,7 +84,7 @@ struct AskBotIntent: AppIntent {
 /// Opens a chat or room in the app.
 struct OpenChatIntent: AppIntent {
     static let title: LocalizedStringResource = "Open a Chat"
-    static let description = IntentDescription("Opens a Bot's chat or a room in Usual Bot.")
+    static let description = IntentDescription("Opens a Bot's chat or a room in iolite.")
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @Parameter(title: "Chat")
@@ -176,7 +176,7 @@ enum ShortcutText {
 struct MarkSlowMomentIntent: AppIntent {
     static let title: LocalizedStringResource = "Mark a Slow Moment"
     static let description = IntentDescription(
-        "Notes in Usual Bot's diagnostics that this moment felt slow. Needs Record diagnostics on."
+        "Notes in iolite's diagnostics that this moment felt slow. Needs Record diagnostics on."
     )
     static let supportedModes: IntentModes = .background
 
@@ -184,7 +184,7 @@ struct MarkSlowMomentIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let host = try ShortcutHost.current()
         guard host.model.markSlowMoment() else {
-            return .result(dialog: "Turn on Record diagnostics in Usual Bot's Settings first.")
+            return .result(dialog: "Turn on Record diagnostics in iolite's Settings first.")
         }
         return .result(dialog: "Slow moment marked.")
     }

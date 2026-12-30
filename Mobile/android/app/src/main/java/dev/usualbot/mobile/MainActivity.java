@@ -106,6 +106,7 @@ public final class MainActivity extends Activity {
 
         spinner = new ProgressBar(this);
         spinner.setIndeterminateTintList(getColorStateList(R.color.accent));
+        spinner.setContentDescription(getString(R.string.opening));
         root.addView(spinner, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
         spinner.setVisibility(View.GONE);
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -331,7 +332,7 @@ public final class MainActivity extends Activity {
         spinner.setVisibility(View.GONE);
         web.setVisibility(View.INVISIBLE);
         if (editing) return;
-        LinearLayout column = showPanel();
+        LinearLayout column = showPanel(R.drawable.io_disconnected);
         text(column, getString(R.string.problem_title), 24).setAccessibilityHeading(true);
         text(column, words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         primaryButton(column, R.string.retry, this::reload);
@@ -341,7 +342,7 @@ public final class MainActivity extends Activity {
     // Setup
 
     private void showSetup() {
-        LinearLayout column = showPanel();
+        LinearLayout column = showPanel(R.mipmap.ic_launcher);
         editing = true;
         text(column, getString(R.string.connect_title), 28).setAccessibilityHeading(true);
         String about = getString(R.string.connect_about);
@@ -439,14 +440,14 @@ public final class MainActivity extends Activity {
 
     // Views
 
-    private LinearLayout showPanel() {
+    private LinearLayout showPanel(int picture) {
         hidePanel();
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setGravity(Gravity.CENTER_VERTICAL);
         column.setPadding(dp(24), dp(24), dp(24), dp(24));
         ImageView mark = new ImageView(this);
-        mark.setImageResource(R.mipmap.ic_launcher);
+        mark.setImageResource(picture);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams frame = new LinearLayout.LayoutParams(dp(64), dp(64));
         frame.bottomMargin = dp(20);
@@ -471,6 +472,7 @@ public final class MainActivity extends Activity {
     private void hidePanel() {
         if (panel != null) root.removeView(panel);
         panel = null;
+        editing = false;
         if (web != null) web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 

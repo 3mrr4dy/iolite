@@ -15,43 +15,44 @@ final class MacWorkBridge: NSObject {
     private weak var window: NSWindow?
     private weak var web: WKWebView?
     private let reviewer: MacTasks
+    var commandChanged: ((String?) -> Void)? {
+        didSet { reviewer.commandChanged = commandChanged }
+    }
+    func stopCommand(_ token: String) { reviewer.stopCommand(token) }
+    var policy: MacPolicy { reviewer.policy }
     private var polling: Task<Void, Never>?
     private var observingRoute: NSKeyValueObservation?
     private var ready = false
-    private var enabled: Bool { UserDefaults.standard.object(forKey: Self.preference) as? Bool ?? true }
+    var enabled: Bool { UserDefaults.standard.object(forKey: Self.preference) as? Bool ?? true }
     private var live: Bool {
-        enabled && ready && window?.isVisible == true && window?.isMiniaturized == false
-            && web?.url.map(DesktopOrigin.route) == true
+        guard enabled, ready, let window, web?.url.map(DesktopOrigin.route) == true else { return false }
+        return window.isMiniaturized ? policy.background : window.isVisible
     }
 
     init?(window: NSWindow, web: WKWebView) {
         guard web.configuration.websiteDataStore.isPersistent,
-              let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+            let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        else { return nil }
         let file = root.appendingPathComponent("UsualBot/paired-mac.json")
         guard let attrs = try? FileManager.default.attributesOfItem(atPath: file.path),
-              attrs[.type] as? FileAttributeType == .typeRegular,
-              (attrs[.posixPermissions] as? NSNumber)?.intValue == 0o600,
-              let data = try? Data(contentsOf: file),
-              let p = try? JSONDecoder().decode(Pair.self, from: data),
-              p.token.range(of: "^[a-zA-Z0-9_-]{43}$", options: .regularExpression) != nil,
-              p.gateway.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil else { return nil }
+            attrs[.type] as? FileAttributeType == .typeRegular,
+            (attrs[.posixPermissions] as? NSNumber)?.intValue == 0o600,
+            let data = try? Data(contentsOf: file),
+            let p = try? JSONDecoder().decode(Pair.self, from: data),
+            p.token.range(of: "^[a-zA-Z0-9_-]{43}$", options: .regularExpression) != nil,
+            p.gateway.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil
+        else { return nil }
         self.window = window
         self.web = web
         self.pair = p
-        self.reviewer = MacTasks(window: window)
+        self.reviewer = MacTasks(
+            window: window, policy: MacPolicy(pair: p.gateway + "/" + p.token, defaults: .standard))
+        let drafts = WindowDraft(web)
+        self.reviewer.draftAction = { try await drafts.handle($0) }
         super.init()
-        let app = NSApp.mainMenu?.items.first?.submenu
-        if let app {
-            let item = NSMenuItem(title: "Allow Mac Action Requests", action: #selector(toggle(_:)), keyEquivalent: "")
-            item.target = self
-            item.state = enabled ? .on : .off
-            item.toolTip = "Review each request on this Mac before it runs, and choose what to share."
-            app.insertItem(item, at: min(5, app.numberOfItems))
-        }
         let center = NotificationCenter.default
-        for signal in [NSWindow.willCloseNotification, NSWindow.willMiniaturizeNotification] {
-            center.addObserver(self, selector: #selector(stop), name: signal, object: window)
-        }
+        center.addObserver(self, selector: #selector(stop), name: NSWindow.willCloseNotification, object: window)
+        center.addObserver(self, selector: #selector(minimize), name: NSWindow.willMiniaturizeNotification, object: window)
         for signal in [NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeKeyNotification] {
             center.addObserver(self, selector: #selector(start), name: signal, object: window)
         }
@@ -62,10 +63,10 @@ final class MacWorkBridge: NSObject {
         }
     }
 
-    @objc private func toggle(_ item: NSMenuItem) {
-        UserDefaults.standard.set(!enabled, forKey: Self.preference)
-        item.state = enabled ? .on : .off
-        if enabled { start() } else { stop() }
+    func setEnabled(_ value: Bool) {
+        guard value != enabled else { return }
+        UserDefaults.standard.set(value, forKey: Self.preference)
+        if value { start() } else { stop() }
     }
 
     func setReady(_ value: Bool) {
@@ -76,33 +77,77 @@ final class MacWorkBridge: NSObject {
     @objc private func start() {
         guard live, polling == nil else { return }
         polling = Task { [weak self] in
+            var retrySeconds = 1
             while !Task.isCancelled, let self {
                 guard self.live else { self.polling = nil; return }
                 do {
                     let payload = try await self.send("poll")
+                    retrySeconds = 1
                     try Task.checkCancellation()
                     guard self.live else { self.polling = nil; return }
                     if let request = payload["request"] as? [String: Any],
-                       let id = request["id"] as? String {
+                        let id = request["id"] as? String
+                    {
                         let route = self.web?.url
+                        let watch = self.watch(id, sequence: (request["arguments"] as? [String])?.first == "press_sequence")
+                        defer { watch.cancel() }
                         let result: [String: Any] = await withCheckedContinuation { continuation in
                             self.reviewer.review(request) { continuation.resume(returning: $0) }
                         }
                         try Task.checkCancellation()
-                        guard self.live, self.web?.url == route else { continue }
-                        let response = try await self.send("answer", fields: ["id": id, "result": result])
+                        guard self.live else { continue }
+                        guard self.web?.url == route else {
+                            _ = try? await self.send(
+                                "answer", fields: ["id": id, "result": ["ok": false, "error": "cancelled"]])
+                            continue
+                        }
+                        let response: [String: Any]
+                        let snapshot = request["action"] as? String == MacTaskAction.macWindow.rawValue
+                            && (request["arguments"] as? [String])?.first == "screenshot"
+                        if snapshot || request["action"] as? String == MacTaskAction.shareImage.rawValue,
+                            result["ok"] as? Bool == true, let image = result["output"] as? String
+                        {
+                            response = try await self.send("image", fields: ["id": id, "data": image])
+                        } else {
+                            response = try await self.send("answer", fields: ["id": id, "result": result])
+                        }
                         if response["accepted"] as? Bool != true && result["ok"] as? Bool == true {
                             self.undelivered()
                         }
+                    } else {
+                        // Only empty polls need a backoff. A second command may already be queued.
+                        try await Task.sleep(for: .milliseconds(450))
                     }
-                    // Back off even if an older server immediately returns an empty response.
-                    try await Task.sleep(for: .milliseconds(450))
                 } catch {
                     if Task.isCancelled { return }
-                    try? await Task.sleep(for: .seconds(10))
+                    // A single transient failure should not mark the Mac offline for ten
+                    // seconds. Only reconnect the poll, never resend a command or result.
+                    try? await Task.sleep(for: .seconds(retrySeconds))
+                    retrySeconds = min(10, retrySeconds * 2)
                 }
             }
         }
+    }
+
+    /// While a command is reviewed or running, tell the server this Mac is still here, and
+    /// end the command if Hermes no longer waits for it. A failed check changes nothing:
+    /// the time limits on this Mac still apply.
+    private func watch(_ id: String, sequence: Bool) -> Task<Void, Never> {
+        Task { [weak self] in
+            while true {
+                do { try await Task.sleep(for: .milliseconds(sequence ? 300 : 5000)) } catch { return }
+                guard let self else { return }
+                guard self.reviewer.activeCommand == id else { continue }
+                guard let reply = try? await self.send("active", fields: ["id": id]), !Task.isCancelled else {
+                    continue
+                }
+                if reply["active"] as? Bool == false, self.reviewer.activeCommand == id { self.reviewer.cancel() }
+            }
+        }
+    }
+
+    @objc private func minimize() {
+        if !policy.background { stop() }
     }
 
     @objc private func stop() {
@@ -123,7 +168,8 @@ final class MacWorkBridge: NSObject {
         var body = fields
         body["token"] = pair.token
         let path = "/api/gateways/" + pair.gateway + "/http/api/plugins/mac-tools/" + operation
-        let value = try await web.callAsyncJavaScript("""
+        let value = try await web.callAsyncJavaScript(
+            """
             if (location.origin !== 'http://localhost:9186') return null
             if (stop) globalThis.macPoll?.abort()
             const controller = new AbortController()
@@ -131,7 +177,7 @@ final class MacWorkBridge: NSObject {
                 globalThis.macPoll?.abort()
                 globalThis.macPoll = controller
             }
-            const timer = setTimeout(() => controller.abort(), poll ? 26000 : 8000)
+            const timer = setTimeout(() => controller.abort(), poll ? 26000 : body.data ? 40000 : 8000)
             try {
                 const r = await fetch(path, {method:'POST', mode:'same-origin', credentials:'same-origin',
                     redirect:'error', referrerPolicy:'origin', cache:'no-store', headers:{'Content-Type':'application/json'},
@@ -156,10 +202,8 @@ final class MacWorkBridge: NSObject {
     func diagnose() async -> String {
         guard enabled else { return "disabled" }
         do {
-            let reply = try await send("answer", fields: [
-                "id": "connection-check", "result": ["ok": false, "error": "invalid_request"] as [String: Any]
-            ])
-            return reply["accepted"] as? Bool == false ? "paired" : "unexpected-response"
+            let reply = try await send("active", fields: ["id": "connection-check"])
+            return reply["active"] as? Bool == false ? "paired" : "unexpected-response"
         } catch {
             let failure = error as NSError
             return "\(failure.domain) \(failure.code)"

@@ -22,7 +22,7 @@ export function BringOverStep({ number, done = false, title, detail, trailing, c
       <span
         role="img"
         aria-label={done ? 'Done' : `Step ${number}`}
-        className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold', done ? 'bg-online text-white' : 'bg-selection text-ink')}
+        className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold', done ? 'bg-online text-on-color' : 'bg-selection text-ink')}
       >
         {done ? <Check aria-hidden="true" className="size-3.5" strokeWidth={3} /> : number}
       </span>

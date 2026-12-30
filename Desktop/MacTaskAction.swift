@@ -1,8 +1,9 @@
 import Darwin
 import Foundation
 
-/// The request names an operation, never a program, path or command line.
-/// The arguments of every system utility live in this binary.
+/// The arguments of every fixed system utility live in this binary, and a chosen file never
+/// comes from the request. `run_command` and the project actions carry arguments that apply
+/// in the project folder or account chosen on this Mac, and `mac_app` names one app.
 enum MacTaskAction: String, CaseIterable, Sendable {
     case machineInfo = "machine_info"
     case diskSpace = "disk_space"
@@ -12,6 +13,14 @@ enum MacTaskAction: String, CaseIterable, Sendable {
     case folderSummary = "folder_summary"
     case readFile = "read_file"
     case fileInfo = "file_info"
+    case runCommand = "run_command"
+    case shareImage = "mac_share_image"
+    case projectList = "project_list"
+    case projectRead = "project_read"
+    case projectSearch = "project_search"
+    case projectWrite = "project_write"
+    case macApp = "mac_app"
+    case macWindow = "mac_window"
 
     static let byteLimit = 24 * 1024
     static let entryLimit = 256
@@ -22,8 +31,15 @@ enum MacTaskAction: String, CaseIterable, Sendable {
         case .diskSpace: ["/bin/df", "-h", "/"]
         case .systemUptime: ["/usr/bin/uptime"]
         case .memoryInfo: ["/usr/bin/vm_stat"]
-        case .listFolder, .folderSummary, .readFile, .fileInfo: nil
+        case .listFolder, .folderSummary, .readFile, .fileInfo, .runCommand, .projectList, .projectRead,
+            .projectSearch, .projectWrite, .shareImage, .macApp, .macWindow:
+            nil
         }
+    }
+
+    /// Carried out by `MacProjectFiles`, never by `run(chosen:)`.
+    var project: Bool {
+        [.projectList, .projectRead, .projectSearch, .projectWrite, .shareImage].contains(self)
     }
 
     var folder: Bool { self == .listFolder || self == .folderSummary }
@@ -38,17 +54,36 @@ enum MacTaskAction: String, CaseIterable, Sendable {
         case .folderSummary: "Count files and bytes in a folder you choose"
         case .readFile: "Read a text file you choose"
         case .fileInfo: "Check a file’s size and modification time"
+        case .runCommand: "Run a command in a folder you choose"
+        case .projectList: "List a folder in your project"
+        case .shareImage: "Share an image from this Mac in the chat"
+        case .projectRead: "Read a text file in your project"
+        case .projectSearch: "Search for text in your project"
+        case .projectWrite: "Save a text file in your project"
+        case .macWindow: "Use the front window on this Mac"
+        case .macApp: "Open or check an app on this Mac"
         }
     }
 
     var detail: String {
         if let command { return command.joined(separator: " ") }
         if folder { return "Up to 256 entries at the top level. Skips hidden names and links." }
+        switch self {
+        case .projectList, .projectSearch:
+            return "Only inside the project folder. Skips hidden items, links and files that may hold credentials."
+        case .shareImage: return "Copies the original image, including metadata, to the connected Hermes account."
+        case .projectRead: return "One UTF-8 text file inside the project folder, up to 24 KiB."
+        case .projectWrite:
+            return "Creates one text file, or replaces it only if it hasn’t changed since Hermes read it."
+        case .macWindow: return "The selected app must be in front."
+        case .macApp: return "Only an app in an Applications folder, named by its identifier."
+        default: break
+        }
         if self == .fileInfo { return "Only basic file information. The file contents stay private." }
         return "One UTF-8 text file up to 24 KiB. Choose a file that contains no private information."
     }
 
-    /// Keep errors local and generic. In particular, no paths, stderr or failed reads reach the page.
+    /// Commands run in the separate helper, never here. Keep errors local and generic. In particular, no paths, stderr or failed reads reach the page.
     func run(chosen: URL?) throws -> String {
         try Task.checkCancellation()
         if let command, chosen == nil {
@@ -72,7 +107,8 @@ enum MacTaskAction: String, CaseIterable, Sendable {
             guard task.terminationStatus == 0 else { throw Failure.unavailable }
             return output
         }
-        guard command == nil, let chosen, chosen.isFileURL, chosen.host?.isEmpty != false,
+        guard command == nil, self != .runCommand, !project, self != .macApp,
+            let chosen, chosen.isFileURL, chosen.host?.isEmpty != false,
             !chosen.pathComponents.contains(where: { $0.hasPrefix(".") })
         else { throw Failure.unavailable }
         let scoped = chosen.startAccessingSecurityScopedResource()
@@ -166,11 +202,17 @@ enum MacTaskAction: String, CaseIterable, Sendable {
         case tooLarge = "Choose a text file up to 24 KiB. Nothing was shared."
         case privateData = "This item may contain credentials. Choose a different item."
         case notText = "Choose a nonempty UTF-8 text file without hidden control characters."
+        case missing = "That file or folder isn’t in the project. Nothing was changed or shared."
+        case exists = "A file with that name already exists. Nothing was changed."
+        case changed = "The file changed since Hermes read it. Nothing was replaced."
+        case unsaved = "This Mac couldn’t save the file. Nothing was changed."
+        case conflict = "The file changed while it was being saved. Check it and any hidden copy beside it."
     }
 
-    /// Extra safeguards for common credential files. Every other result still needs human review.
-    static func allowedName(_ name: String) -> Bool {
+    /// Exclude common credential files from file tools.
+    static func allowedName(_ name: String, account: Bool = false) -> Bool {
         let lower = name.lowercased()
+        if account { return MacAccountFile.allowedName(lower) }
         if lower.hasPrefix(".") || lower.contains(".env.") { return false }
         if ["pem", "p12", "pfx", "key", "env", "kdbx", "keychain", "keychain-db", "jks", "keystore"].contains(
             (lower as NSString).pathExtension)
@@ -184,7 +226,7 @@ enum MacTaskAction: String, CaseIterable, Sendable {
     }
 
     static func unsuitable(_ value: Unicode.Scalar) -> Bool {
-        CharacterSet.controlCharacters.contains(value) || CharacterSet.newlines.contains(value)
+        MacTaskText.unsuitable(value)
     }
 
     static func plainText(_ data: Data) throws -> String {
@@ -193,12 +235,7 @@ enum MacTaskAction: String, CaseIterable, Sendable {
             !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             !text.unicodeScalars.contains(where: { !["\n", "\r", "\t"].contains($0) && unsuitable($0) })
         else { throw Failure.notText }
-        let pattern =
-            #"(?i)-----BEGIN [^\n]*PRIVATE KEY-----|\bBearer\s+\S+"#
-            + #"|(?:password|passwd|private[-_ ]?key|secret|token|authorization|cookie"#
-            + #"|api[-_ ]?key|access[-_ ]?key(?:[-_ ]?id)?|client[-_ ]?secret)["']?\s*[:=]"#
-            + #"|\b(?:sk-|ghp_|github_pat_|xox[baprs]-)[\w-]{12,}"#
-        guard text.range(of: pattern, options: .regularExpression) == nil else { throw Failure.privateData }
+        guard !MacTaskText.hasCredential(text) else { throw Failure.privateData }
         return text
     }
 }
@@ -207,22 +244,79 @@ struct MacTaskRequest: Sendable {
     let id: String
     let action: MacTaskAction
     let reason: String
+    /// The whole exchange ends here, including the review of the result.
     let expires: Date
+    /// The person must approve by then. Earlier than `expires` for a command or project action,
+    /// to leave time to run it.
+    let decideBy: Date
+    let command: MacCommand?
+    let project: MacProjectFiles?
+    let accountFile: MacAccountFile?
+    let workingDirectory: URL?
+    /// The operation and bundle identifier for `MacApplications.run`.
+    private(set) var applicationArguments: [String]?
 
-    init?(_ request: [String: Any], now: Date = Date()) {
-        guard request.keys.allSatisfy(["id", "action", "arguments", "reason", "expiresAt"].contains),
+    mutating func resolveApplication(_ id: String) -> Bool {
+        guard action == .macApp, let args = applicationArguments, args[1].hasPrefix("name:"),
+            MacApplications.valid([args[0], id]) else { return false }
+        applicationArguments = [args[0], id]
+        return true
+    }
+
+    init?(_ request: [String: Any], now: Date = Date(), userAccount: Bool = false) {
+        guard request.keys.allSatisfy(["id", "action", "arguments", "reason", "expiresAt", "timeout", "cwd"].contains),
             let id = request["id"] as? String, (1...128).contains(id.utf8.count),
             id.utf8.allSatisfy({
                 (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
                     || $0 == 45 || $0 == 46 || $0 == 95
             }),
             let key = request["action"] as? String, let action = MacTaskAction(rawValue: key),
-            let args = request["arguments"] as? [String], args.isEmpty,
+            let args = request["arguments"] as? [String],
+            action != .shareImage || (userAccount && args.first?.hasPrefix("/") == true),
             let reason = request["reason"] as? String, reason.utf8.count <= 2048, reason.count <= 512,
             !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             !reason.unicodeScalars.contains(where: MacTaskAction.unsuitable)
         else { return nil }
-        var expires = now.addingTimeInterval(90)
+        if let cwd = request["cwd"] {
+            guard userAccount, action == .runCommand, let path = cwd as? String, MacAccountFile.validDirectory(path)
+            else { return nil }
+            workingDirectory = URL(fileURLWithPath: path, isDirectory: true)
+        } else {
+            workingDirectory = userAccount && action == .runCommand ? MacCommand.userHome : nil
+        }
+        accountFile =
+            userAccount && action.project
+            ? MacAccountFile(action, arguments: args, home: MacCommand.userHome.path) : nil
+        if action == .runCommand {
+            guard let limit = request["timeout"] as? NSNumber, CFGetTypeID(limit) == CFNumberGetTypeID(),
+                let seconds = Int(exactly: limit.doubleValue),
+                let command = MacCommand(arguments: args, timeout: seconds, userAccount: userAccount),
+                !MacTaskText.hasCredential(args.joined(separator: " "))
+            else { return nil }
+            self.command = command
+            project = nil
+        } else if action.project {
+            guard request["timeout"] == nil,
+                let project = userAccount ? accountFile?.file : MacProjectFiles(action, arguments: args)
+            else { return nil }
+            command = nil
+            self.project = project
+        } else {
+            let valid: Bool
+            switch action {
+            case .macWindow: valid = userAccount && MacWindowActions.valid(args)
+            case .macApp:
+                valid = MacApplications.valid(args) || (args.count == 2 && MacApplications.Operation(rawValue: args[0]) != nil
+                    && args[1].hasPrefix("name:") && MacApplications.validName(String(args[1].dropFirst(5))))
+            default: valid = args.isEmpty
+            }
+            guard request["timeout"] == nil, valid
+            else { return nil }
+            command = nil
+            project = nil
+        }
+        applicationArguments = action == .macApp || action == .macWindow ? args : nil
+        var expires = now.addingTimeInterval(action == .runCommand || action.project ? 600 : 90)
         if let deadline = request["expiresAt"] {
             guard let seconds = deadline as? NSNumber, seconds.doubleValue.isFinite,
                 seconds.doubleValue > now.timeIntervalSince1970
@@ -233,5 +327,6 @@ struct MacTaskRequest: Sendable {
         self.action = action
         self.reason = reason
         self.expires = expires
+        self.decideBy = min(expires, now.addingTimeInterval(120))
     }
 }

@@ -142,7 +142,7 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
       const file = input.files?.[0]
       if (!file) return
       void preparePicture(file).then((square) => {
-        if (!square) return setProblem('That file isn’t a picture Usual Bot can read.')
+        if (!square) return setProblem('That file isn’t a picture iolite can read.')
         setProblem(null)
         setCharacter(null)
         setPicture(square)

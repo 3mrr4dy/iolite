@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Sign in · iolite</title>
+<style>
+:root{color-scheme:light dark;--ink:#181425;--lilac:#BAACFF;--paper:#FBFAFD;--text:var(--ink);--muted:#655F73;--accent:#6046AC;--field:#fff;--line:#DAD6E2;--error:#AA2945}
+@media(prefers-color-scheme:dark){:root{--paper:#17151E;--text:#F7F5FF;--muted:#BEB9CC;--accent:var(--lilac);--field:#22202D;--line:#494456;--error:#FFA4AB}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:16px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+button{border:none;background:none;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+button:active{transform:translateY(1px)}
+main{display:grid;grid-template-columns:45% 1fr;min-height:100vh;min-height:100dvh}
+.brand{color:var(--ink);background:var(--lilac);position:relative;overflow:hidden;isolation:isolate;display:grid;place-items:center}
+.logo{display:flex;align-items:center;gap:8px;direction:ltr}
+.word{width:93px;height:auto}
+.stone{width:44px;height:auto}
+.brand .logo{position:absolute;inset-block-start:42px;inset-inline-start:10%}
+.orbit{width:min(57%,41vh);aspect-ratio:1;position:relative;display:grid;place-items:center}
+.orbit .stone{width:100%;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.orbit::before,.orbit::after{content:"";position:absolute;z-index:-1;inset:-26%;border:1.5px solid #1814252e;border-radius:48% 52% 55% 45% / 52% 42% 58% 48%;transform:rotate(-26deg)}
+.orbit::after{inset:-56%;transform:rotate(-21deg);border-color:#1814251c}
+main:has(#password:focus) .orbit .stone{transform:rotate(-9deg) translateX(-3%)}
+.access{display:flex;flex-direction:column;align-items:center;padding:30px clamp(28px,6vw,104px) max(env(safe-area-inset-bottom),30px)}
+header{display:flex;width:100%;align-items:center;justify-content:flex-end}
+header .logo{display:none}
+#language{font-size:15px;color:var(--accent);font-weight:550;padding:0 6px}
+form{width:min(100%,372px);margin:auto;padding:36px 0 74px}
+h1{font:600 clamp(36px,4vw,48px)/1.13 Georgia,serif;letter-spacing:-.043em;margin:0 0 10px;text-wrap:balance}
+:lang(ar) h1{font:700 clamp(32px,3vw,40px)/1.36 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:normal}
+p{margin:0;color:var(--muted)}
+label{display:block;font-size:14px;font-weight:600;margin:21px 0 7px}
+label:first-of-type{margin-top:32px}
+input{display:block;width:100%;height:52px;padding:0 15px;border:1px solid var(--line);border-radius:14px;background:var(--field);outline:none;transition:box-shadow .16s,border-color .16s}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.password{position:relative;direction:ltr}
+#password{padding-right:53px}
+#reveal{position:absolute;right:4px;top:4px;width:44px;display:grid;place-items:center;color:var(--muted);border-radius:10px}
+#reveal:hover,#language:hover{color:var(--text)}
+#reveal[aria-pressed=false] line{display:none}
+.icon{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#submit{margin-top:24px;width:100%;min-height:54px;border-radius:15px;background:var(--text);color:var(--paper);font-weight:650;display:flex;align-items:center;justify-content:center;gap:12px;transition:background .16s,color .16s}
+#submit:hover{background:var(--accent);color:var(--paper)}
+:dir(rtl) #submit svg{transform:scaleX(-1)}
+#submit:disabled{opacity:.68;cursor:progress}
+#error{color:var(--error);font-size:15px;margin-top:12px}
+#error:empty{display:none}
+@media(prefers-color-scheme:dark){#submit{background:var(--lilac);color:var(--ink)}#submit:hover{background:#D2C9FF}}
+@media(max-width:850px){
+ main{display:block}.brand{display:none}
+ .access{min-height:100vh;min-height:100dvh;padding:clamp(18px,4vh,36px) clamp(22px,7vw,56px) max(env(safe-area-inset-bottom),24px)}
+ header{justify-content:space-between;max-width:372px}header .logo{display:flex;gap:5px}
+ .word{width:79px}.stone{width:40px;color:var(--accent)}
+ form{padding:clamp(25px,6vh,60px) 0}
+}
+@media(max-height:620px){.access{padding-block:14px}form{padding-block:14px}label:first-of-type{margin-top:20px}label{margin-top:14px}h1{font-size:32px}#submit{margin-top:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+</style>
+</head>
+<body>
+<main>
+ <aside class="brand" aria-hidden="true"><div class="logo"><svg aria-hidden="true" class="word" xmlns="http://www.w3.org/2000/svg" width="1554" height="552" viewBox="0 0 259 92"><g fill="currentColor" transform="translate(0 0)"><path d="M2 41Q2 30 12 30Q22 30 22 41V78Q22 89 12 89Q2 89 2 78Z"/><circle cx="12" cy="14.5" r="11.1"/>
+<path fill-rule="evenodd" d="M58 29C77 29 90 42 90 59S77 90 58 90 26 77 26 59 39 29 58 29ZM58 46C50.5 46 46 51.6 46 59.4S50.5 73 58 73 70 67.2 70 59.4 65.5 46 58 46Z"/>
+<rect x="94" y="2" width="20" height="87" rx="10"/>
+<rect x="121" y="30" width="20" height="59" rx="10"/><circle cx="131" cy="14.5" r="11.1"/>
+<g transform="translate(1.75 0)"><path d="M154 31V22Q154 11 164 11Q174 11 174 22V31H182Q191 31 191 39Q191 47 182 47H174V65C174 72 179 72 182 72Q191 71 191 79C191 86 186 90 175 90C161 90 154 82 154 68V47Q145 47 145 39Q145 31 154 31Z"/></g>
+<g transform="translate(5 0)"><path fill-rule="evenodd" d="M212 65C214 72 219 75.5 226 75.5C235 75.5 237.5 71 243 71C251 71 253 81 244 85.5C239 88.5 232 90.2 224 90.2C205 90.2 192.4 77.8 192.4 60C192.4 42 205 29 223 29C242 29 252.6 41 252.6 56.5Q252.6 65 244.6 65ZM212 53H234C233.7 47.7 229.9 43.3 223.2 43.3 217.1 43.3 213.3 47.2 212 53Z"/></g></g></svg></div><div class="orbit"><svg aria-hidden="true" class="stone" xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" transform="rotate(-10 50 50)" d="M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 26.2 91.2 35.6L94 55.4C96.5 74.2 82 84.5 62.5 84.5L44 84.5Q36 84.5 30.5 88.4L24 92.4Q18.5 95.3 18.5 89.6L18.5 78.1C10.3 73.9 5 66.5 6.1 55.1Z M39.69969 44.53158A5.7 6 -3 0 1 45.07786 38.24149A5.7 6 -3 0 1 51.08407 43.93495L51.7121 55.91851A5.7 6 -3 0 1 46.33392 62.2086A5.7 6 -3 0 1 40.32772 56.51514Z M62.66817 43.32786A5.7 6 -3 0 1 68.04634 37.03776A5.7 6 -3 0 1 74.05254 42.73123L74.68058 54.71478A5.7 6 -3 0 1 69.3024 61.00487A5.7 6 -3 0 1 63.2962 55.31141Z"/></g></svg></div></aside>
+ <section class="access">
+  <header><div class="logo" role="img" aria-label="iolite"><svg aria-hidden="true" class="stone" xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" transform="rotate(-10 50 50)" d="M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 26.2 91.2 35.6L94 55.4C96.5 74.2 82 84.5 62.5 84.5L44 84.5Q36 84.5 30.5 88.4L24 92.4Q18.5 95.3 18.5 89.6L18.5 78.1C10.3 73.9 5 66.5 6.1 55.1Z M39.69969 44.53158A5.7 6 -3 0 1 45.07786 38.24149A5.7 6 -3 0 1 51.08407 43.93495L51.7121 55.91851A5.7 6 -3 0 1 46.33392 62.2086A5.7 6 -3 0 1 40.32772 56.51514Z M62.66817 43.32786A5.7 6 -3 0 1 68.04634 37.03776A5.7 6 -3 0 1 74.05254 42.73123L74.68058 54.71478A5.7 6 -3 0 1 69.3024 61.00487A5.7 6 -3 0 1 63.2962 55.31141Z"/></g></svg> <svg aria-hidden="true" class="word" xmlns="http://www.w3.org/2000/svg" width="1554" height="552" viewBox="0 0 259 92"><g fill="currentColor" transform="translate(0 0)"><path d="M2 41Q2 30 12 30Q22 30 22 41V78Q22 89 12 89Q2 89 2 78Z"/><circle cx="12" cy="14.5" r="11.1"/>
+<path fill-rule="evenodd" d="M58 29C77 29 90 42 90 59S77 90 58 90 26 77 26 59 39 29 58 29ZM58 46C50.5 46 46 51.6 46 59.4S50.5 73 58 73 70 67.2 70 59.4 65.5 46 58 46Z"/>
+<rect x="94" y="2" width="20" height="87" rx="10"/>
+<rect x="121" y="30" width="20" height="59" rx="10"/><circle cx="131" cy="14.5" r="11.1"/>
+<g transform="translate(1.75 0)"><path d="M154 31V22Q154 11 164 11Q174 11 174 22V31H182Q191 31 191 39Q191 47 182 47H174V65C174 72 179 72 182 72Q191 71 191 79C191 86 186 90 175 90C161 90 154 82 154 68V47Q145 47 145 39Q145 31 154 31Z"/></g>
+<g transform="translate(5 0)"><path fill-rule="evenodd" d="M212 65C214 72 219 75.5 226 75.5C235 75.5 237.5 71 243 71C251 71 253 81 244 85.5C239 88.5 232 90.2 224 90.2C205 90.2 192.4 77.8 192.4 60C192.4 42 205 29 223 29C242 29 252.6 41 252.6 56.5Q252.6 65 244.6 65ZM212 53H234C233.7 47.7 229.9 43.3 223.2 43.3 217.1 43.3 213.3 47.2 212 53Z"/></g></g></svg></div><button id="language" type="button" lang="ar">العربية</button></header>
+  <form method="post" autocomplete="on">
+   <h1 id="heading">Welcome back</h1>
+   <p id="subtitle">Sign in with your Hermes account to open iolite.</p>
+   <label id="userLabel" for="username">Username</label>
+   <input id="username" name="username" autocomplete="username" required autocapitalize="none" autocorrect="off" spellcheck="false" dir="auto">
+   <label id="passLabel" for="password">Password</label>
+   <div class="password">
+    <input id="password" type="password" name="password" autocomplete="current-password" required>
+    <button id="reveal" type="button" aria-label="Show password" aria-pressed="false">
+     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.1"/><line x1="4" y1="3" x2="20" y2="21"/></svg>
+    </button>
+   </div>
+   <p role="alert" id="error"></p>
+   <button id="submit" disabled><span id="action">Sign in</span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12H20M13 5l7 7-7 7"/></svg></button>
+   <noscript>Enable JavaScript to sign in.</noscript>
+  </form>
+ </section>
+</main>
+<script>
+(() => {
+  'use strict'
+  const el = id => document.getElementById(id)
+  const form = document.querySelector('form')
+  const password = el('password')
+  const submit = el('submit')
+  const en = {
+    heading:'Welcome back',subtitle:'Sign in with your Hermes account to open iolite.',userLabel:'Username',passLabel:'Password',
+    action:'Sign in',working:'Signing in…',show:'Show password',hide:'Hide password',
+    invalid:'Check your username and password.',slow:'Too many attempts. Wait a moment and try again.',
+    network:'Couldn’t reach Hermes. Check your connection and try again.',failed:'Couldn’t sign in. Please try again.',
+    cookies:'This session couldn’t be opened. Allow cookies and try again.'
+  }
+  const ar = {
+    heading:'أهلًا بعودتك',subtitle:'ادخل بحساب Hermes لفتح محادثاتك على iolite.',userLabel:'اسم المستخدم',passLabel:'كلمة المرور',
+    action:'تسجيل الدخول',working:'جارٍ تسجيل الدخول…',show:'إظهار كلمة المرور',hide:'إخفاء كلمة المرور',
+    invalid:'راجع اسم المستخدم وكلمة المرور.',slow:'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
+    network:'تعذّر الاتصال بخادم Hermes. تأكد من اتصالك وحاول مجددًا.',failed:'تعذّر تسجيل الدخول. حاول مجددًا.',
+    cookies:'تعذّر فتح الجلسة. اسمح بملفات تعريف الارتباط ثم حاول مجددًا.'
+  }
+  let copy = navigator.language.startsWith('ar') ? ar : en
+  let issue = ''
+  let busy = false
+  function render() {
+    const rtl = copy === ar
+    document.documentElement.lang = rtl ? 'ar' : 'en'
+    document.documentElement.dir = rtl ? 'rtl' : 'ltr'
+    document.title = copy.action + ' · iolite'
+    for (const id of ['heading','subtitle','userLabel','passLabel']) el(id).textContent = copy[id]
+    el('language').lang = rtl ? 'en' : 'ar'
+    el('language').textContent = rtl ? 'English' : 'العربية'
+    el('error').textContent = copy[issue] || ''
+    el('action').textContent = busy ? copy.working : copy.action
+    el('reveal').setAttribute('aria-label', password.type === 'password' ? copy.show : copy.hide)
+    el('reveal').setAttribute('aria-pressed', String(password.type === 'text'))
+    submit.disabled = busy
+  }
+  const dest = new URLSearchParams(location.search).get('next') || ''
+  const target = /^\/g\/[a-zA-Z0-9_-]+\/(sessions|r|c)\/[a-zA-Z0-9_@:-]+$/.test(dest) ? dest : '/'
+  el('language').onclick = () => {copy = copy === ar ? en : ar; render()}
+  el('reveal').onclick = () => {password.type = password.type === 'password' ? 'text' : 'password'; render()}
+  form.oninput = () => { if (issue) { issue = ''; render() } }
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (busy) return
+    const username = el('username').value.trim()
+    if (!username || !password.value) { issue='invalid'; render(); return }
+    busy = true
+    issue = ''
+    render()
+    const signal = AbortSignal.timeout(20000)
+    try {
+      const result = await fetch('/auth/password-login', {
+        method:'POST',credentials:'same-origin',redirect:'error',cache:'no-store',signal,
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({provider:'basic',username,password:password.value,next:target})
+      })
+      if (!result.ok) {
+        issue = result.status === 401 ? 'invalid' : result.status === 429 ? 'slow' : 'failed'
+        if (result.status === 401) {password.value = '';password.focus()}
+      } else {
+        const session = await fetch('/api/app', {credentials:'same-origin',cache:'no-store',redirect:'error',signal})
+        if (session.ok) { password.value=''; location.replace(target); return }
+        issue = session.status === 401 ? 'cookies' : 'network'
+      }
+    } catch { issue = 'network' }
+    busy = false
+    render()
+  }
+  window.addEventListener('pageshow', event => {if (event.persisted) {password.value='';busy=false;render()}})
+  render()
+})()
+</script>
+</body>
+</html>

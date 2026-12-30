@@ -225,7 +225,7 @@ export class ReadSync {
 
   private async snapshot(chat: ReadableChat, http: GatewayHTTP): Promise<number> {
     const snapshot = await http<{ runtime_revision?: unknown }>(`${path(chat)}/mutation-snapshot?profile=${escape(chat.profile)}`)
-    if (typeof snapshot?.runtime_revision !== 'number') throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (typeof snapshot?.runtime_revision !== 'number') throw new Error('The gateway sent a response iolite doesn’t understand.')
     return snapshot.runtime_revision
   }
 

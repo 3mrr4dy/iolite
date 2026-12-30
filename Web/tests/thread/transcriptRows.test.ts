@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, newestPage, rowShowing, rowsUntil, showingEarlier, showingLater, transcriptRows, windowAfterReload, windowAround, windowBounds, windowFirst, windowNear, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, newestPage, rowShowing, rowsUntil, showingEarlier, showingLater, transcriptRows, unspokenSteps, windowAfterReload, windowAround, windowBounds, windowFirst, windowNear, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -216,11 +216,22 @@ describe('workingWords', () => {
     expect(workingWords(state({ draft: 'Hel' }))).toEqual({ text: 'Typing…' })
   })
 
+  it('distinguishes the paired Mac from server activity without showing command text', () => {
+    const run = { id: 'm', name: 'mac_run', context: 'PRIVATE', state: 'running' as const }
+    const items = [item(0, { kind: 'activity', steps: [run] })]
+    expect(workingWords(state({ items }))).toEqual({ text: 'Running a command on Mac…' })
+    expect(workingWords(state({ items: [item(0, { kind: 'activity', steps: [run, { ...run, id: 'a', name: 'mac_read' }] })] }))).toEqual({ text: 'Running 2 Mac actions…' })
+    expect(workingWords(state({ items: [item(0, { kind: 'activity', steps: [run, { ...run, id: 'a', name: 'terminal' }] })] }))).toEqual({ text: 'Running 2 tools…' })
+    const finished = [item(0, { kind: 'activity', steps: [{ ...run, state: 'done' }] })]
+    expect(workingWords(state({ items: finished }))).toEqual({ text: 'Reviewing Mac results…' })
+    expect(workingWords(state({ items: finished, start: 1 }))).toEqual({ text: 'Thinking…' })
+  })
+
   it('counts simultaneous calls across messages and ignores earlier turns', () => {
     const items = [0, 1, 2].map(id => item(id, { kind: 'activity', steps: [{ id: String(id), name: 'read_file', context: '', state: 'running' }] }))
     items.splice(2, 0, item(5, { kind: 'notice', text: 'One moment' }))
     expect(workingWords(state({ start: 1, items }))).toEqual({ text: 'Running 2 tools…' })
-    expect(workingWords(state({ start: 2, items }))).toEqual({ text: 'Reading…' })
+    expect(workingWords(state({ start: 2, items }))).toEqual({ text: 'Reading a file…' })
     expect(workingWords(state({ start: 4, items }))).toEqual({ text: 'Thinking…' })
   })
 
@@ -234,7 +245,7 @@ describe('workingWords', () => {
     expect(workingWords(state({ mood: { face: '(¬‿¬)', verb: 'pondering' } }))).toEqual({ text: 'Thinking…' })
     expect(workingWords(state({ mood: { face: '(°□°)', verb: 'musing' } }), true)).toEqual({ text: 'Thinking…' })
     const reading = item(0, { kind: 'activity', steps: [{ id: '1', name: 'read_file', context: 'notes.md', state: 'running' }] })
-    expect(workingWords(state({ items: [reading] }))).toEqual({ text: 'Reading…' })
+    expect(workingWords(state({ items: [reading] }))).toEqual({ text: 'Reading a file…' })
     expect(workingWords(state({ thought: 'Check the logs next.' }))).toEqual({ text: 'Thinking…' })
     expect(workingWords(state({ thought: '- **Check** the `logs` next' }), true)).toEqual({ text: 'Check the logs next' })
   })
@@ -243,5 +254,27 @@ describe('workingWords', () => {
     const reading = item(0, { kind: 'activity', steps: [{ id: '1', name: 'read_file', context: '/home/me/notes.md', state: 'running' }] })
     const asked = item(1, { kind: 'user', text: 'And the logs?' } as Content)
     expect(workingWords(state({ items: [reading, asked], thought: 'Hm' }), true)).toMatchObject({ text: 'Reading', target: 'notes.md' })
+  })
+
+  it('shows how far a tool has got in the Simple view only as a percentage, never its message', () => {
+    const running = (progress: string) => state({ items: [item(0, { kind: 'activity', steps: [{ id: '1', name: 'image_generate', context: 'PRIVATE', state: 'running', progress }] })] })
+    expect(workingWords(running('60%'))).toEqual({ text: 'Making an image…', progress: '60%' })
+    expect(workingWords(running('Saving /home/me/PRIVATE.png'))).toEqual({ text: 'Making an image…' })
+  })
+})
+
+describe('unspokenSteps', () => {
+  const used = (id: number, name: string) => item(id, { kind: 'activity', steps: [{ id: String(id), name, context: '', state: 'done' }] })
+  const names = (list: TranscriptItem[], start = 0) => unspokenSteps(list, start)?.map((step) => step.name) ?? null
+
+  it('are this turn’s since the Bot last said something, across what you wrote meanwhile', () => {
+    const asked = item(9, { kind: 'user', text: 'And the logs?' } as Content)
+    expect(names([used(0, 'terminal'), used(1, 'read_file'), asked, used(2, 'patch')], 1)).toEqual(['read_file', 'patch'])
+    expect(names([used(0, 'terminal'), item(1), used(2, 'patch')])).toEqual(['patch'])
+    expect(names([used(0, 'terminal'), item(1)])).toBeNull()
+  })
+
+  it('are nothing to open when the only one is private reasoning', () => {
+    expect(names([used(0, 'think')])).toBeNull()
   })
 })

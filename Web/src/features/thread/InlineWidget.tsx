@@ -92,8 +92,8 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
   }, [directive.file, source?.profile, online, attempt, turn, runs, replaced])
 
   let card: { detail: string; tryAgain?: () => void } | null = null
-  if (!runs) card = { detail: 'Open the chat in Usual Bot to use this widget.' }
-  else if (phase.kind === 'offline') card = { detail: 'Usual Bot isn’t connected to the gateway. This widget loads when it is.' }
+  if (!runs) card = { detail: 'Open the chat in iolite to use this widget.' }
+  else if (phase.kind === 'offline') card = { detail: 'iolite isn’t connected to the gateway. This widget loads when it is.' }
   else if (phase.kind === 'replaced') card = { detail: 'A newer message below uses this widget’s file, so this one can’t show it anymore.' }
   else if (phase.kind === 'failed')
     // A failure while the gateway is reachable may not pass by itself, such as a page the Bot hasn't written yet, so it can be tried again.

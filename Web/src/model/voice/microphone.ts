@@ -18,7 +18,7 @@ export class MicrophoneProblem extends Error {}
 /** Why the page can't have the microphone, in words; `null` when it can ask. */
 export function microphoneUnavailable(): string | null {
   if (typeof window !== 'undefined' && window.isSecureContext === false) {
-    return 'Browsers let a page use the microphone only over https or on this computer (localhost). Open Usual Bot over https to talk to your Bots.'
+    return 'Browsers let a page use the microphone only over https or on this computer (localhost). Open iolite over https to talk to your Bots.'
   }
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'This browser can’t record from a microphone.'
   if (typeof AudioWorkletNode === 'undefined') return 'This browser can’t process the microphone’s sound. Update it, or use another browser.'
@@ -29,7 +29,7 @@ export function microphoneUnavailable(): string | null {
 export function microphoneProblem(error: unknown): string {
   const name = (error as { name?: string } | null)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'The microphone is off for Usual Bot in this browser. Allow it in the site’s settings (beside the address), then try again.'
+    return 'The microphone is off for iolite in this browser. Allow it in the site’s settings (beside the address), then try again.'
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone is connected.'
   if (name === 'NotReadableError' || name === 'AbortError') {

@@ -46,7 +46,7 @@ export function PushToTalkSettings() {
 
 function footer(key: string | null): string {
   if (key === null) {
-    return 'Hold a key to talk to a Bot, and let go to send. The browser passes the key on only while Usual Bot is in front, so it doesn’t work from another tab or app. The microphone is on only while you hold it.'
+    return 'Hold a key to talk to a Bot, and let go to send. The browser passes the key on only while iolite is in front, so it doesn’t work from another tab or app. The microphone is on only while you hold it.'
   }
-  return `Hold ${key} and talk, then let go to send. Esc, another key or a click cancels. Speech is heard by the gateway’s speech-to-text, as dictation is. With no chat on screen, it goes to your first Bot. Only while Usual Bot is in front.`
+  return `Hold ${key} and talk, then let go to send. Esc, another key or a click cancels. Speech is heard by the gateway’s speech-to-text, as dictation is. With no chat on screen, it goes to your first Bot. Only while iolite is in front.`
 }

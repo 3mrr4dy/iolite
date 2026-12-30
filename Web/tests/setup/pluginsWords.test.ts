@@ -55,10 +55,10 @@ describe('the Plugins card', () => {
 
   it('leaves out a side of the browser request with no Bots', () => {
     const turnOn = PluginRequests.browser([{ name: 'Ops', profile: 'ops' }], [])
-    expect(turnOn).toContain('Set up Usual Bot’s browser view for Ops (Hermes profile `ops`)')
+    expect(turnOn).toContain('Set up iolite’s browser view for Ops (Hermes profile `ops`)')
     expect(turnOn).not.toContain('off for')
     const turnOff = PluginRequests.browser([], [{ name: 'Ops', profile: 'ops' }])
-    expect(turnOff).not.toContain('Set up Usual Bot’s browser view')
+    expect(turnOff).not.toContain('Set up iolite’s browser view')
     expect(turnOff).toContain('off for Ops (Hermes profile `ops`)')
   })
 

@@ -6,9 +6,9 @@
 .reply-tools:is(:hover, :focus-visible, [aria-expanded='true']) {
   opacity: 1;
 }
-/* Overlapping, each cut out of the one before it. */
+/* Keep the glyphs separate, including the failure indicator. */
 .reply-tool + .reply-tool {
-  margin-inline-start: -5px;
+  margin-inline-start: 2px;
 }
 .reply-tool {
   box-shadow: 0 0 0 1.5px var(--pane);

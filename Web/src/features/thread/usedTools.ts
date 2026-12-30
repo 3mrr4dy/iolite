@@ -3,6 +3,7 @@
  * It reads a step's name and state only. What a tool was given and what came of it can hold paths,
  * commands and secrets, so those stay in the Advanced view.
  */
+import { macAction } from '@/features/thread/macActivity'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 
 interface Calls {
@@ -75,7 +76,7 @@ const known: Record<string, Words> = {
 }
 
 /** Reasoning that comes as a tool call isn't a tool someone would know, and stays private. */
-const reasoning = /^(?:think|thinking|reason|reasoning|sequential_?thinking)$/i
+export const reasoning = /^(?:think|thinking|reason|reasoning|sequential_?thinking)$/i
 /** What a tool's name is made of. Anything else in its place isn't shown. */
 const plainName = /^[a-z_][\w-]{0,95}$/i
 /** An MCP server's tool, as Hermes names it: the server, then what the tool does. */
@@ -106,7 +107,9 @@ interface Named {
 const plain = (words: Words): Named => ({ words, service: null, action: null })
 const using = (name: string): Words => [`Used ${name}`, `Couldn’t use ${name}`]
 
-function named(tool: string): Named {
+export function named(tool: string): Named {
+  const mac = macAction(tool)
+  if (mac) return plain([mac[1], mac[2]])
   if (Object.hasOwn(known, tool)) return plain(known[tool])
   if (tool.startsWith('browser_')) return plain(browser)
   if (!plainName.test(tool)) return plain(unknown)

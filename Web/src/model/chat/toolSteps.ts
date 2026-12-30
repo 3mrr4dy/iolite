@@ -6,7 +6,7 @@ import { bool, field, int, nonBlank, num, str } from '@/gateway/json'
 import { readCommand } from '@/model/chat/botCommand'
 import { readSpeech } from '@/model/chat/spokenAudio'
 import { readSources } from '@/model/chat/webSources'
-import type { StepState, ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
+import { displayedToolName, type StepState, type ToolStep, type TranscriptItem } from '@/model/chat/transcriptItem'
 
 /**
  * The gateway's rule for a call the user must see failed (`_tool_result_needs_user`): `terminal`
@@ -52,7 +52,7 @@ export function finishedSteps(items: readonly TranscriptItem[], state: StepState
 export function startedStep(payload: unknown, fallbackId: string): ToolStep {
   const step: ToolStep = {
     id: str(field(payload, 'tool_id')) ?? fallbackId,
-    name: str(field(payload, 'name')) ?? 'tool',
+    name: displayedToolName(payload) ?? 'tool',
     context: str(field(payload, 'context')) ?? '',
     state: 'running'
   }

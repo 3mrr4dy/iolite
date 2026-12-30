@@ -17,7 +17,7 @@ final class ConversationWindow: NSWindow, NSWindowDelegate {
                    styleMask: [.titled, .resizable, .miniaturizable, .closable, .fullSizeContentView],
                    backing: .buffered, defer: false)
         self.page = page
-        title = "Usual Bot"
+        title = "iolite"
         isReleasedWhenClosed = false
         titleVisibility = .hidden
         titlebarAppearsTransparent = true

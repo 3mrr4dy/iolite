@@ -59,10 +59,19 @@ import WebKit
                 }
                 try? await Task.sleep(for: .milliseconds(250))
             }
-            print("Usual Bot status:", status)
+            print("iolite status:", status)
             if status == "online", let window = web.window,
                let bridge = MacWorkBridge(window: window, web: web) {
                 print("Mac action connection:", await bridge.diagnose())
+                if bridge.policy.userAccount {
+                    let session = MacCommandSession(userAccount: true)
+                    defer { session.close() }
+                    let trusted = try? await session.accessibility()
+                    print("Mac window screenshots:", CGPreflightScreenCaptureAccess() ? "ready" : "permission required")
+                    print("Mac window access:", trusted.map { $0 ? "ready" : "permission required" } ?? "unavailable")
+                } else {
+                    print("Mac window access: project mode")
+                }
             }
             fflush(stdout)
             NSApp.terminate(nil)
@@ -87,8 +96,12 @@ import WebKit
                 if let sheet = app.window.attachedSheet,
                    let auth = sheet.contentView?.subviews.compactMap({ $0 as? WKWebView }).first,
                    let url = auth.url, DesktopOrigin.belongs(url, to: DesktopOrigin.login),
-                   (try? await auth.evaluateJavaScript("!!document.querySelector('input[type=password]') && !window.webkit?.messageHandlers?.usualDesktop")) as? Bool == true {
+                   (try? await auth.evaluateJavaScript("!!document.querySelector('input[type=password]') && document.querySelector('#submit')?.disabled === false && !window.webkit?.messageHandlers?.usualDesktop && !window.webkit?.messageHandlers?.macAlerts")) as? Bool == true {
                     print("PASS sign-in form has no privileged bridge")
+                    if (try? await auth.evaluateJavaScript("document.querySelector('#language').click(); document.querySelector('#reveal').click(); document.querySelector('#password').type === 'text' && document.documentElement.dir === (document.documentElement.lang === 'ar' ? 'rtl' : 'ltr')")) as? Bool != true {
+                        print("FAIL sign-in controls"); exit(1)
+                    }
+                    print("PASS language and password controls")
                     app.window.endSheet(sheet, returnCode: .cancel)
                     try? await Task.sleep(for: .milliseconds(250))
                     if app.window.attachedSheet == nil { print("PASS cancel"); fflush(stdout); NSApp.terminate(nil); return }
@@ -131,6 +144,77 @@ import WebKit
         """)
         try await expect("editor().value.includes('الماك') && getComputedStyle(editor()).direction==='rtl'")
         #if DESKTOP_CHECKS
+        if CommandLine.arguments.contains("--check-draft") {
+            let draft = WindowDraft(w)
+            let inspect = ["inspect", MacWindowActions.ownApp]
+            let occupied = try await draft.handle(inspect)
+            guard occupied.contains("already contains") else { throw Failure(step: occupied) }
+            try await js("fill(editor(),'')")
+            try await expect("editor().value === ''")
+            let available = try await draft.handle(inspect)
+            guard let ref = available.split(separator: "[").last?.split(separator: "]").first,
+                ref.hasPrefix("draft_") else { throw Failure(step: available) }
+            let args = ["set_text", MacWindowActions.ownApp, String(ref), "أهلاً يا iolite"]
+            let result = try await draft.handle(args)
+            guard result.contains("Nothing was sent") else { throw Failure(step: result) }
+            try await expect("editor().value === 'أهلاً يا iolite' && !q('[role=log]').innerText.includes('أهلاً يا iolite')")
+            try await js("fill(editor(),'')")
+            try await expect("editor().value === ''")
+            do {
+                _ = try await draft.handle(args)
+                throw Failure(step: "replayed draft reference")
+            } catch MacCommandSession.Failure.window("stale_reference") {}
+            return
+        }
+        if CommandLine.arguments.contains("--check-picture") {
+            try await expect("q('button.media-tile[data-picture]')")
+            try await js("window.tile=q('button.media-tile[data-picture]'); tile.scrollIntoView({block:'center',behavior:'instant'})")
+            try await expect("tile.hasAttribute('data-drawn')")
+            try await Task.sleep(for: .milliseconds(350))
+            for delay in [340, 40, 100, 350] {
+                try await js("""
+                    tile.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:-600}));
+                    tile.scrollIntoView({block:'center',behavior:'instant'});
+                    tile.click()
+                """)
+                try await expect("q('.picture-room img')?.naturalWidth > 0")
+                try await Task.sleep(for: .milliseconds(delay))
+                if delay == 350 {
+                    try await js(#"q('.picture-room [aria-label="Zoom In"]').click()"#)
+                    try await Task.sleep(for: .milliseconds(230))
+                }
+                // Inspect the exit keyframe synchronously. An occluded WebKit
+                // window may throttle frame callbacks until after dismissal.
+                try await js("""
+                    (() => {
+                      const image=q('.picture-room img');
+                      const w=image.offsetWidth, h=image.offsetHeight;
+                      const bounds=tile.getBoundingClientRect();
+                      const scale=Math.max(bounds.width/w,bounds.height/h);
+                      window.exitScale=null;
+                      const animate=image.animate.bind(image);
+                      image.animate=(frames,opts)=>{
+                        if(opts.fill==='both') {
+                          window.exitScale=new DOMMatrix(frames.at(-1).transform).a;
+                        }
+                        return animate(frames, opts)
+                      };
+                      window.expectedScale=bounds.bottom<=48 || bounds.top>=innerHeight-48 ? 0.96 : scale;
+                      q('.picture-room button[aria-label=Close]').click();
+                    })()
+                """)
+                try await expect("!q('.picture-room') && !tile.hasAttribute('data-lifted')")
+                try await expect("tile.isConnected && getComputedStyle(tile.querySelector('img')).visibility==='visible'")
+                try await expect("matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(exitScale - expectedScale)<0.002")
+            }
+            try await capture(w, "picture-closed")
+            try await expect("problems.length===0")
+            return
+        }
+        if CommandLine.arguments.contains("--check-phone") || CommandLine.arguments.contains("--check-settings") {
+            try await SettingsChecks.run(w, phoneOnly: CommandLine.arguments.contains("--check-phone"))
+            return
+        }
         if CommandLine.arguments.contains("--check-workspace") {
             w.pageZoom = 1.25
             (w.window as? ConversationWindow)?.syncHeader()

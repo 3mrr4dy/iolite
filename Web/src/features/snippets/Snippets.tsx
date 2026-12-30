@@ -280,7 +280,7 @@ function QuestionDialog({ question, close, remove }: { question: Question | null
         <AlertDialogFooter>
           <AlertDialogCancel>{deleting ? 'Cancel' : 'Keep Editing'}</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive text-on-color hover:bg-destructive/90"
+            className="bg-danger-fill text-on-color hover:bg-danger-fill/90"
             onClick={() => (question?.kind === 'discard' ? question.leave() : remove())}
           >
             {deleting ? 'Delete' : 'Discard'}

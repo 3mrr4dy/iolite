@@ -1,6 +1,6 @@
 # Error codes
 
-Where Usual Bot shows an error, it also shows a short code such as `UB-CONN-401`, with **Copy**
+Where iolite shows an error, it also shows a short code such as `UB-CONN-401`, with **Copy**
 beside it and a **Report a Problem** link that opens the report with the code filled in. A code
 says only which kind of thing went wrong: no address, name or words from your gateway. Codes don't
 change meaning between versions.

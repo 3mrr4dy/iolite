@@ -51,7 +51,7 @@ export const BotMetaWrite = {
 
   /**
    * The drawn face's colour and shape. The colour is the official app's own key. The shape has one
-   * of ours, as the official app keeps names of its own under `shape` that Usual Bot can't draw.
+   * of ours, as the official app keeps names of its own under `shape` that iolite can't draw.
    */
   setLook(rpc: RPC, profile: string, look: BotLook) {
     return update(rpc, profile, (meta) => {
@@ -77,7 +77,7 @@ export const BotMetaWrite = {
 
 /**
  * `profiles.configure` replaces the whole `hermes-bots` value, and the official app keeps more in it
- * than Usual Bot reads. So this reads the stored value raw, applies `change`, and sends it back
+ * than iolite reads. So this reads the stored value raw, applies `change`, and sends it back
  * guarded by its revision, trying again if something else wrote in between.
  */
 async function update(rpc: RPC, profile: string, change: (meta: Meta) => void): Promise<void> {
@@ -85,7 +85,7 @@ async function update(rpc: RPC, profile: string, change: (meta: Meta) => void): 
     const list = await rpc.request<{ profiles?: unknown }>('profiles.list', { include_sessions: false })
     const rows = Array.isArray(list?.profiles) ? (list.profiles as Meta[]) : null
     const row = rows?.find((item) => item?.name === profile)
-    if (!row) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (!row) throw new Error('The gateway sent a response iolite doesn’t understand.')
 
     const stored = (row.ui_meta as Meta | undefined)?.[key]
     const meta: Meta = stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...(stored as Meta) } : {}

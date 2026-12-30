@@ -1,9 +1,14 @@
 /** An icon for each kind of tool in a turn’s work (TurnWorkLine.tsx). `symbol` in activitySummary.ts has one for a whole run. */
 import type { LucideIcon } from 'lucide-react'
-import { AlarmClock, AudioLines, BookOpen, Brain, Code, Image, ListChecks, Plug, Users } from 'lucide-react'
+import { AlarmClock, AudioLines, BookOpen, Brain, Code, Folder, Image, Monitor, AppWindow, ListChecks, Plug, Users } from 'lucide-react'
 import { symbol } from '@/features/thread/activitySummary'
 
 const icons: Record<string, LucideIcon> = {
+  mac_share_image: Image,
+  mac_window: AppWindow,
+  mac_app: AppWindow,
+  mac_list: Folder,
+  request_mac_action: Monitor,
   skill_view: BookOpen,
   skills_list: BookOpen,
   skill_manage: BookOpen,

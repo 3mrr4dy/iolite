@@ -7,6 +7,7 @@
 import { toast } from 'sonner'
 import { chatLink, copyText } from '@/features/shell/chatLinks'
 import { parseRoute } from '@/features/shell/routes'
+import { phoneOrigin } from '@/lib/phoneOrigin'
 import { sessionContact } from '@/model/chat/workspace'
 
 const codePrefix = 'usual-session:'
@@ -15,15 +16,6 @@ const codePrefix = 'usual-session:'
 export function isLoopback(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
   return host === 'localhost' || host.endsWith('.localhost') || host.startsWith('127.') || host === '::1' || host === '0.0.0.0'
-}
-
-/**
- * The build's address for this same server on the owner's tailnet; `null` unless it's exactly
- * `https://<name>.ts.net`, in lowercase. A mistyped one mustn't send session IDs to another site.
- */
-export function phoneOrigin(value: unknown = import.meta.env.VITE_USUALBOT_PHONE_ORIGIN): string | null {
-  const label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-  return typeof value === 'string' && value.length <= 261 && new RegExp(`^https://(?:${label}\\.)+ts\\.net$`).test(value) ? value : null
 }
 
 /** The session named by a pasted code or session link; `null` for an ordinary search. */

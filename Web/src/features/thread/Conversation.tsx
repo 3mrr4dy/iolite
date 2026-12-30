@@ -60,7 +60,7 @@ import '@/features/profile/EarlierChatsSection'
 import { NewChatLine } from '@/features/thread/NewChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { bubbleJoins } from '@/features/thread/bubbleGroups'
-import { cardsIndex, foldedItems, isToolActivity, reconnectingWords, stoppingWords, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, foldedItems, isToolActivity, reconnectingWords, stoppingWords, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, unspokenSteps, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
 function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
@@ -177,7 +177,9 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   useSealedInPlace({ content, drawn, written: drawnWords, load, items, streams })
   // The tools used since the Bot last said something open under the waiting line; once it speaks, they're a line of their own there.
   const newest = items[items.length - 1]
-  const currentRun = working && !writing && !speaks && showsTools && newest?.content.kind === 'activity' ? newest.content.steps : null
+  const simpleRun = useMemo(() => (active && !showsTools ? unspokenSteps(items, thread.state.turnStartIndex) : null), [active, showsTools, items, thread.state.turnStartIndex])
+  const advancedRun = showsTools && newest?.content.kind === 'activity' ? newest.content.steps : null
+  const currentRun = working && !writing && !speaks ? (showsTools ? advancedRun : simpleRun) : null
   const [openedRuns] = useState(() => new Set<string>())
 
   // MARK: What the rows share.
@@ -216,7 +218,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const live = runsForABot ? null : (
     <>
       {/* First, where the finished message will be. */}
-      {running && <StreamingReply thread={thread} agentName={agentName} joinsAbove={lastShown?.content.kind === 'assistant'} streams={streams} working={working} steps={currentRun} still={lost} session={session} asked={asked} drawnWords={drawnWords} onDrawn={onDrawn} />}
+      {running && <StreamingReply thread={thread} agentName={agentName} joinsAbove={lastShown?.content.kind === 'assistant'} streams={streams} working={working} steps={currentRun} simple={!showsTools} still={lost} session={session} asked={asked} drawnWords={drawnWords} onDrawn={onDrawn} />}
       {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />}
     </>
   )

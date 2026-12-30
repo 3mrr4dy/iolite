@@ -30,7 +30,7 @@ export function useSessions(gateway: GatewayModel, contact: Contact, thread: Cha
       ({ sessions, problem }) => {
         if (ask !== asked.current) return
         setListed(sessions)
-        setProblem(problem === 'unsupported' ? 'Update your Usual Bot server to see chats from your other devices.' : problem ? 'Chats from your other devices couldn’t be read.' : null)
+        setProblem(problem === 'unsupported' ? 'Update your iolite server to see chats from your other devices.' : problem ? 'Chats from your other devices couldn’t be read.' : null)
         setLoading(false)
       },
       (error: unknown) => {

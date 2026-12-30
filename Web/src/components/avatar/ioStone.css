@@ -9,7 +9,9 @@
   fill: var(--io-lilac);
   stroke: color-mix(in srgb, var(--io-deep) 56%, var(--io-lilac));
   stroke-linejoin: round;
-  stroke-width: 1.65;
+  /* One pixel at any size: scaled with the stone it was a third of one in a list, and lilac alone is faint on white. */
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
 }
 .dark .io-body {
   stroke: transparent;
@@ -20,7 +22,7 @@
 @media (prefers-contrast: more) {
   .io-stone .io-body {
     stroke: var(--ink);
-    stroke-width: 3;
+    stroke-width: 2px;
   }
 }
 @media (forced-colors: active) {

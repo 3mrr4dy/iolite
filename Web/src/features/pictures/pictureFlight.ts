@@ -4,7 +4,7 @@
  * empty meanwhile, so there's one picture, not two. Only `transform`, `opacity` and the tile's crop
  * move, and a drag down to close carries on from where the finger left it.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useReducedMotion } from '@/features/shell/navigation'
 
 const settle = 'cubic-bezier(0.16, 1, 0.3, 1)'
@@ -23,14 +23,20 @@ function isOnScreen(tile: HTMLElement): boolean {
 }
 
 /** Where the picture has to be, and how it's cropped, to lie exactly over `tile`. */
-export function flightTo(picture: DOMRect, tile: DOMRect): { transform: string; clipPath: string } {
+export function flightTo(picture: DOMRect, tile: DOMRect, top = false): { transform: string; clipPath: string } {
   // The tile's picture fills it, so the larger scale is the one it's drawn at.
   const scale = Math.max(tile.width / picture.width, tile.height / picture.height)
   const cropX = Math.max(0, (picture.width - tile.width / scale) / 2)
   const cropY = Math.max(0, (picture.height - tile.height / scale) / 2)
   const x = tile.left + tile.width / 2 - (picture.left + picture.width / 2)
-  const y = tile.top + tile.height / 2 - (picture.top + picture.height / 2)
-  return { transform: `translate(${x}px, ${y}px) scale(${scale})`, clipPath: `inset(${cropY}px ${cropX}px round ${12 / scale}px)` }
+  const y = tile.top + tile.height / 2 - (picture.top + picture.height / 2) + (top ? cropY * scale : 0)
+  const crop = top ? `0px ${cropX}px ${cropY * 2}px ${cropX}px` : `${cropY}px ${cropX}px`
+  return { transform: `translate(${x}px, ${y}px) scale(${scale})`, clipPath: `inset(${crop} round ${12 / scale}px)` }
+}
+
+function topAligned(tile: HTMLElement): boolean {
+  const img = tile.querySelector('img')
+  return !!img && getComputedStyle(img).objectPosition.endsWith(' 0%')
 }
 
 export function usePictureFlight({ tileOf, isStart, close }: { tileOf: () => HTMLElement | null; isStart: boolean; close: () => void }) {
@@ -40,6 +46,7 @@ export function usePictureFlight({ tileOf, isStart, close }: { tileOf: () => HTM
   const lifted = useRef<HTMLElement | null>(null)
   const leaving = useRef(false)
   const arrived = useRef(false)
+  const entrance = useRef<Animation | undefined>(undefined)
   const late = useRef<ReturnType<typeof setTimeout>>(undefined)
   const latest = useRef({ tileOf, isStart, close })
   useLayoutEffect(() => {
@@ -51,8 +58,9 @@ export function usePictureFlight({ tileOf, isStart, close }: { tileOf: () => HTM
     tile?.setAttribute('data-lifted', '')
     lifted.current = tile
   }, [])
-  useEffect(
+  useLayoutEffect(
     () => () => {
+      entrance.current?.cancel()
       lift(null)
       clearTimeout(late.current)
     },
@@ -64,16 +72,18 @@ export function usePictureFlight({ tileOf, isStart, close }: { tileOf: () => HTM
   /** The picture is drawn: the first one comes out of its tile. */
   const arrive = useCallback(
     (image: HTMLElement) => {
+      if (leaving.current) return
       if (arrived.current || !latest.current.isStart) {
         // Moved on to another: its tile is empty now, not the first's.
-        if (!leaving.current) lift(latest.current.tileOf())
+        lift(latest.current.tileOf())
         return
       }
       arrived.current = true
       const tile = latest.current.tileOf()
       lift(tile)
       if (reduced || !tile) return
-      image.animate([flightTo(image.getBoundingClientRect(), tile.getBoundingClientRect()), { transform: 'none', clipPath: 'inset(0px 0px round 0px)' }], { duration: arriveFor, easing: settle })
+      if (!image.clientWidth || !image.clientHeight) return
+      entrance.current = image.animate([flightTo(image.getBoundingClientRect(), tile.getBoundingClientRect(), topAligned(tile)), { transform: 'none', clipPath: 'inset(0px 0px round 0px)' }], { duration: arriveFor, easing: settle })
     },
     [lift, reduced]
   )
@@ -94,20 +104,30 @@ export function usePictureFlight({ tileOf, isStart, close }: { tileOf: () => HTM
       latest.current.close()
       return
     }
-    const now = getComputedStyle(going).transform
+    // A quick close can interrupt the opening zoom. Read the current frame
+    // first, then cancel the entrance so it can't affect the destination rect.
+    const drawn = getComputedStyle(going)
+    const now = drawn.transform
+    const opacity = drawn.opacity
+    const clipPath = drawn.clipPath === 'none' ? 'inset(0px 0px round 0px)' : drawn.clipPath
+    going.style.transition = 'none'
+    going.style.animation = 'none'
+    entrance.current?.cancel()
+    entrance.current = undefined
     let last: Keyframe
-    if (image && tile && isOnScreen(tile)) {
+    if (image && image.clientWidth && image.clientHeight && tile && isOnScreen(tile)) {
       lift(tile)
-      // Measured without what a zoom or a drag did to it, which the flight starts from.
-      going.style.transition = 'none'
-      const held = going.style.transform
       going.style.transform = 'none'
-      last = flightTo(going.getBoundingClientRect(), tile.getBoundingClientRect())
-      going.style.transform = held
+      last = flightTo(going.getBoundingClientRect(), tile.getBoundingClientRect(), topAligned(tile))
     } else last = { opacity: 0, transform: now === 'none' ? 'scale(0.96)' : `${now} scale(0.96)` }
-    const flight = going.animate([{ transform: now, opacity: 1, clipPath: 'inset(0px 0px round 0px)' }, last], timing)
+    const flight = going.animate([{ transform: now, opacity, clipPath }, last], { ...timing, fill: 'both' })
     const finish = () => {
       clearTimeout(late.current)
+      flight.onfinish = null
+      // Swap the two layers before the next paint. React may defer removal
+      // of the dialog, and a passive cleanup would leave the tile hidden.
+      going.style.visibility = 'hidden'
+      lift(null)
       latest.current.close()
     }
     flight.onfinish = finish

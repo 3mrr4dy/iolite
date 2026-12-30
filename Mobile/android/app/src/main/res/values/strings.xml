@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Usual Bot</string>
-    <string name="connect_title">Connect to Usual Bot</string>
-    <string name="connect_about">Enter the private address where you run Usual Bot for the web. Tailscale must be connected on this device.</string>
+    <string name="app_name">iolite</string>
+    <string name="connect_title">Connect to iolite</string>
+    <string name="connect_about">Enter the private address where you run iolite for the web. Tailscale must be connected on this device.</string>
     <string name="connect_change">Changing it signs this app out and removes the drafts and offline chats kept here.</string>
     <string name="address">Server address</string>
     <string name="address_hint" translatable="false">https://usual-bot.your-tailnet.ts.net</string>
@@ -16,16 +16,17 @@
     <string name="owner_title">Is this your server?</string>
     <string name="owner_about">%1$s isn’t a Tailscale address. Whoever runs it can read your chats and what you type to sign in. Continue only if you run it yourself.</string>
     <string name="owner_yes">It’s Mine</string>
-    <string name="problem_title">Can’t open Usual Bot</string>
+    <string name="opening">Opening iolite</string>
+    <string name="problem_title">Can’t open iolite</string>
     <string name="retry">Try Again</string>
     <string name="change_server">Change Server</string>
     <string name="shortcut_reload">Reload</string>
     <string name="shortcut_server">Server Address</string>
-    <string name="problem_offline">You’re offline. Usual Bot opens by itself once you’re connected.</string>
+    <string name="problem_offline">You’re offline. iolite opens by itself once you’re connected.</string>
     <string name="problem_unreachable">Can’t reach %1$s. Check that Tailscale is connected and the server is on.</string>
     <string name="problem_certificate">The server’s certificate couldn’t be checked. Check the address and the server’s HTTPS setup.</string>
     <string name="problem_refused">The server refused this device. Check that Tailscale uses the account that owns the server.</string>
-    <string name="problem_server">The server isn’t answering properly (%1$d). Check that Usual Bot is running on it.</string>
+    <string name="problem_server">The server isn’t answering properly (%1$d). Check that iolite is running on it.</string>
     <string name="problem_redirect">The server tried to send the app to %1$s. Signing in has to stay on %2$s.</string>
     <string name="problem_crashed">The page stopped responding.</string>
     <string name="no_app">No app on this device can open that.</string>

@@ -12,7 +12,7 @@ export interface DeferredWait {
 }
 
 /** Said when a part of the page's own files couldn't be read. An update can remove the files an open page was built with. */
-export const deferredProblem = 'This part of Usual Bot didn’t load. Check your connection and try again. If Usual Bot was just updated, reload the page.'
+export const deferredProblem = 'This part of iolite didn’t load. Check your connection and try again. If iolite was just updated, reload the page.'
 
 /**
  * A view whose code loads when it first shows, or at `preload()`. Unlike `React.lazy`, one that's

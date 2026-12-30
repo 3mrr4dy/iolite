@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from signing import signing_identity
 
 source = Path(__file__).resolve().parent
 root = source.parent
@@ -16,7 +17,10 @@ stage.mkdir(parents=True, exist_ok=True)
 args = argparse.ArgumentParser()
 args.add_argument('--checks', action='store_true', help='Build isolated UI test bundle')
 qa = args.parse_args().checks
-name = 'Usual Desktop QA' if qa else 'Usual Bot'
+name = 'iolite QA' if qa else 'iolite'
+identity = signing_identity()
+if identity == '-' and not qa:
+    print('Local ad hoc signature. macOS may require new Accessibility and Screen Recording grants after installation.', flush=True)
 identifier = 'dev.usualbot.local.desktopchecks' if qa else 'dev.usualbot.local.UsualBot'
 
 def run(*cmd, cwd=root, **kw):
@@ -29,14 +33,14 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
     resources.mkdir(parents=True)
     binary = app/'Contents/MacOS/UsualBot'
     binary.parent.mkdir()
-    flags = ['-D', 'DESKTOP_CHECKS', source/'Tests/HeaderChecks.swift', source/'Tests/DraftIntakeChecks.swift'] if qa else []
-    run('taskpolicy', '-c', 'utility', 'swiftc', '-swift-version', '5', '-O', '-j', '2',
+    flags = ['-D', 'DESKTOP_CHECKS', source/'Tests/HeaderChecks.swift', source/'Tests/SettingsChecks.swift', source/'Tests/DraftIntakeChecks.swift'] if qa else []
+    run('taskpolicy', '-c', 'utility', 'swiftc', '-swift-version', '5', '-O', '-j', '1',
         '-parse-as-library', *flags, *sorted(source.glob('*.swift')), source/'Tests/Checks.swift', '-o', binary)
     with (stage/'web-build.log').open('w') as log:
         run('taskpolicy', '-c', 'utility', 'node_modules/.bin/vite', 'build',
             '--base=usualassets://bundle/', '--outDir', resources/'Web', '--sourcemap', 'false',
             cwd=root/'Web', stdout=log, stderr=subprocess.STDOUT,
-            env=dict(os.environ, GOMAXPROCS='2', RAYON_NUM_THREADS='2'))
+            env=dict(os.environ, GOMAXPROCS='1', RAYON_NUM_THREADS='1'))
     web = resources/'Web'
     # Dock icons and updates are native. Do not fetch a web manifest or favicon.
     entry = web/'index.html'
@@ -75,13 +79,15 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
     if not qa:
         info['NSServices'] = base['NSServices']
         info['NSServices'][0]['NSSendTypes'] = ['public.utf8-plain-text']
-        info['CFBundleURLTypes'] = [dict(CFBundleURLName='Usual Bot chat link', CFBundleURLSchemes=['usualbot'])]
+        info['CFBundleURLTypes'] = [dict(CFBundleURLName='iolite chat link', CFBundleURLSchemes=['usualbot'])]
     (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
+    run(source/'CommandService/build.sh', app, identifier, build, identity)
     ent = plistlib.loads((root/'Config/UsualBot-macOS.entitlements').read_bytes())
+    ent['com.apple.security.files.bookmarks.app-scope'] = True
     for key in ('com.apple.security.application-groups','com.apple.security.network.server'):
         ent.pop(key, None)
     (work/'sandbox.plist').write_bytes(plistlib.dumps(ent))
-    run('codesign','--force','--sign','-','--options','runtime','--entitlements',work/'sandbox.plist',app)
+    run('codesign','--force','--sign',identity,'--options','runtime','--entitlements',work/'sandbox.plist',app)
     run('codesign','--verify','--strict','--deep',app)
     dest = stage/'dist'
     dest.mkdir(exist_ok=True)

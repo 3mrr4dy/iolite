@@ -102,6 +102,7 @@ export function StreamingMarkdown({ text, asked }: { text: string; asked?: 'rtl'
  * The end of a running chat: the waiting line, then the reply in its place as its words come, and
  * the waiting line under it when they pause. `streams`: the turn is writing words. `working`: what
  * it's doing, `null` while it waits for you. `steps`: the tools used since it last said something.
+ * `simple`: those steps open as plain names, without what they worked on.
  * `session`: a Hermes session, whose newest words settle into ink (`useFreshInk`).
  * `still`: the chat lost its gateway, so nothing more is coming for now. `onDrawn`: words of the
  * reply are on screen. `asked`: the way the message it answers reads. `drawnWords`: keeps the words on
@@ -114,6 +115,7 @@ export function StreamingReply({
   streams,
   working,
   steps,
+  simple = false,
   still,
   session = false,
   asked,
@@ -126,6 +128,7 @@ export function StreamingReply({
   streams: boolean
   working: WorkingWords | null
   steps: readonly ToolStep[] | null
+  simple?: boolean
   still: boolean
   session?: boolean
   asked?: 'rtl' | 'ltr' | 'auto'
@@ -161,7 +164,7 @@ export function StreamingReply({
           </AgentBubble>
         </article>
       )}
-      {waits && activity && <WorkingLine key="working" words={activity} steps={shows ? null : steps} agentName={agentName} still={still} />}
+      {waits && activity && <WorkingLine key="working" words={activity} steps={shows ? null : steps} simple={simple} agentName={agentName} still={still} />}
     </>
   )
 }

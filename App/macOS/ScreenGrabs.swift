@@ -17,8 +17,8 @@
 
         private var frontApp: NSRunningApplication?
         private var frontWindowID: CGWindowID?
-        /// The last app other than Usual Bot to come forward: what the panel means by "front" when
-        /// it opens over Usual Bot's own window, or from a `usualbot://` link that brought it forward.
+        /// The last app other than iolite to come forward: what the panel means by "front" when
+        /// it opens over iolite's own window, or from a `usualbot://` link that brought it forward.
         private var lastOtherApp: NSRunningApplication?
         private var activations: NSObjectProtocol?
 
@@ -47,7 +47,7 @@
             frontWindowID = app.flatMap { Self.frontWindow(of: $0.processIdentifier) }
         }
 
-        /// `app`, unless it's Usual Bot itself.
+        /// `app`, unless it's iolite itself.
         private static func other(_ app: NSRunningApplication?) -> NSRunningApplication? {
             guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
             return app
@@ -133,7 +133,7 @@
                 release()
                 guard let rect else { return nil }
                 guard let picture = try await Self.areaPicture(rect) else {
-                    throw ScreenGrabFailure(String(localized: "That area isn't on a screen Usual Bot can see."))
+                    throw ScreenGrabFailure(String(localized: "That area isn't on a screen iolite can see."))
                 }
                 return ScreenClip(.picture(picture), source: nil)
             case .selectedText:
@@ -186,7 +186,7 @@
         }
 
         /// `rect` in display coordinates (from the top left of the main screen), on the screen it
-        /// covers most. Usual Bot's own windows are left out.
+        /// covers most. iolite's own windows are left out.
         private nonisolated static func areaPicture(_ rect: CGRect) async throws -> Data? {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             func overlap(_ display: SCDisplay) -> CGFloat {

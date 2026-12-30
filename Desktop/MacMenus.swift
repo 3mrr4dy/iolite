@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import WebKit
 
-/// The menu bar, the menu bar item, the system-wide shortcut, zoom and the "Add to Usual Bot Draft"
+/// The menu bar, the menu bar item, the system-wide shortcut, zoom and the "Add to iolite Draft"
 /// service, around the web client in a web view.
 ///
 /// The page keeps its own keys: a focused web view offers each key to the page first, and the menu
@@ -20,7 +20,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
     /// The native app's limit for a selection (MacIntake).
     private static let maxDraftBytes = 100_000
     private static let guide = URL(
-        string: "https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md")!
+        string: "https://github.com/3mrr4dy/iolite/blob/main/docs/guides/user-guide.md")!
 
     private weak var webView: WKWebView?
     private let show: () -> Void
@@ -32,6 +32,29 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private var quickMessageItem: NSMenuItem?
     private var hotKey: HotKey?
+    private var commandItems: [NSMenuItem] = []
+    var stopCommand: ((String) -> Void)?
+
+    private func stopItem() -> NSMenuItem {
+        let control = item("Stop Mac Command", #selector(stopRunning(_:)))
+        control.isHidden = true
+        commandItems.append(control)
+        return control
+    }
+
+    @objc private func stopRunning(_ sender: NSMenuItem) {
+        if let token = sender.representedObject as? String { stopCommand?(token) }
+    }
+
+    func commandChanged(_ token: String?) {
+        for control in commandItems {
+            control.isHidden = token == nil
+            control.representedObject = token
+        }
+        statusItem?.button?.title = token == nil ? "" : "  ◼"
+        statusItem?.button?.imagePosition = token == nil ? .imageOnly : .imageLeading
+        statusItem?.button?.setAccessibilityLabel(token == nil ? "iolite" : "iolite, Mac command running")
+    }
 
     /// Text from the service that isn't in a message box yet. Kept in memory only.
     private var waitingText: [String] = []
@@ -75,6 +98,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         hotKey = nil
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
         statusItem = nil
+        commandItems.removeAll()
         quickMessageItem = nil
         if NSApp.servicesProvider as? MacMenus === self { NSApp.servicesProvider = nil }
         NSApp.servicesMenu = nil
@@ -100,21 +124,19 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let servicesItem = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
         servicesItem.submenu = services
 
-        let app = menu("Usual Bot", [
-            system("About Usual Bot", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+        let app = menu("iolite", [
+            system("About iolite", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            web("Settings", .settings, ","),
-            item("Sign In", #selector(startSignIn)),
-            item("Use Quick Message Shortcut", #selector(toggleHotKey)),
+            item("Settings…", #selector(openSettings), ","),
             .separator(),
             servicesItem,
             .separator(),
-            system("Hide Usual Bot", #selector(NSApplication.hide(_:)), "h"),
+            system("Hide iolite", #selector(NSApplication.hide(_:)), "h"),
             system(
                 "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             system("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
-            system("Quit Usual Bot", #selector(NSApplication.terminate(_:)), "q"),
+            system("Quit iolite", #selector(NSApplication.terminate(_:)), "q"),
         ])
 
         let file = menu("File", [
@@ -160,6 +182,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
             .separator(),
             // Where Safari keeps Stop, on the same key.
             web("Stop Reply", .stopReply, "."),
+            stopItem(),
         ])
 
         let numbered = (1...9).map { web("Chat \($0)", .chat($0), "\($0)") }
@@ -179,13 +202,13 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
             system("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             system("Zoom", #selector(NSWindow.performZoom(_:))),
             .separator(),
-            item("Show Usual Bot", #selector(showWindow)),
+            item("Show iolite", #selector(showWindow)),
             .separator(),
             system("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
         ])
 
         let help = menu("Help", [
-            item("Usual Bot Help", #selector(openGuide)),
+            item("iolite Help", #selector(openGuide)),
             web("Keyboard Shortcuts", .shortcuts, "/"),
         ])
 
@@ -293,9 +316,10 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(connectPhone): return pageTakesCommands
         case #selector(pressInPage(_:)), #selector(captureWindow), #selector(captureArea):
             return pageTakesCommands
-        case #selector(reloadPage), #selector(startSignIn): return !hasSheet
+        case #selector(reloadPage), #selector(openSettings): return !hasSheet
         case #selector(goBack): return !hasSheet && webView?.canGoBack == true
         case #selector(goForward): return !hasSheet && webView?.canGoForward == true
         case #selector(zoomIn): return webView != nil && zoom < Self.zoomLevels.last!
@@ -304,11 +328,6 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         case #selector(addWaitingText):
             menuItem.isHidden = waitingText.isEmpty
             return !waitingText.isEmpty && delivery == nil
-        case #selector(toggleHotKey):
-            menuItem.state = hotKey == nil ? .off : .on
-            menuItem.title =
-                hotKey.map { "Use \($0.label) for Quick Message" } ?? "Use Quick Message Shortcut"
-            return true
         default: return true
         }
     }
@@ -323,7 +342,29 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
     // MARK: - Actions
 
     @objc private func showWindow() { bringForward() }
-    @objc private func startSignIn() { bringForward(); signIn() }
+    @objc private func connectPhone() {
+        bringForward()
+        guard pageTakesCommands else { return }
+        Task {
+            let opened = await run("return !document.dispatchEvent(new Event('iolite-connect-phone', {cancelable: true}))")
+            if opened as? Bool != true {
+                notice("Phone link unavailable", "Wait for iolite to open. This Mac build needs the private HTTPS address of your iolite server.")
+            }
+        }
+    }
+
+    @objc private func openSettings() {
+        bringForward()
+        Task {
+            let opened = await run("return !document.dispatchEvent(new Event('iolite:open-settings', {cancelable: true}))")
+            guard opened as? Bool != true else { return }
+            if await run("return !!document.querySelector('[data-mac-sign-in]')") as? Bool == true {
+                signIn()
+            } else {
+                notice("Settings aren’t ready", "Wait for iolite to finish opening or reconnect to your gateway.")
+            }
+        }
+    }
     @objc private func reloadPage() { reload() }
     @objc private func goBack() { webView?.goBack() }
     @objc private func goForward() { webView?.goForward() }
@@ -407,21 +448,23 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
             status.button?.image = mark
         } else {
             status.button?.image = NSImage(
-                systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: "Usual Bot")
+                systemSymbolName: "bubble.left.and.bubble.right", accessibilityDescription: "iolite")
         }
-        status.button?.setAccessibilityLabel("Usual Bot")
+        status.button?.setAccessibilityLabel("iolite")
         let quick = item("Quick Message", #selector(quickMessage))
-        let menu = menu("Usual Bot", [
+        let menu = menu("iolite", [
+            stopItem(),
             quick,
-            item("Open Usual Bot", #selector(showWindow)),
+            item("Open iolite", #selector(showWindow)),
+            item("Connect Phone by QR…", #selector(connectPhone)),
             web("Search", .search),
-            web("Settings", .settings),
+            item("Settings…", #selector(openSettings)),
             .separator(),
-            // From here, Usual Bot stays behind the app you're taking a picture of.
+            // From here, iolite stays behind the app you're taking a picture of.
             item("Add Window Picture…", #selector(captureWindow)),
             item("Add Screen Area…", #selector(captureArea)),
             .separator(),
-            system("Quit Usual Bot", #selector(NSApplication.terminate(_:)), "q"),
+            system("Quit iolite", #selector(NSApplication.terminate(_:)), "q"),
         ])
         menu.delegate = self
         status.menu = menu
@@ -445,8 +488,10 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         hotKey = wantsHotKey ? HotKey { [weak self] in self?.hotKeyPressed() } : nil
     }
 
-    @objc private func toggleHotKey() {
-        let turnOn = hotKey == nil
+    var shortcut: String? { hotKey?.label }
+
+    func setShortcut(_ turnOn: Bool) {
+        guard turnOn != (hotKey != nil) else { return }
         UserDefaults.standard.set(turnOn, forKey: Self.hotKeyKey)
         updateHotKey()
         if turnOn, hotKey == nil {
@@ -456,7 +501,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         }
     }
 
-    // MARK: - "Add to Usual Bot Draft" in other apps' Services menu
+    // MARK: - "Add to iolite Draft" in other apps' Services menu
 
     /// `NSServices` in Config/Info.plist names this. The text goes after what's in the open chat's
     /// message box, for you to read and send. macOS hands over a pasteboard of its own.
@@ -464,7 +509,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         _ board: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
         guard board.types?.contains(.fileURL) != true else {
-            error.pointee = "Usual Bot takes text here. To send files, drag them onto the chat."
+            error.pointee = "iolite takes text here. To send files, drag them onto the chat."
             return
         }
         let text = (board.string(forType: .string) ?? "")
@@ -629,7 +674,6 @@ private struct WebCommand {
     static let newBot = WebCommand(WebKey("n"))
     static let newRoom = WebCommand(WebKey("n", nil, [.control, .command, .shift]))
     static let newChat = WebCommand(WebKey("j", nil, [.control, .command, .shift]))
-    static let settings = WebCommand(WebKey(",", "Comma"))
     static let shortcuts = WebCommand(WebKey("/", "Slash"))
     static let dictate = WebCommand(WebKey("m"))
     static let savedPrompts = WebCommand(WebKey("p"))

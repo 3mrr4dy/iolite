@@ -74,7 +74,7 @@ export function linkStatusText(state: LinkState): string {
 export function emptyListText(state: LinkState): string {
   if (state.kind === 'online') return 'No Bots on this gateway yet.'
   if (state.kind === 'connecting') return 'Connecting…'
-  return 'Can’t reach your gateway. Check your connection, and that the Usual Bot server can reach it.'
+  return 'Can’t reach your gateway. Check your connection, and that the iolite server can reach it.'
 }
 
 /** Offline, the empty list offers to reconnect now instead of waiting for the next retry. */

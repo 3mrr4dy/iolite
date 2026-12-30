@@ -31,10 +31,12 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers }
     })
   } catch {
-    throw new ApiFailure(0, 'offline', 'Can’t reach the Usual Bot server. Check your connection.')
+    throw new ApiFailure(0, 'offline', 'Can’t reach the iolite server. Check your connection.')
   }
   // The Mac relay's outer session can expire independently of a gateway.
-  if (path !== '/api/app' && response.status === 401 && response.headers.get('content-type')?.startsWith('text/html')) desktopAction('expired')
+  if (path !== '/api/app' && response.status === 401 && (response.headers.get('x-iolite-session') === 'required' || response.headers.get('content-type')?.startsWith('text/html'))) {
+    desktopAction('expired')
+  }
   if (response.status === 204) return undefined as T
   const body = (await response.json().catch(() => null)) as (T & Partial<ApiError>) | null
   if (!response.ok) {

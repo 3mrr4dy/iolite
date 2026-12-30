@@ -33,7 +33,7 @@ export interface ThreadContext {
   alert(alert: AgentAlert): void
   /** A request alerted about is over, by its alert's ID. */
   alertWithdrawn(id: string): void
-  /** The chat is open under this stored session ID: the plugin hears it's one of Usual Bot's (`UsualPlugin.noteChat`). */
+  /** The chat is open under this stored session ID: the plugin hears it's one of iolite's (`UsualPlugin.noteChat`). */
   chatOpened(sessionId: string): void
   /** Whether what you type into a prompt crosses a network unencrypted on its way to the gateway. Assumed so when absent. */
   isUnencrypted?(): boolean

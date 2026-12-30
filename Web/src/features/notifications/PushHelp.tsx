@@ -11,11 +11,11 @@ const testWords: Record<Exclude<TestProgress, 'arrived'>, string> = {
   late: 'Your gateway sent it, but this browser hasn’t confirmed it yet. Check this device’s connection, then sign this browser up again. A VPN or firewall can also block the browser’s push service.'
 }
 
-/** `whenClosed`: replies are pushed here with Usual Bot closed too. A test always is, so it alone doesn't show that. */
+/** `whenClosed`: replies are pushed here with iolite closed too. A test always is, so it alone doesn't show that. */
 export function TestResult({ progress, whenClosed, busy, onRenew }: { progress: TestProgress | null; whenClosed: boolean; busy: boolean; onRenew: () => void }) {
   const words =
     progress === 'arrived'
-      ? `It reached this browser. ${hiddenWords()}${whenClosed ? '' : ' Replies come here only while you use Usual Bot. To get them while it’s closed, turn on Always notify this browser.'}`
+      ? `It reached this browser. ${hiddenWords()}${whenClosed ? '' : ' Replies come here only while you use iolite. To get them while it’s closed, turn on Always notify this browser.'}`
       : progress && testWords[progress]
   return (
     <>
@@ -58,11 +58,11 @@ export function Troubleshooting({ routesSessions }: { routesSessions: boolean })
         <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-secondary-ink group-open/help:rotate-90 rtl:-scale-x-100" />
       </summary>
       <ul className="flex list-disc flex-col gap-1.5 ps-8 pe-3.5 pb-3 text-[13px] leading-snug text-secondary-ink">
-        <li>On a computer, the browser itself has to be running, even with no Usual Bot tab. What it misses waits up to a day.</li>
+        <li>On a computer, the browser itself has to be running, even with no iolite tab. What it misses waits up to a day.</li>
         <li>Your gateway’s computer has to be on and online.</li>
         <li>Your system has to allow notifications from this browser, and Focus can hold them back.</li>
         <li>A Bot or room that’s muted below stays quiet.</li>
-        {!routesSessions && <li>Your gateway’s plugin can’t say which Session a reply is from. While Usual Bot is closed, it comes under the Bot’s name and opens that Bot’s chat.</li>}
+        {!routesSessions && <li>Your gateway’s plugin can’t say which Session a reply is from. While iolite is closed, it comes under the Bot’s name and opens that Bot’s chat.</li>}
       </ul>
     </details>
   )

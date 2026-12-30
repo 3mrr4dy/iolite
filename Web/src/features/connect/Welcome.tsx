@@ -1,6 +1,6 @@
 /**
  * Port of UsualUI/Connect/WelcomeView.swift, FirstRunFlow.swift and GetHermesView.swift, for the
- * browser: the first screen when this Usual Bot server keeps no gateway. How are you starting?
+ * browser: the first screen when this iolite server keeps no gateway. How are you starting?
  *
  * - I use Hermes: its address (the connect screen).
  * - I'm moving from another bot: the address with "Connect to Hermes first", then Bring Over once
@@ -21,6 +21,7 @@ import { independenceLine } from '@/features/settings/About'
 import { cn } from '@/lib/utils'
 import type { AppModel } from '@/model/AppModel'
 import { firstRun, type FirstRunPath } from '@/model/firstRun'
+import { projectURL } from '@/lib/project'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { IoStone } from '@/components/avatar/IoStone'
@@ -29,7 +30,8 @@ export const firstRunLinks = {
   hermesDownload: 'https://hermes-agent.nousresearch.com/desktop',
   hermesGuide: 'https://hermes-agent.nousresearch.com/docs/getting-started/installation',
   nousPortal: 'https://portal.nousresearch.com/',
-  macApp: 'https://testflight.apple.com/join/y1wPqfUH',
+  // There is no download of iolite for Mac: the TestFlight beta is the original project’s own app.
+  macBuild: `${projectURL}/blob/main/Desktop/README.md#build-and-check`,
   installCommand: 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
 }
 
@@ -166,7 +168,7 @@ function Independent() {
 function WelcomeView({ app, choose }: { app: AppModel; choose: (path: FirstRunPath) => void }) {
   return (
     <Screen>
-      <Heading title="Usual Bot" line="Your AI Bots, in your browser, on Mac and on iPhone." mark />
+      <Heading title="iolite" line="Your AI Bots, in your browser, on Mac and on iPhone." mark />
       <Group title="How are you starting?">
         <RowButton title="I use Hermes" line="Connect to it" onClick={() => choose('hermes')} />
         <RowButton title="I’m moving from another bot" line="OpenClaw, Grok Bot, OpenBot…" onClick={() => choose('moving')} />
@@ -230,7 +232,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
         Connect to It
       </Button>
       <Group title="Or">
-        <RowLink title="I have a Mac" line="Usual Bot for Mac sets Hermes up for you" href={firstRunLinks.macApp} />
+        <RowLink title="iolite for Mac" line="Build it from source, then connect it to Hermes" href={firstRunLinks.macBuild} />
         <RowButton title="Hermes Cloud" line="Paste its address from Nous Portal" onClick={() => enterAddress('cloud')} />
         <RowButton
           title="My own server"
@@ -241,7 +243,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
           }}
         />
       </Group>
-      <p className="text-center text-[12.5px] text-secondary-ink">The Usual Bot server this page comes from connects to Hermes, so it needs to reach it: on the same computer, your network or Tailscale.</p>
+      <p className="text-center text-[12.5px] text-secondary-ink">The iolite server this page comes from connects to Hermes, so it needs to reach it: on the same computer, your network or Tailscale.</p>
       <Independent />
     </Screen>
   )

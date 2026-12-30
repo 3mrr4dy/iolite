@@ -66,7 +66,7 @@ class RoomSpeakerTests(unittest.TestCase):
         self.assertNotIn("speaker", payload)
         self.assertNotIn("speaker_name", payload)
         self.assertEqual(payload["title"], "Launch crew")
-        self.assertEqual(payload["body"], "New message. Open Usual Bot to read it.")
+        self.assertEqual(payload["body"], "New message. Open iolite to read it.")
 
     def test_a_bot_chat_has_no_speaker_fields(self):
         payload = self.sealed("forge", preview="Done.")
