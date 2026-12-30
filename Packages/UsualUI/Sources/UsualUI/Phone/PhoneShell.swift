@@ -308,6 +308,13 @@
                 .compactMap { ($0 as? UIWindowScene)?.windows.first }
                 .first?.safeAreaInsets.bottom ?? 0
         }
+
+        /// The same window's own top safe area: the clock's, without a navigation bar.
+        static var statusBar: CGFloat {
+            UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.windows.first }
+                .first?.safeAreaInsets.top ?? 0
+        }
     }
 
     extension EnvironmentValues {

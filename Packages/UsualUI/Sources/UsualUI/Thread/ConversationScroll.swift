@@ -1322,9 +1322,8 @@ private extension View {
         #if os(iOS)
             VStack(spacing: 0) {
                 self.clippedBelowHeader()
-                    // `headerFade` is the only one there: the system's reaches past the bar.
+                    // `headerFade` is the only one there (`chatBars`): the system's reaches past the bar.
                     .scrollEdgeEffectHidden(true, for: .top)
-                    .headerFade()
                     .overlay(alignment: .bottom) {
                         LinearGradient(
                             colors: [Theme.pane.opacity(0), Theme.pane], startPoint: .top, endPoint: .bottom
