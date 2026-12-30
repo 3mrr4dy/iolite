@@ -158,6 +158,8 @@ public struct ToolStep: Identifiable, Equatable, Sendable, Codable {
     public var command: String? = nil
     public var output: String? = nil
     public var exitCode: Int? = nil
+    /// The kind of thing a `mac_app` or `mac_window` call did.
+    public var operation: MacOperation? = nil
 }
 
 /// A message from `session.resume`: the gateway's display projection of the stored history.
@@ -180,13 +182,15 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
     let displayText: String?
     /// Tool rows: the call's arguments.
     let args: JSONValue?
+    /// Tool rows: the names of the calls a `tool_call` ran.
+    let labels: JSONValue?
     /// The words a stopped reply got to: Hermes marks the turn's closing row so.
     var interrupted = false
 
     init(
         role: String, text: String? = nil, name: String? = nil, context: String? = nil, toolCallId: String? = nil,
         timestamp: Double? = nil, rowId: Int? = nil, reactions: [Reaction] = [], displayKind: String? = nil,
-        displayText: String? = nil, args: JSONValue? = nil
+        displayText: String? = nil, args: JSONValue? = nil, labels: JSONValue? = nil
     ) {
         self.role = role
         self.text = text
@@ -199,6 +203,7 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
         self.displayKind = displayKind
         self.displayText = displayText
         self.args = args
+        self.labels = labels
     }
 
     init(from decoder: any Decoder) throws {
@@ -217,10 +222,11 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
         displayText = metadata?["display_text"]?.stringValue
         interrupted = metadata?["interrupted"]?.boolValue == true
         args = try? container.decodeIfPresent(JSONValue.self, forKey: .args)
+        labels = try? container.decodeIfPresent(JSONValue.self, forKey: .labels)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case role, text, name, context, toolCallId, timestamp, rowId, displayKind, displayMetadata, args
+        case role, text, name, context, toolCallId, timestamp, rowId, displayKind, displayMetadata, args, labels
     }
 }
 
@@ -309,6 +315,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
                     context: message.context ?? "", state: .done)
                 step.readSpeech(args: message.args)
                 step.readCommand(args: message.args)
+                step.readMacCall(args: message.args, labels: message.labels)
                 // History keeps no tool's result, so a message's receipt isn't known.
                 addStep(step, args: message.args, state: .done, date: message.date)
             default:
@@ -530,6 +537,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
                 state: .running)
             step.readSpeech(args: payload["args"])
             step.readCommand(args: payload["args"])
+            step.readMacCall(args: payload["args"])
             addStep(step, args: payload["args"])
         case "tool.progress":
             updateStep(payload)
@@ -846,6 +854,7 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .number(let seconds) = payload["duration_s"] { step.duration = seconds }
             if !failed { step.readSpeech(args: payload["args"], result: result) }
             step.readCommand(args: payload["args"], result: result)
+            step.readMacCall(args: payload["args"])
         }
         if questionTimedOut { addQuestionTimedOut() }
     }

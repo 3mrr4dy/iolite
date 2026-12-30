@@ -125,6 +125,7 @@ extension ToolStep {
         summary = summary ?? live.summary
         output = output ?? live.output
         exitCode = exitCode ?? live.exitCode
+        if name == live.name { operation = operation ?? live.operation }
         audioFiles = audioFiles ?? live.audioFiles
     }
 }
