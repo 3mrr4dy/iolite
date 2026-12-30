@@ -1240,7 +1240,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
 
     #if os(iOS)
         /// The conversation runs up under the bar, whose buttons float on glass over a soft fade
-        /// (`headerFade`, in `ConversationScroll`), and stops at the composer with its quotes and
+        /// (`headerFade`), and stops at the composer with its quotes and
         /// attachments. Home keeps its floating composer above the tab bar.
         @ViewBuilder private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
             if hasHeader {
@@ -1251,6 +1251,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                     bar.environment(\.keyboardUp, keyboardLift > 0)
                         .background(Theme.pane.ignoresSafeArea(.container, edges: .bottom))
                 }
+                .headerFade()
                 .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
                 .background(Theme.pane)
             } else {
