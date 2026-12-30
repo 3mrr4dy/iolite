@@ -39,6 +39,14 @@ struct PictureViewer: View {
     @State var zoom = PictureZoom()
     @GestureState var pinch: CGFloat = 1
     @GestureState var drag: CGSize = .zero
+    #if os(iOS)
+        // GestureState resets before the system finishes dismissing the cover.
+        // Keep the picture, chrome and backdrop at the release point throughout the exit.
+        @State private var dismissalHeight: CGFloat?
+        private var pullDown: CGFloat {
+            dismissalHeight ?? (abs(drag.width) > abs(drag.height) ? 0 : max(0, drag.height))
+        }
+    #endif
     /// What an action just did, such as "Copied", for a moment.
     @State private var note: String?
     #if os(macOS)
@@ -141,8 +149,8 @@ struct PictureViewer: View {
     /// Fades as you swipe a picture down to close it.
     private var backdropOpacity: Double {
         #if os(iOS)
-            guard !zoom.isZoomed, drag.height > 0 else { return 0.94 }
-            return 0.94 * max(0.3, 1 - drag.height / 400)
+            guard !zoom.isZoomed, pullDown > 0 else { return 0.94 }
+            return 0.94 * max(0.3, 1 - pullDown / 400)
         #else
             0.9
         #endif
@@ -306,8 +314,10 @@ struct PictureViewer: View {
         }
         #if os(iOS)
             // Follows your finger across, or down to close.
-            if abs(drag.width) > abs(drag.height) { return CGSize(width: drag.width, height: 0) }
-            return CGSize(width: 0, height: max(0, drag.height))
+            if dismissalHeight == nil, abs(drag.width) > abs(drag.height) {
+                return CGSize(width: drag.width, height: 0)
+            }
+            return CGSize(width: 0, height: pullDown)
         #else
             return .zero
         #endif
@@ -333,7 +343,8 @@ struct PictureViewer: View {
                 #if os(iOS)
                     if abs(moved.width) > abs(moved.height), abs(moved.width) > 60 {
                         step(moved.width < 0 ? 1 : -1)
-                    } else if moved.height > 120 {
+                    } else if moved.height > 120, dismissalHeight == nil {
+                        dismissalHeight = moved.height
                         close()
                     }
                 #endif
@@ -512,7 +523,7 @@ struct PictureViewer: View {
     /// iPhone: out of the way while you zoom in or swipe down. The Mac keeps its Close button.
     private var chromeHidden: Bool {
         #if os(iOS)
-            zoom.isZoomed || drag.height > 20
+            zoom.isZoomed || pullDown > 20
         #else
             false
         #endif
