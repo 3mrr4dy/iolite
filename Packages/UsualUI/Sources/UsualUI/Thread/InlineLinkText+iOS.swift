@@ -379,12 +379,12 @@
                     let header = InlineLinkDisplay.menuHeader(
                         url: drawn.url, written: drawn.written,
                         status: drawn.link?.tracked.flatMap { self.states[$0] })
-                    let open = UIAction(title: String(localized: "Open Link"), image: UIImage(systemName: "safari")) {
+                    let open = UIAction(title: String(localized: "Open Link"), image: Hugeicons.uiImage("safari")) {
                         [weak self] _ in
                         self?.openURL?(drawn.url)
                     }
                     let copy = UIAction(
-                        title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")
+                        title: String(localized: "Copy Link"), image: Hugeicons.uiImage("doc.on.doc")
                     ) { _ in
                         UIPasteboard.general.url = drawn.url
                     }

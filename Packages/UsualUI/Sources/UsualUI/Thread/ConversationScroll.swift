@@ -1208,7 +1208,7 @@ private struct JumpToLatestButton: View {
 
     @ViewBuilder private var button: some View {
         #if os(iOS)
-            Button("Jump to latest message", systemImage: "arrow.down", action: action)
+            Button("Jump to latest message", systemImage: "arrow.down") { action() }
                 .labelStyle(.iconOnly)
                 .zoomedFont(size: 15, weight: .semibold)
                 .foregroundStyle(Theme.ink)

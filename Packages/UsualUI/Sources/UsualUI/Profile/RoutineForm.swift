@@ -70,7 +70,7 @@ struct RoutineForm<Content: View>: View {
         private var buttons: some View {
             HStack(spacing: 8) {
                 if let back {
-                    Button("Back", systemImage: "chevron.backward", action: back.perform)
+                    Button("Back", systemImage: "chevron.backward") { back.perform() }
                         .accessibilityLabel(back.label)
                         .disabled(busy != nil)
                 }

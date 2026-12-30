@@ -193,7 +193,7 @@ struct InboxResultView: View {
                     #endif
                     .disabled(!chat.canReply || !isOnline)
                     .onSubmit(send)
-                Button("Send", systemImage: "arrow.up.circle.fill", action: send)
+                Button("Send", systemImage: "arrow.up.circle.fill") { send() }
                     .labelStyle(.iconOnly)
                     #if os(macOS)
                         .scaledFont(size: 26)

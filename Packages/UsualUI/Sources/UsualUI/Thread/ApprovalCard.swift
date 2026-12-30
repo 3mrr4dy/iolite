@@ -117,9 +117,9 @@ struct ApprovalCard: View {
             }
             if !choices.isEmpty && (settings != nil || declineAndStop != nil) { Divider() }
             if let declineAndStop, approval.choices.contains(.deny) {
-                Button("Deny and Stop", systemImage: "stop.circle", action: declineAndStop)
+                Button("Deny and Stop", systemImage: "stop.circle") { declineAndStop() }
             }
-            if let settings { Button("Approval Settings", systemImage: "checkmark.shield", action: settings) }
+            if let settings { Button("Approval Settings", systemImage: "checkmark.shield") { settings() } }
         } label: {
             Text("More")
         }

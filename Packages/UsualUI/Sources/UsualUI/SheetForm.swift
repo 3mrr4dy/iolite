@@ -110,7 +110,7 @@ struct SheetForm<Content: View, Extra: View>: View {
     }
 
     private func backButton(_ back: SheetBack) -> some View {
-        Button("Back", systemImage: "chevron.backward", action: back.perform)
+        Button("Back", systemImage: "chevron.backward") { back.perform() }
             .clickable()
             .accessibilityLabel(back.label)
             // Esc goes back where there's no Cancel to take it.

@@ -656,7 +656,7 @@ struct DictationProblem: View {
     }
 
     private var dismissButton: some View {
-        Button("Dismiss", systemImage: "xmark", action: dismiss)
+        Button("Dismiss", systemImage: "xmark") { dismiss() }
             .labelStyle(.iconOnly)
             .buttonStyle(.clickable(.borderless))
             .foregroundStyle(Theme.secondaryInk)

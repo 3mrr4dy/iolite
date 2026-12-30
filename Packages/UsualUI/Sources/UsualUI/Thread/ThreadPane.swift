@@ -1263,7 +1263,7 @@ struct ChatMoreItems: View {
             DesktopMenuItems(menu.all(contact, thread: thread, controls: controls, toggleProfile: toggleProfile))
         #else
             if let toggleProfile {
-                Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
+                Button("View Profile", systemImage: "person.crop.circle") { toggleProfile() }
             }
             if thread?.phase == .ready, !controls.calling {
                 Button("Voice Call", systemImage: "waveform") { controls.calling = true }
@@ -1275,7 +1275,7 @@ struct ChatMoreItems: View {
             }
             if thread?.phase == .ready {
                 Section {
-                    Button("Find in Chat", systemImage: "magnifyingglass", action: controls.finder.open)
+                    Button("Find in Chat", systemImage: "magnifyingglass") { controls.finder.open() }
                     Button("Go To", systemImage: "list.bullet.indent") { controls.finder.showsOutline = true }
                 }
             }

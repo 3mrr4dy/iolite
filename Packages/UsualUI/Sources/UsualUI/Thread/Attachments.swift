@@ -134,10 +134,10 @@ struct AttachButton: View {
             if let voiceNote {
                 Menu {
                     Button("Choose Files", systemImage: "folder") { choosingFiles = true }
-                    Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
+                    Button("Record Voice Note", systemImage: "waveform") { voiceNote() }
                     if let dictate {
                         // Shows ⌘D. `DictateKey` still owns the press and the hold in the box.
-                        Button("Dictate", systemImage: "mic", action: dictate)
+                        Button("Dictate", systemImage: "mic") { dictate() }
                             .keyboardShortcut("d")
                     }
                 } label: {
@@ -176,7 +176,7 @@ struct AttachButton: View {
                 Button("Choose Files", systemImage: "folder") { choosingFiles = true }
                 if let voiceNote {
                     Divider()
-                    Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
+                    Button("Record Voice Note", systemImage: "waveform") { voiceNote() }
                 }
             } label: {
                 icon

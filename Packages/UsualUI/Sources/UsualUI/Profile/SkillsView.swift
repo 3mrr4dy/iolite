@@ -73,7 +73,7 @@ struct SkillsView: View {
             } header: {
                 if let findMore {
                     ProfileSectionHeader("Skills") {
-                        Button("Find Skills", systemImage: "plus", action: findMore).tip("Find Skills")
+                        Button("Find Skills", systemImage: "plus") { findMore() }.tip("Find Skills")
                     }
                 }
             } footer: {

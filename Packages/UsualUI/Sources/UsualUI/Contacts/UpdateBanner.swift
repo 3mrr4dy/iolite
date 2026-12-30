@@ -48,7 +48,7 @@ private struct UpdatedTip: View {
                     .fontWeight(.semibold)
                     .foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
-                Button("Close", systemImage: "xmark", action: update.dismissTip)
+                Button("Close", systemImage: "xmark") { update.dismissTip() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.clickable(.borderless))
                     .foregroundStyle(Theme.secondaryInk)

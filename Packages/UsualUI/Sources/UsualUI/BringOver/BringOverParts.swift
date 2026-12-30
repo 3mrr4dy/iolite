@@ -186,7 +186,7 @@ struct BringOverFileRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Button("Remove", systemImage: "xmark.circle.fill", action: remove)
+            Button("Remove", systemImage: "xmark.circle.fill") { remove() }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.clickable(.borderless))
                 .foregroundStyle(Theme.secondaryInk)

@@ -373,7 +373,7 @@ enum InlineLinkDisplay {
         #else
             let weight: UIImage.SymbolWeight = pull ? .semibold : .medium
             let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-            guard let image = UIImage(systemName: symbol, withConfiguration: configuration) else { return nil }
+            guard let image = Hugeicons.uiImage(symbol, configuration: configuration) else { return nil }
             let imageWidth = image.size.width
             let scale: CGFloat = 4
             let width = Int((image.size.width * scale).rounded(.up))

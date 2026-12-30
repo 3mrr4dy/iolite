@@ -140,7 +140,7 @@ struct DiagnosticsSection: View {
         #if os(macOS)
             Button(exporting ? "Exporting" : "Export", action: export).disabled(exporting)
         #else
-            Button(exporting ? "Exporting…" : "Export", systemImage: "square.and.arrow.up", action: export)
+            Button(exporting ? "Exporting…" : "Export", systemImage: "square.and.arrow.up") { export() }
                 .disabled(exporting)
         #endif
     }

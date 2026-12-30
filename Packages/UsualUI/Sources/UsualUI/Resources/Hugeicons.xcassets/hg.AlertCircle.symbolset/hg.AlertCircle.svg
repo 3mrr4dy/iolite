@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1449.04" x2="1449.04" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1550.96" x2="1550.96" y1="600.785" y2="720.121"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-S" transform="matrix(1 0 0 1 1500 696)">
+   <path d="M42.46 -35.23Q42.46 -17.64 30.03 -5.2Q17.59 7.23 -0 7.23Q-17.59 7.23 -30.03 -5.2Q-42.46 -17.64 -42.46 -35.23Q-42.46 -52.82 -30.03 -65.26Q-17.59 -77.69 -0 -77.69Q17.59 -77.69 30.03 -65.26Q42.46 -52.82 42.46 -35.23ZM36.54 -35.23Q36.54 -50.36 25.84 -61.07Q15.13 -71.77 -0 -71.77Q-15.13 -71.77 -25.84 -61.07Q-36.54 -50.36 -36.54 -35.23Q-36.54 -20.1 -25.84 -9.39Q-15.13 1.31 -0 1.31Q15.13 1.31 25.84 -9.39Q36.54 -20.1 36.54 -35.23ZM2.96 -51.03L2.96 -35.23Q2.96 -32.27 -0 -32.27Q-2.96 -32.27 -2.96 -35.23L-2.96 -51.03Q-2.96 -53.99 -0 -53.99Q2.96 -53.99 2.96 -51.03ZM3.95 -20.42Q3.95 -16.47 -0 -16.47Q-3.95 -16.47 -3.95 -20.42Q-3.95 -24.37 -0 -24.37Q3.95 -24.37 3.95 -20.42Z"/>
+  </g>
+ </g>
+</svg>

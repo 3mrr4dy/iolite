@@ -191,7 +191,7 @@ struct TableViewer: View {
     }
 
     @ViewBuilder var menu: some View {
-        Button("Copy Table", systemImage: "doc.on.doc", action: copy)
+        Button("Copy Table", systemImage: "doc.on.doc") { copy() }
         Button("Copy as CSV") { Clipboard.copy(shown.csv) }
         Button("Copy as Markdown") { Clipboard.copy(shown.markdown) }
         Divider()

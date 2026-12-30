@@ -373,7 +373,7 @@ struct MessageRow<Content: View>: View {
 
     @ViewBuilder private var readButton: some View {
         if canRead {
-            Button(readLabel, systemImage: isReading ? "stop.circle" : "speaker.wave.2", action: readAloud)
+            Button(readLabel, systemImage: isReading ? "stop.circle" : "speaker.wave.2") { readAloud() }
         }
     }
 
@@ -586,7 +586,7 @@ struct MessageRow<Content: View>: View {
             -> some View
         {
             switch menuItem {
-            case .copy: Button("Copy", systemImage: "doc.on.doc", action: copy)
+            case .copy: Button("Copy", systemImage: "doc.on.doc") { copy() }
             case .copyLink: copyLinkButton(actions)
             case .readAloud: readButton
             case .markUnread: markUnreadButton(actions)
@@ -671,7 +671,7 @@ struct MessageRow<Content: View>: View {
                 Divider()
             }
             Button("Reply", systemImage: "arrowshape.turn.up.left") { actions.reply(item) }
-            Button("Copy", systemImage: "doc.on.doc", action: copy)
+            Button("Copy", systemImage: "doc.on.doc") { copy() }
             copyLinkButton(actions)
             readButton
             markUnreadButton(actions)

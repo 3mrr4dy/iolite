@@ -240,7 +240,7 @@
         private var header: some View {
             HStack(spacing: 8) {
                 if let back {
-                    Button("Back", systemImage: "chevron.backward", action: back)
+                    Button("Back", systemImage: "chevron.backward") { back() }
                         .buttonStyle(DesktopIconButtonStyle(side: 30))
                         .tip("Back", hint: false)
                 }
@@ -425,7 +425,7 @@
                         Text(date, format: .dateTime.day().month().hour().minute()).desktopType(.caption).lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    Button("Copy", systemImage: isCopied ? "checkmark" : "square.on.square", action: copy)
+                    Button("Copy", systemImage: isCopied ? "checkmark" : "square.on.square") { copy() }
                         .buttonStyle(DesktopIconButtonStyle(side: 26))
                         .tip("Copy", hint: false)
                         .opacity(isHovered || isCopied ? 1 : 0)

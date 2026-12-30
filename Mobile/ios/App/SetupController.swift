@@ -1,4 +1,5 @@
 import UIKit
+import UsualUI
 
 enum PhonePalette {
     static let ink = UIColor(red: 24 / 255, green: 20 / 255, blue: 37 / 255, alpha: 1)
@@ -71,7 +72,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         style.cornerStyle = .capsule
         style.baseBackgroundColor = PhonePalette.lilac
         style.baseForegroundColor = PhonePalette.ink
-        style.image = UIImage(systemName: "arrow.forward")
+        style.image = Hugeicons.uiImage("arrow.forward")
         style.imagePlacement = .trailing
         style.imagePadding = 8
         connectButton.configuration = style
@@ -127,7 +128,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     private func welcomeMark() -> UIImageView {
         let art = current == nil ? UIImage(named: "IoLaunch") : nil
         let symbol = current == nil ? "bubble.left.and.bubble.right.fill" : "server.rack"
-        mark.image = art ?? UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 34))
+        mark.image = art ?? Hugeicons.uiImage(symbol, configuration: UIImage.SymbolConfiguration(pointSize: 34))
         mark.contentMode = art == nil ? .center : .scaleAspectFill
         mark.tintColor = PhonePalette.ink
         mark.backgroundColor = PhonePalette.lilac

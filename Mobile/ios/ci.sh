@@ -22,7 +22,7 @@ test -f "$app/PrivacyInfo.xcprivacy"
 test -f "$app/Assets.car"
 test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 26.0
 # The UI package's processed assets must travel with the app in both archives.
-for resource in ServiceMarks.json hermes-mark.png live-call.html live-wire.js; do
+for resource in Assets.car ServiceMarks.json hermes-mark.png live-call.html live-wire.js; do
   if [[ -z "$(find "$app" -path "*.bundle/$resource" -type f -size +0 -print -quit)" ]]; then
     echo "Missing UsualUI resource: $resource" >&2
     exit 1

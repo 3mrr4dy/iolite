@@ -158,7 +158,7 @@ extension EnvironmentValues {
                     return UIMenu(children: suggestedActions)
                 }
                 let add = UIAction(
-                    title: String(localized: "Reply"), image: UIImage(systemName: "arrowshape.turn.up.left")
+                    title: String(localized: "Reply"), image: Hugeicons.uiImage("arrowshape.turn.up.left")
                 ) { [reply, weak textView] _ in
                     textView?.selectedTextRange = nil
                     reply(words)

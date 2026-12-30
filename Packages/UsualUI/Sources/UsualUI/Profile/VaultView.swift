@@ -170,12 +170,12 @@ private struct VaultItemRow: View {
             }
             Spacer(minLength: 8)
             if let edit {
-                Button("Edit \(item.label)", systemImage: "pencil", action: edit)
+                Button("Edit \(item.label)", systemImage: "pencil") { edit() }
                     .rowIconButton()
                     .tip("Edit", hint: false)
             }
             if item.isRemovable {
-                Button("Remove \(item.label)", systemImage: "trash", role: .destructive, action: remove)
+                Button("Remove \(item.label)", systemImage: "trash", role: .destructive) { remove() }
                     .rowIconButton()
                     .tip("Remove", hint: false)
             } else {

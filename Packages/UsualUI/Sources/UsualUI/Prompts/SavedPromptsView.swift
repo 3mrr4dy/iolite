@@ -379,7 +379,7 @@
                 .accessibilityHint(Text(hint))
                 .accessibilityAddTraits(isHighlighted ? .isSelected : [])
                 if let edit {
-                    Button("Edit", systemImage: "pencil", action: edit)
+                    Button("Edit", systemImage: "pencil") { edit() }
                         .labelStyle(.iconOnly)
                         .buttonStyle(DesktopIconButtonStyle(side: 28))
                         // Always there for VoiceOver and the keyboard; drawn where you're looking.

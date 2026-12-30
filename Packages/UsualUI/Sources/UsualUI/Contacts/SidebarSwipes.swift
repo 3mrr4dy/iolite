@@ -34,7 +34,7 @@ import SwiftUI
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if let hide {
-                        Button("Hide", systemImage: "eye.slash", action: hide)
+                        Button("Hide", systemImage: "eye.slash") { hide() }
                             .tint(.gray)
                     }
                     if let chatSnoozing {
@@ -42,7 +42,7 @@ import SwiftUI
                             Button("Bring Back", systemImage: "sunrise") { chatSnoozing.wakeAnnounced(contact) }
                                 .tint(.indigo)
                         } else if !contact.isPinned {
-                            Button("Snooze", systemImage: "moon.zzz", action: snooze)
+                            Button("Snooze", systemImage: "moon.zzz") { snooze() }
                                 .tint(.indigo)
                         }
                     }

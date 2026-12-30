@@ -579,14 +579,14 @@ struct RoomMoreItems: View {
     var body: some View {
         #if os(macOS)
             if isReady {
-                Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+                Button("Find in Room", systemImage: "magnifyingglass") { finder.open() }
                     .testFrame("findInRoom")
                 Divider()
             }
             ChatLinkItems(chat: chat, divided: false)
         #else
             ChatLinkItems(chat: chat)
-            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+            Button("Find in Room", systemImage: "magnifyingglass") { finder.open() }
             Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
         #endif
     }

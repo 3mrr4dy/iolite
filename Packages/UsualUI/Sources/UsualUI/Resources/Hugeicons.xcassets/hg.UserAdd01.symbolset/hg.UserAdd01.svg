@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13;text-anchor:end;" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1452.98" x2="1452.98" y1="600.785" y2="720.121"/>
+  <line id="right-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1547.02" x2="1547.02" y1="600.785" y2="720.121"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-S" transform="matrix(1 0 0 1 1500 696)">
+   <path d="M14.82 -56.95Q14.82 -49.18 9.32 -43.69Q3.83 -38.19 -3.95 -38.19Q-11.72 -38.19 -17.21 -43.69Q-22.71 -49.18 -22.71 -56.95Q-22.71 -64.73 -17.21 -70.22Q-11.72 -75.72 -3.95 -75.72Q3.83 -75.72 9.32 -70.22Q14.82 -64.73 14.82 -56.95ZM8.89 -56.95Q8.89 -69.79 -3.95 -69.79Q-16.78 -69.79 -16.78 -56.95Q-16.78 -44.12 -3.95 -44.12Q8.89 -44.12 8.89 -56.95ZM-38.5 -1.88Q-37.57 -13.98 -28.88 -22.7Q-20.08 -31.52 -8.04 -32.11Q-6.07 -32.21 -4.03 -32.27Q-3.89 -32.27 -3.75 -32.26L0.18 -32Q4.67 -31.7 8.89 -30.21Q10.29 -29.72 10.74 -28.77Q11.19 -27.83 10.7 -26.43Q10.2 -25.04 9.26 -24.58Q8.32 -24.13 6.92 -24.62Q3.47 -25.84 -0.21 -26.09L-4 -26.34Q-5.91 -26.29 -7.75 -26.2Q-17.5 -25.72 -24.68 -18.52Q-31.83 -11.35 -32.59 -1.43Q-32.71 0.05 -33.5 0.73Q-34.3 1.41 -35.77 1.3Q-38.73 1.07 -38.5 -1.88ZM26.67 -21.4L26.67 -12.52L35.55 -12.52Q38.52 -12.52 38.52 -9.55Q38.52 -6.59 35.55 -6.59L26.67 -6.59L26.67 2.3Q26.67 5.26 23.7 5.26Q20.74 5.26 20.74 2.3L20.74 -6.59L11.85 -6.59Q8.89 -6.59 8.89 -9.55Q8.89 -12.52 11.85 -12.52L20.74 -12.52L20.74 -21.4Q20.74 -24.37 23.7 -24.37Q26.67 -24.37 26.67 -21.4Z"/>
+  </g>
+ </g>
+</svg>

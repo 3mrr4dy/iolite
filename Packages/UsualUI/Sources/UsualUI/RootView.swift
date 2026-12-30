@@ -319,7 +319,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
     #if os(iOS)
         /// Over the connect screen; signed in, Settings is the chat list's gear.
         private var settingsButton: some View {
-            Button("Settings", systemImage: "gearshape", action: showSettings)
+            Button("Settings", systemImage: "gearshape") { showSettings() }
                 .labelStyle(.iconOnly)
                 // It floats over the connect screen.
                 .buttonStyle(.clickable(.glass))
@@ -361,7 +361,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         Button("Try Again", systemImage: "arrow.clockwise") { model.reconnect() }
                     }
                     Button("Waiting on you", systemImage: "tray") { model.requestedWaiting = true }
-                    Button("Settings", systemImage: "gearshape", action: showSettings)
+                    Button("Settings", systemImage: "gearshape") { showSettings() }
                 }
             }
             .accessibilityLabel(Text("Settings"))
