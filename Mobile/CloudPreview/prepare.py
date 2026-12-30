@@ -24,6 +24,9 @@ sources = [
 host = Path(__file__).with_name("Preview.swift.in").read_text()
 sidebar = view("PhoneDrawer", "private var destinations:", 8)
 result = host.replace("// DESTINATIONS", sidebar).replace("// COMPONENTS", "\n\n".join(sources))
+# Cloud's SwiftUI subset lacks the system tab-bar trait. Keep it on Apple devices.
+trait = ".accessibilityAddTraits(.isTabBar)"
+result = result.replace(trait, f"#if !arch(wasm32)\n        {trait}\n        #endif")
 out = root / "build/CloudPreview/Iolite.swift"
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(result)
