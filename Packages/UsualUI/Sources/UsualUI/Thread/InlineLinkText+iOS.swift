@@ -168,6 +168,23 @@
         var inCell = false
         var size: CGFloat? = nil
         var highlight: FindHighlight? = nil
+        var body: some View {
+            if InlineLinkDisplay.needsRenderer(text) {
+                LinkedWords(text: text, ink: ink, mine: mine, inCell: inCell, size: size, highlight: highlight)
+            } else {
+                Text(highlight?.marked(text) ?? text)
+            }
+        }
+    }
+
+    /// Keep even the layout store and lookup state out of link-free paragraphs.
+    private struct LinkedWords: View {
+        let text: AttributedString
+        let ink: Color
+        let mine: Bool
+        let inCell: Bool
+        let size: CGFloat?
+        let highlight: FindHighlight?
         @Environment(\.messageTextSize) private var messageSize
         @Environment(\.colorScheme) private var scheme
         @Environment(\.openURL) private var openURL

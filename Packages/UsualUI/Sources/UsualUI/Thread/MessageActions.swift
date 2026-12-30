@@ -122,7 +122,6 @@ struct MessageRow<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.messageActions) private var actions
-    @Environment(\.selectText) private var selectText
     @Environment(\.chatContact) private var chatContact
     @Environment(\.playbackScope) private var playbackScope
     @Environment(\.conversationSight) private var sight
@@ -143,6 +142,7 @@ struct MessageRow<Content: View>: View {
         @Environment(\.windowZoom) private var zoom
     #endif
     #if os(iOS)
+        @Environment(\.selectText) private var selectText
         @State private var menuShown = false
         @State private var pressing = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -289,6 +289,9 @@ struct MessageRow<Content: View>: View {
         .task(id: detectionKey) {
             guard let key = detectionKey else { return }
             let items = await DetectedText.detect(key)
+            // Recording an empty result in every row caused a second pass through
+            // the transcript on opening. The detector already caches negative results.
+            guard !Task.isCancelled, !items.isEmpty else { return }
             let found = DetectedTextFound(text: key.text, items: items)
             if detected != found { detected = found }
         }
@@ -330,7 +333,8 @@ struct MessageRow<Content: View>: View {
     private var foundText: DetectedTextFound? {
         guard let key = detectionKey else { return nil }
         if let detected, detected.text == key.text { return detected }
-        return DetectedText.cached(key).map { DetectedTextFound(text: key.text, items: $0) }
+        guard let items = DetectedText.cached(key), !items.isEmpty else { return nil }
+        return DetectedTextFound(text: key.text, items: items)
     }
 
     /// The menu's actions, for VoiceOver.

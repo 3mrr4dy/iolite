@@ -44,7 +44,12 @@ struct ComposerLayout: Layout {
     /// Each subview's frame, in subview order, and the size they fill.
     private func frames(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
         let roles = subviews.map { $0[RoleKey.self] }
-        return frames(width: width, roles: roles, ideal: subviews.map { $0.sizeThatFits(.unspecified) }) {
+        // The text and fill are measured at their actual widths below. Asking for an
+        // unconstrained text size too lays out the entire draft again, even on a scroll.
+        let ideal = zip(roles, subviews).map { role, view in
+            role == .leading || role == .trailing ? view.sizeThatFits(.unspecified) : CGSize.zero
+        }
+        return frames(width: width, roles: roles, ideal: ideal) {
             role, proposedWidth in
             guard let index = roles.firstIndex(of: role) else { return .zero }
             return subviews[index].sizeThatFits(ProposedViewSize(width: proposedWidth, height: nil))

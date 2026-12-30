@@ -269,6 +269,7 @@ struct MarkdownView: View {
     @Environment(\.detectedText) private var detectedText
     @Environment(\.layoutDirection) private var layoutDirection
     #if os(iOS)
+        @Environment(\.replyFillsColumn) private var fillsColumn
         /// Find's words, marked as each block is styled. The Mac's text views mark their own.
         private var foundWords = FoundWords()
     #endif
@@ -303,7 +304,19 @@ struct MarkdownView: View {
             ForEach(parts) { part in
                 switch part.kind {
                 case .text(let text, let headed):
-                    replyText(text).padding(.top, headed ? 4 : 0)
+                    #if os(iOS)
+                        // A short paragraph has no spare width for native text alignment.
+                        // Give it the same edge as a wrapped reply, independent of UI language.
+                        let rtl = fillsColumn && TextDirection.startsRightToLeft(text)
+                        replyText(text)
+                            .frame(
+                                maxWidth: fillsColumn ? .infinity : nil,
+                                alignment: rtl == (layoutDirection == .rightToLeft) ? .leading : .trailing
+                            )
+                            .padding(.top, headed ? 4 : 0)
+                    #else
+                        replyText(text).padding(.top, headed ? 4 : 0)
+                    #endif
                 case .flow(let blocks, let headed):
                     #if os(macOS)
                         MessageText(content: .reply(blocks, size: messageSize)).padding(.top, headed ? 4 : 0)

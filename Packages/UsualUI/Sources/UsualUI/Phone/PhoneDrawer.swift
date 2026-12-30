@@ -54,8 +54,13 @@
             .softScrollEdges()
             .renamesSession($renaming, model: model)
             // As it opens, and while it's open once the gateway is back and when its Bots change.
-            .onChange(of: isOpen ? readable : [], initial: true) { _, bots in
-                if !bots.isEmpty { Task { await list.refresh() } }
+            .task(id: isOpen ? readable : []) {
+                guard isOpen, !readable.isEmpty else { return }
+                // A cached drawer can slide into place before merging fresh rows. If the
+                // user closes it in the meantime, skip the read altogether.
+                if list.hasLoaded { try? await Task.sleep(for: .milliseconds(360)) }
+                guard !Task.isCancelled else { return }
+                await Task { @MainActor in await list.refresh() }.value
             }
             .onChange(of: isOpen) { _, open in if !open { closeSearch() } }
             .onChange(of: focused) { _, now in if now { isSearching = true } }

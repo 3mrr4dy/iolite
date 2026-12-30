@@ -102,6 +102,12 @@ enum InlineLinkDisplay {
         return written
     }
 
+    /// Only links we rewrite need a custom renderer, touch view and VoiceOver overlay.
+    /// Detected dates and phone numbers already have native actions.
+    static func needsRenderer(_ text: AttributedString) -> Bool {
+        text.runs.contains { $0.link != nil && $0[DetectedTextAttribute.self] == nil }
+    }
+
     /// `text` with each web link rewritten as the Mac stores it. Mail, `usualbot://` and files keep
     /// their words, in `ink`, underlined.
     static func shown(

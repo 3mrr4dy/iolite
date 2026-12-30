@@ -86,7 +86,7 @@ struct ConversationScroll<Content: View>: View {
         @State private var questionTop: CGFloat?
         @State private var availableHeight: CGFloat = 0
         /// A message's words, shown to select part of.
-        @State private var selecting: SelectingText?
+        @State private var presenter = TextSelectionPresenter()
         /// A fold you opened, to bring into sight.
         @State private var foldReveal = FoldReveal()
         /// Whether this chat is the one on screen, as the Mac's `tracker.link.isShown` says.
@@ -309,15 +309,16 @@ struct ConversationScroll<Content: View>: View {
                 foldReveal.frame = nil
                 show(fold: frame)
             }
-            .environment(\.selectText) { selecting = SelectingText(text: $0, quote: $1) }
-            .sheet(item: $selecting) { SelectTextSheet(text: $0.text, quote: $0.quote) }
+            .environment(\.selectText, presenter)
+            .sheet(item: $presenter.selection) { SelectTextSheet(text: $0.text, quote: $0.quote) }
         }
 
         /// Pulled left, the conversation shows when each message was sent; flicked left, it opens
         /// the Bot's page or the room's details, as in Grok's app.
         private var timesSwipe: SidewaysPan {
             SidewaysPan(direction: .left) { x in
-                reveal.width = revealWidth
+                if !reveal.hasRevealedTimes { reveal.hasRevealedTimes = true }
+                if reveal.width != revealWidth { reveal.width = revealWidth }
                 reveal.offset = resisted(-x, limit: revealWidth)
             } ended: { x, velocity in
                 if velocity < -700, x < -24 { showDetails?() }

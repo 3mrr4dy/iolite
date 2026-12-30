@@ -37,13 +37,22 @@ enum SelectableText {
     }
 }
 
-extension EnvironmentValues {
-    /// Shows a message's words to select from, and what Reply does with a selection and what you
-    /// said to it; `nil` where there's nowhere to show them.
-    @Entry var selectText: ((String, @escaping (_ words: String, _ reply: String) -> Void) -> Void)?
-}
-
 #if os(iOS)
+    extension EnvironmentValues {
+        @Entry var selectText: TextSelectionPresenter?
+    }
+
+    /// A stable reference per conversation. A fresh action in the environment invalidated
+    /// every message each time the scroll controls changed.
+    @MainActor @Observable
+    final class TextSelectionPresenter {
+        var selection: SelectingText?
+
+        func callAsFunction(_ text: String, quote: @escaping (String, String) -> Void) {
+            selection = SelectingText(text: text, quote: quote)
+        }
+    }
+
     struct SelectingText: Identifiable {
         let id = UUID()
         let text: String

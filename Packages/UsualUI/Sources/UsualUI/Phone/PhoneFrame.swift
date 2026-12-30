@@ -130,6 +130,7 @@
                 .environment(
                     \.titleScrolled,
                     TitleScrolled { away in
+                        guard scrolled.contains(place) != away else { return }
                         withAnimation(.smooth(duration: 0.2)) {
                             if away { scrolled.insert(place) } else { scrolled.remove(place) }
                         }

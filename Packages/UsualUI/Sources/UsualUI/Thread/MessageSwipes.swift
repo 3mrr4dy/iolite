@@ -16,6 +16,10 @@ final class TimeReveal {
     /// Mac: the times are built, from a swipe's start until its spring back has ended. Rows read
     /// this, which changes twice a swipe, and only the times and your bubbles read `offset`.
     var isOpen = false
+    #if os(iOS)
+        /// Install the timestamps on first reveal and reuse them for subsequent swipes.
+        var hasRevealedTimes = false
+    #endif
     #if DEBUG
         /// Tests: where each time is laid out, by the message's date.
         @ObservationIgnored var probe: ((Date, CGRect) -> Void)?
@@ -60,7 +64,7 @@ final class TimeReveal {
         @Environment(TimeReveal.self) private var reveal: TimeReveal?
 
         var body: some View {
-            if let reveal {
+            if let reveal, reveal.hasRevealedTimes {
                 Text(DateLabels.time(of: date))
                     .scaledFont(size: 11.5)
                     .foregroundStyle(Theme.secondaryInk)

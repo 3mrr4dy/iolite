@@ -15,6 +15,22 @@ struct InlineLinkPhoneTests {
     private let longPage = "https://search-metrics.example.com/reports/weekly/latency"
     private let dashboard = "https://grafana.example.com/d/8f3a2c/search?from=now-7d"
 
+    @Test func plainAndDetectedRunsStayNativeUntilARealLinkArrives() {
+        var text = AttributedString("رسالة فيها Swift و 123")
+        text.inlinePresentationIntent = .stronglyEmphasized
+        #expect(!InlineLinkDisplay.needsRenderer(text))
+        var phone = AttributedString("123")
+        phone.link = URL(string: "tel:123")
+        phone[DetectedTextAttribute.self] = DetectedItem(text: "123", kind: .phone("123"))
+        text += phone
+        #expect(!InlineLinkDisplay.needsRenderer(text))
+        for address in [page, pull, "mailto:hello@example.com", "file:///tmp/test"] {
+            var linked = AttributedString("رابط")
+            linked.link = URL(string: address)
+            #expect(InlineLinkDisplay.needsRenderer(text + linked))
+        }
+    }
+
     @Test func chipsAreNotOfferedOnAnyPlatform() {
         let found = LinkPreviewRow.found(
             in: "See https://x.com/someone/status/1868000000000000001 and \(pull) today")
