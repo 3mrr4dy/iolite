@@ -128,7 +128,7 @@
                 .contentShape(Capsule())
                 // The system's own focus ring, where a button has no other, follows the disc.
                 .contentShape(.focusEffect, Capsule())
-                .onHover { isHovered = $0 }
+                .onPointer { isHovered = $0 }
         }
     }
 

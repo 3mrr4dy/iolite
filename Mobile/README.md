@@ -10,6 +10,8 @@ The server must be reachable from the phone over HTTPS, normally through the Tai
 
 ### iPhone
 
+On a supported iPhone, choose **Scan Code** and point it at **Settings → General → Connect Phone by QR** in iolite. The same code opens the web client in the system camera. It holds only the HTTPS origin of the private relay. Use the address field for other HTTPS hosts or when a camera isn’t available. Scanning does not transfer a session. Existing sign-in and server change checks still apply.
+
 Use a server with one authenticated Usual Bot gateway, Hermes password sign-in, cookie-based session checks, and the Hermes single-use WebSocket ticket endpoint on the same HTTPS origin. The phone reads the signed-in identity and the gateway list before loading its own local data. Messages use the Hermes socket. The gateway HTTP relay handles API requests including attachments. A server offering only an HTML login page cannot serve this client.
 
 When updating the earlier iPhone app in place, the app looks once for a matching secure WebKit sign-in cookie. Sign in again if that session has expired. Conversations saved on the server stay there. Finish or copy unsent web drafts before updating. The new app keeps its own drafts and offline cache per server and account.
@@ -63,3 +65,6 @@ node --test Mobile/android/tests/save.test.mjs
 - The server sets sign-in lifetimes. A session cookie may expire between launches.
 - The standalone builds do not register for APNs or FCM. Background notifications while the app is closed require additional signing and server configuration.
 - The app can't claim arbitrary private server domains. Links opened outside the app may go to the browser.
+
+
+The simulator workflow measures peak resident memory up to the first workspace marker. Later menu animations are captured separately. Each chat also starts once on a clean install. Select **stress** for seven rounds in a manual workflow run. A failed launch or timeout fails the job.

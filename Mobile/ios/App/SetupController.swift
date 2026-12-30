@@ -1,4 +1,8 @@
 import UIKit
+#if !targetEnvironment(macCatalyst)
+    import AVFoundation
+    import VisionKit
+#endif
 
 /// The setup's icons. `check.sh` type-checks this file without UsualUI, so the app hands it the
 /// package's Hugeicons (`RootController`).
@@ -43,13 +47,13 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
         }
 
-        let title = label(current == nil ? "Usual Bot" : "Change server", .largeTitle, color: .label)
+        let title = label(current == nil ? "iolite" : "Change server", .largeTitle, color: .label)
         let rounded = title.font.fontDescriptor.withDesign(.rounded) ?? title.font.fontDescriptor
         title.font = UIFont(descriptor: rounded.withSymbolicTraits(.traitBold) ?? rounded, size: 0)
         title.accessibilityTraits = .header
         let help = label(
             current == nil
-                ? "Turn on Tailscale and enter your private server address. You’ll sign in on your server."
+                ? "Turn on Tailscale to connect to your private server."
                 : "Keep Tailscale connected if you use a private server.",
             .body)
         let heading = UIStackView(arrangedSubviews: [welcomeMark(), title, help])
@@ -87,6 +91,23 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         connectButton.addAction(UIAction { [weak self] _ in self?.connect() }, for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [heading, form, connectButton])
+        #if !targetEnvironment(macCatalyst)
+            if DataScannerViewController.isSupported {
+                var scanStyle = UIButton.Configuration.tinted()
+                scanStyle.title = "Scan Code"
+                scanStyle.image = UIImage(systemName: "qrcode.viewfinder")
+                scanStyle.imagePadding = 8
+                scanStyle.baseForegroundColor = PhonePalette.accent
+                scanStyle.cornerStyle = .capsule
+                let scan = UIButton(configuration: scanStyle, primaryAction: UIAction { [weak self] _ in
+                    self?.scanCode()
+                })
+                scan.heightAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
+                stack.insertArrangedSubview(scan, at: 1)
+                stack.insertArrangedSubview(label("On your Mac, open Settings → General → Connect Phone by QR.", .footnote), at: 2)
+                stack.setCustomSpacing(8, after: scan)
+            }
+        #endif
         stack.axis = .vertical
         stack.spacing = 20
         stack.setCustomSpacing(30, after: heading)
@@ -291,3 +312,74 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         return label
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+    extension SetupController: DataScannerViewControllerDelegate {
+        private func scanCode() {
+            field.resignFirstResponder()
+            Task { [weak self] in
+                let allowed = await AVCaptureDevice.requestAccess(for: .video)
+                guard let self, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
+                guard allowed && DataScannerViewController.isAvailable else {
+                    return cameraProblem(denied: AVCaptureDevice.authorizationStatus(for: .video) == .denied)
+                }
+                let scanner = DataScannerViewController(
+                    recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced,
+                    isHighFrameRateTrackingEnabled: false, isHighlightingEnabled: true)
+                scanner.delegate = self
+                scanner.title = "Scan Code"
+                scanner.navigationItem.leftBarButtonItem = UIBarButtonItem(
+                    systemItem: .cancel, primaryAction: UIAction { [weak scanner] _ in
+                        scanner?.delegate = nil
+                        scanner?.stopScanning()
+                        scanner?.dismiss(animated: true)
+                    })
+                let navigation = UINavigationController(rootViewController: scanner)
+                navigation.modalPresentationStyle = .fullScreen
+                present(navigation, animated: true) { [weak self, weak scanner] in
+                    do { try scanner?.startScanning() }
+                    catch { scanner?.dismiss(animated: true) { self?.cameraProblem(denied: false) } }
+                }
+            }
+        }
+
+        private func cameraProblem(denied: Bool) {
+            let alert = UIAlertController(
+                title: "Camera unavailable",
+                message: denied ? "Allow camera access in Settings or type your server address." : "Try again or type your server address.",
+                preferredStyle: .alert)
+            if denied {
+                alert.addAction(UIAlertAction(title: "Open Settings", style: .default) { _ in
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                })
+            }
+            alert.addAction(UIAlertAction(title: "Close", style: .cancel))
+            present(alert, animated: true)
+        }
+
+        func dataScanner(
+            _ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]
+        ) {
+            guard scanner.delegate != nil else { return }
+            for case .barcode(let code) in addedItems {
+                guard let text = code.payloadStringValue, let address = ServerAddress.scanned(text) else {
+                    scanner.navigationItem.prompt = "Use the code from Connect Phone by QR."
+                    continue
+                }
+                scanner.delegate = nil
+                scanner.stopScanning()
+                scanner.dismiss(animated: true) { [weak self] in
+                    self?.field.text = address.origin
+                    self?.edited()
+                    self?.connect()
+                }
+                return
+            }
+        }
+
+        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            scanner.delegate = nil
+            scanner.dismiss(animated: true) { [weak self] in self?.cameraProblem(denied: false) }
+        }
+    }
+#endif

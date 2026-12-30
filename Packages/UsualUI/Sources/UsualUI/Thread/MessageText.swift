@@ -153,7 +153,7 @@
                         .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
                 }
                 .contentShape(Capsule())
-                .onHover { isOver = $0 }
+                .onPointer { isOver = $0 }
                 .animation(.easeOut(duration: 0.15), value: light)
         }
     }

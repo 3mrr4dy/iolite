@@ -100,4 +100,12 @@
             }
         }
     }
+#else
+    import SwiftUI
+
+    extension View {
+        func onPointer(_ changed: @escaping (Bool) -> Void) -> some View {
+            onHover(perform: changed)
+        }
+    }
 #endif

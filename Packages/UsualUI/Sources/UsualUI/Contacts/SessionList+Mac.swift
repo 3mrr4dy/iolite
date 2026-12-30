@@ -56,7 +56,7 @@
             .overlay {
                 if focused == sessions { Circle().strokeBorder(DesktopTokens.newLine.opacity(0.7), lineWidth: 2) }
             }
-            .systemTip(tip)
+            .tip(tip)
             .accessibilityAddTraits(isOn ? .isSelected : [])
         }
     }
@@ -332,7 +332,7 @@
                 .contentShape(Capsule())
             }
             .buttonStyle(.clickable)
-            .systemTip("New Session")
+            .tip("New Session")
             .accessibilityLabel(Text("New Session"))
         }
     }

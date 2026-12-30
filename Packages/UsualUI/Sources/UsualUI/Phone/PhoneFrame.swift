@@ -29,7 +29,7 @@
 
         /// What the pushed page shows while it leaves.
         @State private var last: Contact.ID?
-        @State private var showsRoutines = false
+        @State private var visited: Set<PhoneTab> = []
         @State private var adding: Contact.ID?
         @State private var isKeyboardUp = false
 
@@ -65,7 +65,7 @@
                 try? await Task.sleep(for: .seconds(0.6))
                 if !Task.isCancelled { tab = SessionRef.isSession(opened) ? .home : .bots }
             }
-            .onChange(of: tab, initial: true) { if tab == .routines { showsRoutines = true } }
+            .onChange(of: tab, initial: true) { visited.insert(tab) }
             // Changes on the gateway are read while the sessions, or one of them, are on screen.
             .onChange(of: isDrawerOpen || isSession, initial: true) { _, shows in model.sessions.isShown = shows }
             .onDisappear { model.sessions.isShown = false }
@@ -79,18 +79,20 @@
 
         // MARK: - The tabs
 
-        /// All three stay as you left them; Routines from its first visit.
+        /// Mount each tab on its first visit, then keep its draft and scroll position.
         private var tabs: some View {
             ZStack {
-                if let contact = model.sessionContact(for: SessionRef.newID) {
+                if tab == .home || visited.contains(.home), let contact = model.sessionContact(for: SessionRef.newID) {
                     page(.home) {
                         PhoneHome(
                             model: model, contact: contact, thread: model.thread(for: contact),
                             isActive: tab == .home && opened == nil, focusAsks: focusAsks, open: open)
                     }
                 }
-                page(.bots) { bots.safeAreaPadding(.bottom, PhoneTabBar.room) }
-                if showsRoutines {
+                if tab == .bots || visited.contains(.bots) {
+                    page(.bots) { bots.safeAreaPadding(.bottom, PhoneTabBar.room) }
+                }
+                if tab == .routines || visited.contains(.routines) {
                     page(.routines) {
                         PhoneRoutines(model: model, isActive: tab == .routines && opened == nil, adding: $adding)
                             .safeAreaPadding(.bottom, PhoneTabBar.room)

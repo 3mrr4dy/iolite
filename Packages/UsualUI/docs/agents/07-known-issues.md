@@ -919,3 +919,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 - **`aZoomInAFarJumpsWindowReachesItsRowsAndTheLotsBelow` once found a row one line taller in the window laid out fresh at the zoom than in the scrolled one, and it isn't explained.** It hasn't been reproduced locally, under main-thread or CPU load. The comparisons wait for each window's layout to stop changing (`settled()`), not for a fixed time.
 - **A wait's limit is its test's `.timeLimit`, not the suite's.** A regression that stalls every wait would cost a serialized suite one limit per test, past the CI job's 45 minutes; `poll` fails a file's later waits at once after one has hung.
 - **On iPhone a room's take draws its bars without `DictationBar.stopShift`'s room** (`MessageBox.fill(shifted:)`): a room has no `+`, so its row takes the other branch, and its bars end 6 pt nearer Stop than a chat's. Kept as `main` drew it when the Mac's one-line take shared the code (December 2026); worth making the same once someone looks at a room's bar on a phone.
+
+
+### iPhone cold start and media
+
+PhoneFrame retains visited tabs. An incoming Bot request can select its tab before the first Home editor is constructed. PhoneShell keeps the drawer after the first opening. The transcript uses a non-lazy stack, so mounting a picture row does not imply it is visible. In the iOS transcript only, start the picture task on first visibility. A text-only chat switch can call MediaPlayback.stop(in:) before any playback, so leave AVPlayer creation lazy. Samples on iOS 27.3 showed both older image decodes and initial audio setup during chat launch. Debug startup still varies under load. The workspace readiness marker precedes some demo transitions.
+
+In AppKit interaction tests, queue the mouse-up event before dispatching mouse-down to a tracking NSButton. Its nested event loop can otherwise block the test process inside NSControlTrackMouse.

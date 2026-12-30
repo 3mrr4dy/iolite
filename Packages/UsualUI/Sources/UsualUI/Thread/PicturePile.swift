@@ -133,7 +133,7 @@ struct PicturePile: View {
             // Each card's load is keyed by that picture, so adding one does not restart the rest.
             ForEach(pictures.prefix(Self.cardsDrawn(count: pictures.count)), id: \.key) { picture in
                 Color.clear
-                    .task(id: picture.key) { await load(picture) }
+                    .pictureTask(id: picture.key) { await load(picture) }
                     .accessibilityHidden(true)
             }
         }

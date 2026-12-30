@@ -11,7 +11,7 @@ struct ServerAddress: Equatable {
             case .empty: "Enter your server’s address."
             case .insecure: "Use an https address. Plain http isn’t private."
             case .extra: "Enter only the server’s address, without a path, sign-in or other details."
-            case .invalid: "Check the address. It looks like https://usual-bot.your-tailnet.ts.net."
+            case .invalid: "Check the address. It looks like https://iolite.your-tailnet.ts.net."
             }
         }
     }
@@ -21,6 +21,15 @@ struct ServerAddress: Equatable {
     let origin: String
     /// `<host>.<tailnet>.ts.net`. Any other name needs the owner to confirm it's theirs.
     let isTailnet: Bool
+
+    /// Settings shows the private web origin alone. Never pass a gateway setup
+    /// link, an arbitrary camera URL or a sign-in token to the relay.
+    static func scanned(_ text: String) -> Self? {
+        guard text.utf8.count <= 261, let address = try? Self(text), address.isTailnet,
+            address.origin == text, !text.dropFirst(8).contains(":")
+        else { return nil }
+        return address
+    }
 
     init(_ typed: String) throws(Problem) {
         var text = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

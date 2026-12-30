@@ -256,7 +256,7 @@ private struct QueuedMessageRow: View {
         }
         #if os(macOS)
             .contentShape(Rectangle())
-            .onHover { isHovered = $0 }
+            .onPointer { isHovered = $0 }
         #endif
     }
 

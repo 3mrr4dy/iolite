@@ -89,7 +89,9 @@ struct TrayTimer: View {
             // The first that fits the width offered: whole, else the digits alone.
             ViewThatFits(in: .horizontal) {
                 capsule(text, seconds: seconds, room: String(localized: "Connecting…"))
-                capsule(text, seconds: seconds, room: CallClock.text(seconds ?? 0))
+                // Even at zero opacity the full connecting label would force this
+                // fallback to its ideal width. Reserve only the digits' width.
+                capsule(showing == .connecting && seconds == nil ? "" : text, seconds: seconds, room: CallClock.text(seconds ?? 0))
                     .opacity(text == CallClock.text(seconds ?? 0) || showing == .failed ? 1 : 0)
             }
             .accessibilityElement(children: .ignore)

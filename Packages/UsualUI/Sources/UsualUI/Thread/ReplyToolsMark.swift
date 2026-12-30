@@ -45,7 +45,7 @@ struct ReplyToolsMark: View {
             .padding(.horizontal, -12)
             .padding(.vertical, -13)
         #endif
-        .onHover { isHovering = $0 }
+        .onPointer { isHovering = $0 }
         .tip(tools.label, hint: false)
         .accessibilityLabel(Text(verbatim: tools.label))
         .accessibilityHint(Text("Shows the tools used"))

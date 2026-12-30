@@ -669,6 +669,7 @@ struct ContactsSplitView<Footer: View>: View {
                 let id = currentID(requested)
                 #if os(iOS)
                     // A notification for a Bot that isn't listed leaves the Chats list showing.
+                    if isPhone && !SessionRef.isSession(id) && selection == nil { phoneTab = .bots }
                     if (contacts + hiddenBots).contains(where: { $0.id == id }) || chatContact(id) != nil {
                         selection = id
                     } else {
@@ -907,9 +908,14 @@ struct ContactsSplitView<Footer: View>: View {
         private var isPhone: Bool { sizeClass == .compact }
 
         private func phoneFrame(_ model: AppModel) -> some View {
-            PhoneFrame(
+            // The request is consumed by onChange after the first body. Start on its
+            // destination tab so we don't construct a throwaway Home editor on launch.
+            let initialBot = selection == nil && requested.map { id in
+                !SessionRef.isSession(id) && chatContact(currentID(id)) != nil
+            } == true
+            return PhoneFrame(
                 model: model, opened: selection == SessionRef.newID ? nil : selection, coversChat: showsProfile,
-                tab: Binding(get: { phoneTab }, set: showTab), isDrawerOpen: $showsDrawer, focusAsks: composeAsks,
+                tab: Binding(get: { initialBot ? .bots : phoneTab }, set: showTab), isDrawerOpen: $showsDrawer, focusAsks: composeAsks,
                 linkNote: listLinkNote, query: $query, search: search, settings: settings, open: openFromPhone,
                 openMessage: { hit in
                     showsDrawer = false
@@ -966,7 +972,7 @@ struct ContactsSplitView<Footer: View>: View {
             guard sessions != nil, isPhone else { return }
             if selected == SessionRef.newID {
                 phoneTab = .home
-            } else if selected == nil, phoneTab == .home {
+            } else if selected == nil, phoneTab == .home, requested == nil {
                 selection = SessionRef.newID
             }
         }
@@ -1582,7 +1588,7 @@ struct ContactsSplitView<Footer: View>: View {
         }
         #if os(macOS)
             .menuIndicator(.hidden)
-            .systemTip("Filter")
+            .tip("Filter")
         #endif
         .accessibilityLabel(Text("Filter"))
         .accessibilityValue(unreadOnly ? Text("Unread only") : Text("All chats"))

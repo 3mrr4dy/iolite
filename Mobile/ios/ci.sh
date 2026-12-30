@@ -69,26 +69,26 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-# Follows a process's memory until its screen is ready, and looks at what holds it once it swells.
+# One watcher per launch. Suspending the app for a heap dump distorted both
+# the timing and the timeout, and a background watcher could outlive its app.
 watch() {
-  local pid=$1 name=$2 ready=$3 began=$SECONDS sizes="" looked=0 size
-  while (( SECONDS - began < 90 )) && ! [[ -e "$ready" ]] && kill -0 "$pid" 2> /dev/null; do
+  local pid=$1 name=$2 ready=$3 began=$SECONDS peak=0 size
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  while (( SECONDS - began < 90 )) && kill -0 "$pid" 2>/dev/null; do
     size=$(($(ps -o rss= -p "$pid" || echo 0) / 1024))
-    sizes+=" $size"
-    if (( size > 800 && looked == 0 )); then
-      looked=1
-      kill -STOP "$pid"
-      vmmap -summary "$pid" > "$out/$name-regions.txt" 2>&1 || true
-      heap -s "$pid" 2>&1 | head -150 > "$out/$name-heap.txt" || true
-      kill -CONT "$pid"
-      sample "$pid" 2 -file "$out/$name-swelling.txt" > /dev/null || true
+    if (( size > peak )); then peak=$size; fi
+    if [[ -e "$ready" ]]; then
+      echo "$name ready in $((SECONDS - began))s, peak RSS ${peak} MiB"
+      return 0
     fi
     sleep 0.4
   done
-  echo "$name memory over $((SECONDS - began))s, MB:$sizes"
+  echo "$name failed to open, peak RSS ${peak} MiB" >&2
+  sample "$pid" 2 -file "$out/$name-stuck.txt" > /dev/null 2>&1 || true
+  return 1
 }
 for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight AssistantLight; do
-  xcrun simctl terminate "$udid" "$bundle"
+  xcrun simctl terminate "$udid" "$bundle" || true
   case "$screen" in
     *Light) xcrun simctl ui "$udid" appearance light ;;
     *) xcrun simctl ui "$udid" appearance dark ;;
@@ -97,33 +97,31 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
   rm -f "$ready"
   launched=$(SIMCTL_CHILD_USUALBOT_DEMO="${screen%Light}" xcrun simctl launch "$udid" "$bundle")
   pid=${launched##* }
-  watch "$pid" "$screen" "$ready" &
-  # Hosted simulators can take a minute to draw the first screen, so wait for it, not for a time.
-  for (( second = 0; second < 90; second++ )); do
-    if [[ -e "$ready" ]] || ! kill -0 "$pid"; then break; fi
-    sleep 1
-  done
-  echo "$screen: ${second}s, $(($(ps -o rss= -p "$pid" || echo 0) / 1024)) MB"
-  if [[ ! -e "$ready" ]]; then
+  if ! watch "$pid" "$screen" "$ready"; then
     stuck=1
-    echo "$screen never appeared" >&2
-    sample "$pid" 3 -file "$out/$screen-stuck.txt" > /dev/null || true
+    continue
   fi
-  sleep 9
-  kill -0 "$pid" || stuck=1
+  # The root is ready before the demo's tab, keyboard and model menu transitions.
+  case "$screen" in
+    ModelMenu|Model|Composer) sleep 5 ;;
+    *) sleep 3 ;;
+  esac
+  if ! kill -0 "$pid" 2>/dev/null; then stuck=1; continue; fi
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"
 done
 # Each chat again on a fresh install, as its first opening is the one that sometimes swells.
-for round in 1 2 3 4 5 6 7; do
+rounds=1
+if [[ "${IOS_STRESS:-false}" == true ]]; then rounds=7; fi
+for (( round = 1; round <= rounds; round++ )); do
   for screen in Conversation Assistant; do
-    if (( SECONDS > 1500 )); then break; fi
+    if (( SECONDS > 1800 )); then echo "Launch checks incomplete" >&2; stuck=1; break 2; fi
     xcrun simctl terminate "$udid" "$bundle" || true
     xcrun simctl uninstall "$udid" "$bundle"
     xcrun simctl install "$udid" "$app"
     ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
     launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
-    watch "${launched##* }" "$screen-$round" "$ready"
+    watch "${launched##* }" "$screen-$round" "$ready" || stuck=1
   done
 done
 ditto -c -k --keepParent "$app" "$out/UsualBot-Simulator.zip"

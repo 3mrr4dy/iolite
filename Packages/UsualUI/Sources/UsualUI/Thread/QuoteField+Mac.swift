@@ -377,7 +377,7 @@
                 .background(Theme.ink.opacity(tint), in: Capsule())
                 .overlay { Capsule().strokeBorder(Theme.ink.opacity(isOpen ? 0.14 : 0), lineWidth: 1) }
                 .contentShape(Capsule())
-                .onHover { isOver = $0 }
+                .onPointer { isOver = $0 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: tint)
         }
     }

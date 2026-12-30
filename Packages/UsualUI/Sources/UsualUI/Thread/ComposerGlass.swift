@@ -124,7 +124,7 @@ extension View {
                     shape.strokeBorder(Theme.ink.opacity(focused ? 0.09 : isOver ? 0.05 : 0), lineWidth: 1)
                         .animation(DesktopControls.fade(reduceMotion), value: isOver)
                 }
-                .onHover { isOver = $0 }
+                .onPointer { isOver = $0 }
         }
     }
 #endif

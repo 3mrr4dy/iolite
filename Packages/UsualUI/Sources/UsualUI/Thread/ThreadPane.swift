@@ -960,7 +960,7 @@ struct NamePill: View {
                 // Solid, so the words passing under it don't show through.
                 .background { if !isTitle { MacNameCapsule(isHovered: isHovered) } }
                 .contentShape(Capsule())
-                .onHover { isHovered = $0 }
+                .onPointer { isHovered = $0 }
             #else
                 .contentShape(Capsule())
                 // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name

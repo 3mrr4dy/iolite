@@ -40,7 +40,7 @@
             }
             .buttonStyle(.clickable)
             .disabled(unavailable != nil)
-            .onHover { isHovered = $0 }
+            .onPointer { isHovered = $0 }
             .modelListPopover(
                 isPresented: $isOpen, thread: thread, agentName: agentName, edge: .top, alignment: .trailing
             )
@@ -100,7 +100,7 @@
             }
             .buttonStyle(.clickable)
             .keepsWindowStill()
-            .onHover { isHovered = $0 }
+            .onPointer { isHovered = $0 }
             .desktopPopover(isPresented: $isOpen, alignment: .trailing) { controls }
             .modelPickingAlerts(picking, thread: thread)
             .onChange(of: asks) { if asks { isOpen = false } }

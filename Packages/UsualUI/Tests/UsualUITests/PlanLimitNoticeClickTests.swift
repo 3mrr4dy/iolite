@@ -52,12 +52,20 @@
         /// A click at `x`, halfway down the strip.
         private func click(x: CGFloat, height: CGFloat, in window: NSWindow, host: NSView) {
             let point = host.convert(CGPoint(x: x, y: height / 2), to: nil)
-            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-                let event = NSEvent.mouseEvent(
+            func event(_ type: NSEvent.EventType) -> NSEvent {
+                NSEvent.mouseEvent(
                     with: type, location: point, modifierFlags: [],
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
-                window.sendEvent(event)
+            }
+            // AppKit buttons wait for mouseUp inside sendEvent(mouseDown:).
+            // SwiftUI gestures can instead return before the release is consumed.
+            let up = event(.leftMouseUp)
+            NSApplication.shared.postEvent(up, atStart: true)
+            window.sendEvent(event(.leftMouseDown))
+            if window.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false) === up {
+                _ = window.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true)
+                window.sendEvent(up)
             }
         }
 

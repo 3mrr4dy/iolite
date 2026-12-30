@@ -28,9 +28,9 @@
             return host.fittingSize.height
         }
 
-        /// 6 + six 34 pt rows + two 13 pt bands + 6.
+        /// The status row plus six commands (including Apps), two separators and padding.
         @Test func aNameThatFitsBesideItsStateKeepsOneRow() throws {
-            let expected: CGFloat = 6 + 6 * 34 + 2 * 13 + 6
+            let expected: CGFloat = 6 + 7 * 34 + 2 * 13 + 6
             #expect(try height(name: "home.lan") == expected)
         }
 

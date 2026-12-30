@@ -38,6 +38,7 @@
         /// The finger's way since it came down, in the reading direction.
         @State private var drag: CGFloat = 0
         @State private var isDragging = false
+        @State private var hasOpened = false
         @Environment(\.layoutDirection) private var direction
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.colorScheme) private var colorScheme
@@ -71,18 +72,26 @@
             .animation(isDragging ? nil : .smooth(duration: reduceMotion ? 0.12 : 0.34), value: isOpen)
             .accessibilityAction(.escape) { if isOpen { set(false) } }
             .onChange(of: isOpen) { _, open in
-                if open { Self.dismissKeyboard() }
+                if open {
+                    hasOpened = true
+                    Self.dismissKeyboard()
+                }
             }
         }
 
         private func sides(offset: CGFloat, share: CGFloat, insets: EdgeInsets) -> some View {
             ZStack(alignment: .leading) {
                 Theme.window.ignoresSafeArea()
-                drawer()
-                    .frame(width: Self.width - 6)
-                    .opacity(0.4 + 0.6 * share)
-                    .accessibilityHidden(!isOpen)
-                    .allowsHitTesting(isOpen)
+                // Keep the session list off the launch path, but show it from the
+                // first pixel of a swipe and preserve it on later visits.
+                if hasOpened || isOpen || offset > 0 {
+                    drawer()
+                        .frame(width: Self.width - 6)
+                        .opacity(0.4 + 0.6 * share)
+                        .accessibilityHidden(!isOpen)
+                        .allowsHitTesting(isOpen)
+                        .transition(.identity)
+                }
                 page()
                     .allowsHitTesting(!isOpen)
                     .accessibilityHidden(isOpen)

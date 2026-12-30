@@ -132,7 +132,8 @@
             #expect(abs(row[2].minX - row[1].maxX - 4) < 0.5, "\(row)")
             #expect(abs(row[3].minX - row[2].maxX - 8) < 0.5, "\(row)")
             #expect(abs(row[4].minX - row[3].maxX - 6) < 0.5, "\(row)")
-            #expect(row[2].width == 68 && row[2].height == 20, "\(row[2])")
+            // DictationStatus scales the waveform from the Mac's 28 pt buttons.
+            #expect(row[2].width == 56 && row[2].height == 17, "\(row[2])")
         }
 
         /// Words past one line grow the box as typing does: the words above, the row below, the bars

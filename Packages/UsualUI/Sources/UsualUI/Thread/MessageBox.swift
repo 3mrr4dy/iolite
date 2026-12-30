@@ -198,7 +198,9 @@ struct MessageBox: View {
         #if os(iOS)
             Theme.zoomed(open ? Self.inset + 2 : Self.inset, for: dynamicTypeSize)
         #else
-            Theme.zoomed(Self.inset, for: dynamicTypeSize)
+            // Round the whole row once. Rounding the two insets independently
+            // moves the baseline by a point at 90% and 110% zoom.
+            (Theme.zoomed(Self.macButtonSize + 2 * Self.inset, for: dynamicTypeSize) - buttonSize) / 2
         #endif
     }
 

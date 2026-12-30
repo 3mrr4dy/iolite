@@ -2,6 +2,11 @@ name: Usual Bot Mobile for iPhone
 
 on:
   workflow_dispatch:
+    inputs:
+      stress:
+        description: Repeat both chat launches on seven fresh installs
+        type: boolean
+        default: false
   push:
     branches: [main, ios-mobile]
     paths:
@@ -51,6 +56,7 @@ jobs:
       - name: Build, and launch in the simulator's job
         env:
           TARGET: ${{ matrix.target }}
+          IOS_STRESS: ${{ inputs.stress }}
         run: bash Mobile/ios/ci.sh "$TARGET"
       - name: Save the unsigned package, or the simulator app and its screenshots
         if: ${{ !cancelled() }}

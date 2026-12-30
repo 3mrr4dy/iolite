@@ -360,7 +360,7 @@
         @ViewBuilder private func tools(_ info: SessionToolSummary) -> some View {
             if !info.toolsets.isEmpty {
                 Section {
-                    ForEach(info.toolsets, id: \.self) { Text(verbatim: Self.label($0)).help($0) }
+                    ForEach(info.toolsets, id: \.self) { Text(verbatim: Self.label($0)).tip($0) }
                 } header: {
                     Text("Toolsets")
                 } footer: {

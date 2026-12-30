@@ -240,6 +240,7 @@ struct ConversationScroll<Content: View>: View {
             following(
                 ScrollView {
                     messages
+                        .environment(\.loadVisiblePicturesOnly, true)
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
                         .environment(\.newLineReport, NewLineReport(generation: lineLoads) { lineLaidOut(at: $0) })

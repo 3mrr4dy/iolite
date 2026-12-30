@@ -25,13 +25,16 @@ final class MediaPlayback {
     @ObservationIgnored var willPlay: () -> Void = {}
     @ObservationIgnored var left: (String) -> Void = { _ in }
 
-    @ObservationIgnored let player = AVPlayer()
+    // A chat switch calls stop(in:) even on a text-only cold start. AVPlayer
+    // negotiates an audio session synchronously, so wait for the first user of it.
+    @ObservationIgnored private(set) lazy var player = makePlayer()
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var itemObservation: NSKeyValueObservation?
     @ObservationIgnored private var endObserver: (any NSObjectProtocol)?
 
-    init() {
+    private func makePlayer() -> AVPlayer {
+        let player = AVPlayer()
         player.actionAtItemEnd = .pause
         // Formed in a nonisolated context: these run on framework queues (see known issues).
         timeObserver = player.addPeriodicTimeObserver(
@@ -50,6 +53,7 @@ final class MediaPlayback {
                 MainActor.assumeIsolated { self?.stop() }
             }
         #endif
+        return player
     }
 
     func isCurrent(_ key: String) -> Bool { self.key == key }

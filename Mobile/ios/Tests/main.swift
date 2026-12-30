@@ -2,6 +2,13 @@ import Foundation
 
 let rules = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let server = try ServerAddress("https://bot.example.ts.net")
+precondition(ServerAddress.scanned(server.origin) == server)
+for invalid in ["http://bot.example.ts.net", "bot.example.ts.net", "https://example.com",
+                "https://user@bot.example.ts.net", "usualbot://setup?address=foo",
+                server.origin + "/api", server.origin + "?token=test", server.origin + ":8443"] {
+    precondition(ServerAddress.scanned(invalid) == nil)
+}
+print("Verified private QR origins and rejected unrelated codes.")
 var ran = 0
 var failed = 0
 for line in rules.split(separator: "\n") where !line.hasPrefix("#") {
