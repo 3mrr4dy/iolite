@@ -2,16 +2,19 @@ import Foundation
 import HermesKit
 
 /// One kind of tool a turn used, in words, for the Simple view: "Searched the web", and how often.
-/// It reads a step's name and state only. What a tool was given and what came of it can hold paths,
-/// commands and secrets, so those stay in the Advanced view. The web's `usedTools.ts` says the same.
+/// It reads a step's name and state, and which of a fixed list of things a Mac app call did. Anything else
+/// a tool was given and what came of it can hold paths, commands and secrets, so those stay in the
+/// Advanced view. The web's `usedTools.ts` says the same.
 struct UsedTool: Equatable, Identifiable {
-    /// One thing a service was asked to do: "Search site catalog".
+    /// One thing a service or an app on the Mac was asked to do: "Search site catalog".
     struct Action: Equatable, Identifiable {
         let label: String
         var count = 0
         var failed = 0
+        /// Its place in the list: a Mac can be asked the same thing again after another.
+        var place = 0
 
-        var id: String { label }
+        var id: String { "\(place)-\(label)" }
         /// It reads the same whether it worked or not, so it always says when it didn't.
         var note: String? {
             guard failed == count else { return UsedTool.note(count: count, failed: failed) }
@@ -66,7 +69,9 @@ struct UsedTool: Equatable, Identifiable {
             ? String(localized: "\(failed) of \(count) didn’t work") : String(localized: "\(count) times")
     }
 
-    /// Each kind once, in the order they were first used. Without reasoning that comes as a tool
+    /// Each kind once, in the order they were first used. The Mac's app and window calls are one kind,
+    /// whose actions stay in the order they came: opening an app, reading its window and pressing a key
+    /// make sense only as a sequence. Without reasoning that comes as a tool
     /// call, and without the search for a tool once one was used. `watched` is what this device saw
     /// of the turn, which history loaded since doesn't say.
     static func all(
@@ -81,12 +86,12 @@ struct UsedTool: Equatable, Identifiable {
             var running: ToolStep?
             var seconds: TimeInterval? = 0
         }
-        let named = steps.filter { !isReasoning($0.name) }.map { (name: Name($0.name), step: $0) }
+        let named = steps.filter { !isReasoning($0.name) }.map { (name: Name($0), step: $0) }
         let used = named.filter { !$0.name.isDiscovery }
         var kinds: [Calls] = []
         for (name, step) in (used.isEmpty ? named : used) {
             let failed = step.state == .failed || (step.state == .done && seen[step.id]?.failed == true)
-            let index = kinds.firstIndex { $0.name.did == name.did } ?? kinds.endIndex
+            let index = kinds.firstIndex { $0.name.kind == name.kind } ?? kinds.endIndex
             if index == kinds.endIndex { kinds.append(Calls(name: name)) }
             kinds[index].count += 1
             if failed { kinds[index].failed += 1 }
@@ -98,18 +103,22 @@ struct UsedTool: Equatable, Identifiable {
                 kinds[index].seconds = nil
             }
             guard let action = name.action else { continue }
-            let asked = kinds[index].actions.firstIndex { $0.label == action } ?? kinds[index].actions.endIndex
-            if asked == kinds[index].actions.endIndex { kinds[index].actions.append(Action(label: action)) }
+            let actions = kinds[index].actions
+            let before = step.isMacAppCall ? actions.suffix(1) : actions[...]
+            let asked = before.firstIndex { $0.label == action } ?? actions.endIndex
+            if asked == actions.endIndex { kinds[index].actions.append(Action(label: action, place: asked)) }
             kinds[index].actions[asked].count += 1
             if failed { kinds[index].actions[asked].failed += 1 }
         }
         return kinds.map { kind in
             let none = kind.failed == kind.count
+            // A sequence that says nothing is one plain row.
+            let actions = kind.actions.allSatisfy { $0.label == Name.otherMacAction } ? [] : kind.actions
             // Looking for tools is one thing, however many looks it took.
             let once = kind.name.isDiscovery
             return UsedTool(
-                label: none && kind.actions.isEmpty ? kind.name.couldNot : kind.name.did, symbol: kind.name.symbol,
-                actions: kind.actions, count: once ? 1 : kind.count, failed: once ? (none ? 1 : 0) : kind.failed,
+                label: none && actions.isEmpty ? kind.name.couldNot : kind.name.did, symbol: kind.name.symbol,
+                actions: actions, count: once ? 1 : kind.count, failed: once ? (none ? 1 : 0) : kind.failed,
                 id: kind.name.did, doing: kind.running.map { kind.name.doing ?? wordsWhileRunning($0.name) },
                 seconds: kind.seconds,
                 progress: kind.name.counts(todos: todos, helpers: helpers) ?? kind.running.flatMap { percent(of: $0) })
@@ -158,6 +167,16 @@ private struct Name {
     /// While it runs. `nil` for the common kinds, which `SessionProgress.words` names.
     var doing: String? = nil
     private let tool: String
+    /// Calls of one kind share a row.
+    var kind: String { tool == "mac_app" || tool == "mac_window" ? "mac app" : did }
+
+    /// A Mac app call that doesn't say what it did, among others that do.
+    static let otherMacAction = String(localized: "Another action")
+
+    init(_ step: ToolStep) {
+        self.init(step.name)
+        if step.isMacAppCall { action = step.operation.map(Self.words) ?? Self.otherMacAction }
+    }
 
     /// Only the numbers: what's on the list and what a helper was asked stay in the Advanced view.
     func counts(todos: ToolCount?, helpers: ToolCount?) -> String? {
@@ -168,11 +187,13 @@ private struct Name {
         }
     }
 
-    init(_ tool: String) {
+    private init(_ tool: String) {
         self.tool = tool
         if let known = Self.known(tool) {
             (did, couldNot, symbol) = known
             isDiscovery = tool == "tool_search" || tool == "tool_describe"
+            // Which one is in what it was given. Without this, the list would only say its line again.
+            if tool == "tool_call" { action = String(localized: "Which one isn’t shown") }
             return
         }
         let plain =
@@ -216,6 +237,29 @@ private struct Name {
 
     private static let plug = "powerplug"
     private static let mac = "desktopcomputer"
+
+    /// What was asked, not that it came off: history leaves out which calls failed.
+    private static func words(_ operation: MacOperation) -> String {
+        switch operation {
+        case .status: String(localized: "Check app")
+        case .open: String(localized: "Open app")
+        case .activate: String(localized: "Bring app forward")
+        case .inspect: String(localized: "Read window")
+        case .press: String(localized: "Press button")
+        case .pressSequence: String(localized: "Press several buttons")
+        case .setText: String(localized: "Fill in text")
+        case .move: String(localized: "Move pointer")
+        case .click: String(localized: "Click")
+        case .doubleClick: String(localized: "Double-click")
+        case .rightClick: String(localized: "Right-click")
+        case .drag: String(localized: "Drag")
+        case .scroll: String(localized: "Scroll")
+        case .key: String(localized: "Press key")
+        case .type: String(localized: "Type text")
+        case .screenshot: String(localized: "Take screenshot")
+        case .readScreen: String(localized: "Read text on screen")
+        }
+    }
 
     private static func capitalized(_ words: String) -> String {
         words.prefix(1).uppercased() + String(words.dropFirst())

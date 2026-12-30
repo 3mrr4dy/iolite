@@ -175,6 +175,37 @@ struct ReplyToolsTests {
         #expect(tools.map(\.symbol) == ["desktopcomputer", "desktopcomputer"])
     }
 
+    private func mac(_ name: String, _ operation: MacOperation?, _ state: ToolStep.State = .done) -> ToolStep {
+        var step = step(name, state)
+        step.operation = operation
+        return step
+    }
+
+    @Test func aMacsAppCallsAreOneToolWhoseActionsStayInOrder() {
+        let tools = UsedTool.all(in: [
+            mac("mac_app", .activate), mac("mac_window", .inspect), mac("mac_window", .key), mac("mac_window", .key),
+            mac("mac_window", .inspect, .failed), mac("mac_app", nil),
+        ])
+        #expect(tools.map(\.label) == ["Used an app on Mac"])
+        #expect(tools[0].count == 6)
+        #expect(
+            tools[0].actions.map(\.label)
+                == ["Bring app forward", "Read window", "Press key", "Read window", "Another action"])
+        #expect(tools[0].actions.map(\.note) == [nil, nil, "2 times", "didn’t work", nil])
+        #expect(Set(tools[0].actions.map(\.id)).count == 5)
+        #expect(tools[0].detail == nil)
+        #expect(!"\(tools)".contains("SECRET"))
+    }
+
+    @Test func aToolNobodyCanNameDoesntOpenOntoItsOwnLineAgain() throws {
+        let tools = try tools([step("tool_call"), step("tool_call")])
+        #expect(tools.summary.title == "Used a connected tool")
+        #expect(tools.summary.note == "2 times")
+        #expect(tools.used[0].detail == nil)
+        #expect(tools.used[0].actions.map(\.label) == ["Which one isn’t shown"])
+        #expect(tools.used[0].actions.map(\.note) == ["2 times"])
+    }
+
     @Test func advancedTellsEveryStepInOrderWithItsThinking() throws {
         let (read, run) = (step("read_file"), step("terminal"))
         let time = ReplyTime(
