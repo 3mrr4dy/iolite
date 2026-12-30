@@ -159,6 +159,7 @@ struct MacCommandResult {
     func file(_ action: String, arguments: [String], directory: String, reply: @escaping (String?, String?) -> Void)
     func resolveApplication(_ name: String, reply: @escaping (String?) -> Void)
     func windowAction(_ args: [String], backgroundPID: Int32, reply: @escaping (String?, String?) -> Void)
+    func bringForward(_ pid: Int32, bundle: String, reply: @escaping (Bool) -> Void)
     func accessibility(_ prompt: Bool, reply: @escaping (Bool) -> Void)
     func stop()
 }
@@ -240,6 +241,14 @@ final class MacCommandSession: @unchecked Sendable {
                 if let result { reply(.success(result)) }
                 else { reply(.failure(Failure.window(error ?? "run_failed"))) }
             }
+        }
+    }
+
+    /// Whether that exact process is now in front. The caller checks the person's permission first.
+    func bringForward(_ pid: pid_t, _ bundle: String) async throws -> Bool {
+        guard userAccount else { throw Failure.unavailable }
+        return try await call { service, reply in
+            service.bringForward(pid, bundle: bundle) { reply(.success($0)) }
         }
     }
 

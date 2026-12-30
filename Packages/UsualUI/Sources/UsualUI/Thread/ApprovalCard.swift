@@ -4,7 +4,8 @@ import SwiftUI
 /// The agent asking to run a command, or in a sandbox to open a folder or reach a site, answered
 /// right in the chat or room. Allow once is the default: filled, and on the Mac what Return does.
 /// The Simple view leads with what a command does in plain words, keeps the command behind Show
-/// Command, and offers Don't allow and Allow once, with the wider allows in More.
+/// Command, and offers Don't allow and Allow once, with the wider allows in More. A Bot using your
+/// Mac asks to bring an app to the front with all four answers in sight, in both views.
 struct ApprovalCard: View {
     let approval: ApprovalPrompt
     let agentName: String
@@ -26,7 +27,16 @@ struct ApprovalCard: View {
                 Image(systemName: symbol)
                     .foregroundStyle(Theme.needsYouInk)
             }
-            if advanced {
+            if case .app(let bundle) = approval.kind {
+                if !approval.description.isEmpty {
+                    Text(verbatim: approval.description)
+                        .scaledFont(size: 14)
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                code(bundle)
+                choices
+            } else if advanced {
                 command
                 if !approval.description.isEmpty {
                     Text(approval.description)
@@ -40,17 +50,28 @@ struct ApprovalCard: View {
             }
         }
         .cardSurface()
-        .confirmationDialog("Always allow this?", isPresented: $confirmsRule, titleVisibility: .visible) {
+        .confirmationDialog(Text(verbatim: ruleTitle), isPresented: $confirmsRule, titleVisibility: .visible) {
             Button("Always Allow", role: .destructive) { answer(.always) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: approval.command + "\n" + explanation(.always))
+            Text(verbatim: ruleSubject + "\n" + explanation(.always))
         }
-        .accessibilityLabel(Text(verbatim: "\(heading): \(advanced ? approval.command : approval.plainDescription)"))
+        .accessibilityLabel(Text(verbatim: "\(heading): \(advanced && !approval.isApp ? approval.command : approval.plainDescription)"))
     }
 
-    private var command: some View {
-        Text(approval.command)
+    private var ruleTitle: String {
+        approval.isApp
+            ? String(localized: "Always bring \(approval.command) to the front?") : String(localized: "Always allow this?")
+    }
+
+    private var ruleSubject: String {
+        if case .app(let bundle) = approval.kind { bundle } else { approval.command }
+    }
+
+    private var command: some View { code(approval.command) }
+
+    private func code(_ text: String) -> some View {
+        Text(verbatim: text)
             .scaledFont(size: 13, design: .monospaced)
             .foregroundStyle(Theme.ink)
             .textSelection(.enabled)
@@ -119,7 +140,8 @@ struct ApprovalCard: View {
             if let declineAndStop, approval.choices.contains(.deny) {
                 Button("Deny and Stop", systemImage: "stop.circle") { declineAndStop() }
             }
-            if let settings { Button("Approval Settings", systemImage: "checkmark.shield") { settings() } }
+            // Hermes's approval settings hold no app.
+            if let settings, !approval.isApp { Button("Approval Settings", systemImage: "checkmark.shield") { settings() } }
         } label: {
             Text("More")
         }
@@ -142,7 +164,7 @@ struct ApprovalCard: View {
             // Always allow at the bottom, furthest from it.
             VStack(spacing: 8) { buttons(order.reversed(), fill: true) }
         }
-        if settings != nil || declineAndStop != nil { more([]) }
+        if (settings != nil && !approval.isApp) || declineAndStop != nil { more([]) }
         let scopes = order.reversed().compactMap(scope)
         if !scopes.isEmpty {
             // What each wider allow covers, on both platforms, in place of a tooltip: iPhone has none.
@@ -215,6 +237,7 @@ struct ApprovalCard: View {
         case .folder(readWrite: false): String(localized: "\(agentName) wants to read a folder")
         case .folder(readWrite: true): String(localized: "\(agentName) wants to read and change a folder")
         case .site: String(localized: "\(agentName) wants to reach a site")
+        case .app: String(localized: "\(agentName) wants to bring \(approval.command) to the front")
         }
     }
 
@@ -223,13 +246,14 @@ struct ApprovalCard: View {
         case .command: "terminal"
         case .folder: "folder"
         case .site: "globe"
+        case .app: "macwindow"
         }
     }
 
     private func title(_ choice: ApprovalPrompt.Choice) -> LocalizedStringKey {
         switch choice {
         case .once: return "Allow Once"
-        case .session: return "Allow in This Chat"
+        case .session: return approval.isApp ? "Allow for Task" : "Allow in This Chat"
         case .always: return "Always Allow"
         case .deny: return "Don't Allow"
         }
@@ -240,6 +264,11 @@ struct ApprovalCard: View {
     /// allows it until the sandbox is switched off and `always` saves the rule.
     private func explanation(_ choice: ApprovalPrompt.Choice) -> String {
         switch (choice, approval.kind) {
+        case (.once, .app): String(localized: "Brings it to the front for this step only.")
+        case (.session, .app): String(localized: "Lets this task bring apps to the front until it ends.")
+        case (.always, .app):
+            String(localized: "Saved for this app on the paired Mac. You can remove it in Mac Access.")
+        case (.deny, .app): String(localized: "Leaves your apps as they are. \(agentName) is told and carries on.")
         case (.once, .command): String(localized: "This time only.")
         case (.once, _): String(localized: "Until the sandbox is switched off.")
         case (.session, .command): String(localized: "Commands like this one, in this chat.")
@@ -254,6 +283,10 @@ struct ApprovalCard: View {
     /// The line under the buttons for a choice that covers more than this once.
     private func scope(_ choice: ApprovalPrompt.Choice) -> String? {
         switch (choice, approval.kind) {
+        case (.session, .app):
+            String(localized: "Allow for Task: bringing apps to the front until this task ends.")
+        case (.always, .app):
+            String(localized: "Always Allow: this app, on the paired Mac. You can remove it in Mac Access.")
         case (.session, .command):
             String(localized: "Allow in This Chat: commands like this one.")
         case (.always, .command):

@@ -38,7 +38,7 @@ const kinds: { kind: MacKind; label: string; icon: LucideIcon; needsFolder?: boo
 const computerUseModes: { mode: MacComputerUse; label: string; detail: string }[] = [
   { mode: 'off', label: 'Off', detail: 'Bots can’t open apps or work in their windows.' },
   { mode: 'foreground', label: 'Foreground', detail: 'Bots bring an app to the front to work in it.' },
-  { mode: 'background', label: 'Background', detail: 'Bots work in supported apps without bringing them forward. Actions that need the front won’t run.' }
+  { mode: 'background', label: 'Background', detail: 'Apps stay behind your work. If an action needs the front, allow it once, for this task, or always for that app.' }
 ]
 
 /** The policy changes in the Mac app, which sends the new state back. */
@@ -331,7 +331,7 @@ function Rule({ kind, label, icon: Icon, changes, state, disabled }: (typeof kin
   )
 }
 
-const appActions: Record<string, string> = { status: 'Check', open: 'Open', activate: 'Bring forward', inspect: 'Read window', press: 'Press controls', set_text: 'Fill text fields', click: 'Click', double_click: 'Double-click', right_click: 'Right-click', drag: 'Drag', scroll: 'Scroll', move: 'Move pointer', screenshot: 'Window screenshot', read_screen: 'Read text on screen', type: 'Type', key: 'Key or shortcut' }
+const appActions: Record<string, string> = { foreground: 'Allow foreground when needed', status: 'Check', open: 'Open', activate: 'Bring forward', inspect: 'Read window', press: 'Press controls', set_text: 'Fill text fields', click: 'Click', double_click: 'Double-click', right_click: 'Right-click', drag: 'Drag', scroll: 'Scroll', move: 'Move pointer', screenshot: 'Window screenshot', read_screen: 'Read text on screen', type: 'Type', key: 'Key or shortcut' }
 
 /** A saved app decision's key is what was asked and the app's identifier: `open com.apple.Safari`. */
 function appWords(key: string): { action: string; app: string } {

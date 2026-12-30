@@ -1,0 +1,66 @@
+/* What opens in place under a line of work (WorkFold.tsx). */
+.work-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.work-fold[data-shown='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.work-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+
+/* The tool at work now. */
+.work-now {
+  background: color-mix(in oklab, var(--bot-accent, var(--primary)) 75%, var(--ink));
+}
+@media (forced-colors: active) {
+  .work-now {
+    background: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Closing is quicker, and plain. Opening is a spring that never passes its end: a height that did would move the conversation twice. */
+  .work-fold {
+    transition:
+      grid-template-rows 0.24s cubic-bezier(0.3, 0, 0.2, 1),
+      opacity 0.16s ease-out;
+  }
+  .work-fold[data-shown='true'] {
+    transition:
+      grid-template-rows 0.42s linear(0, 0.228, 0.537, 0.751, 0.874, 0.939, 0.971, 0.986, 0.994, 1),
+      opacity 0.26s ease-out 0.04s;
+  }
+  .work-fold > * > .work-fold-rows {
+    transform: translateY(-5px);
+    transition: transform 0.24s ease-in;
+  }
+  .work-fold[data-shown='true'] > * > .work-fold-rows {
+    transform: none;
+    transition: transform 0.42s cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
+
+  /* One more tool while the list is open makes its own room. */
+  .work-item[data-fresh] {
+    animation: work-item-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .work-now {
+    animation: work-now 1.6s ease-in-out infinite;
+  }
+
+  @keyframes work-item-in {
+    from {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+  @keyframes work-now {
+    50% { opacity: 0.35; }
+  }
+}

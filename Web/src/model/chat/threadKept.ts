@@ -48,6 +48,7 @@ function kept(step: ToolStep, live: ToolStep): ToolStep {
   next.output ??= live.output
   next.exitCode ??= live.exitCode
   next.audioFiles ??= live.audioFiles
+  next.operation ??= live.operation
   for (const key of Object.keys(next) as (keyof ToolStep)[]) if (next[key] === undefined) delete next[key]
   return next
 }

@@ -163,6 +163,15 @@ private final class Runner: NSObject, MacCommandService, @unchecked Sendable {
         #endif
     }
 
+    func bringForward(_ pid: Int32, bundle: String, reply: @escaping (Bool) -> Void) {
+        #if USER_ACCOUNT
+        guard begin() else { return reply(false) }
+        Thread.detachNewThread { reply(MacWindowActions.bringForward(pid, bundle: bundle)) }
+        #else
+        reply(false)
+        #endif
+    }
+
     func file(
         _ action: String, arguments: [String], directory: String, reply: @escaping (String?, String?) -> Void
     ) {

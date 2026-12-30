@@ -9,7 +9,7 @@ import { transcriptRows } from '@/features/thread/transcriptRows'
 import { finishedWork, type TurnWorkOptions } from '@/features/thread/turnWork'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
-// jsdom has neither, and the theme and the popover ask.
+// jsdom has neither, and the theme asks.
 vi.hoisted(() => {
   window.matchMedia = (() => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })) as never
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as never
@@ -82,25 +82,26 @@ describe('opened', () => {
     const button = page.querySelector('button')!
     await act(async () => button.click())
     expect(button.getAttribute('aria-expanded')).toBe('true')
-    return { dialog: document.querySelector('[role="dialog"]')!, menu }
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    return { list: document.getElementById(button.getAttribute('aria-controls')!)!, menu }
   }
 
   it('names each tool once in Simple, never what it was given or gave back', async () => {
-    const { dialog } = await open(false)
-    expect([...dialog.querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Looked at files · 2 times', 'Couldn’t run commands'])
+    const { list } = await open(false)
+    expect([...list.querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Looked at files · 2 times', 'Couldn’t run commands'])
     expect(document.body.innerHTML).not.toContain('SECRET')
   })
 
   it('has every step and the to-do list in Advanced', async () => {
-    const { dialog } = await open(true)
-    expect(dialog.querySelectorAll('.activity-step')).toHaveLength(3)
-    expect(dialog.textContent).toContain('SECRET')
-    expect(dialog.textContent).toMatch(/1 of 1|to-do|Check/)
+    const { list } = await open(true)
+    expect(list.querySelectorAll('.activity-step')).toHaveLength(3)
+    expect(list.textContent).toContain('SECRET')
+    expect(list.textContent).toMatch(/1 of 1|to-do|Check/)
   })
 
   it('doesn’t open the message’s own menu on a right-click inside', async () => {
-    const { dialog, menu } = await open(false)
-    act(() => void dialog.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
+    const { list, menu } = await open(false)
+    act(() => void list.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
     expect(menu).not.toHaveBeenCalled()
   })
 })

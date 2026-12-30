@@ -62,7 +62,7 @@ describe('Computer Use', () => {
   it.each([
     ['off', 'can’t open apps', false],
     ['foreground', 'to the front', true],
-    ['background', 'without bringing them forward', true]
+    ['background', 'allow it once, for this task, or always for that app', true]
   ] as const)('describes %s, and that commands are separate', (computerUse, words, needsPermissions) => {
     show({ computerUse })
     expect(detail()).toContain(words)

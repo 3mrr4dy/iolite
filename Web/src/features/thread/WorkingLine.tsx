@@ -14,9 +14,10 @@ import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/features/shell/navigation'
 import { leaveCapsule } from '@/features/thread/arrivalMotion'
 import { glideCapsule } from '@/features/thread/capsuleGlide'
-import { LiveSteps } from '@/features/thread/LiveSteps'
 import { StepList, useOpenedRun } from '@/features/thread/StepLines'
-import { toldSteps } from '@/features/thread/usedTools'
+import { UsedTools } from '@/features/thread/WorkEntries'
+import { WorkFold, workRows } from '@/features/thread/WorkFold'
+import { toldSteps, usedTools } from '@/features/thread/usedTools'
 import { thinkingWords, typingWords, stoppingWords, reconnectingWords, type WorkingWords } from '@/features/thread/transcriptRows'
 import '@/features/thread/activity.css'
 
@@ -57,7 +58,7 @@ export function useSteadyWords(words: WorkingWords): WorkingWords {
 }
 
 /** The words, each new ones coming in as the ones before go. */
-function Words({ words, reduced }: { words: WorkingWords; reduced: boolean }) {
+function Words({ words, reduced, dots }: { words: WorkingWords; reduced: boolean; dots: boolean }) {
   const shown = useSteadyWords(words)
   // Counts what it's doing, not its progress or a line still being written.
   const [turn, setTurn] = useState({ words: shown, count: 0, before: null as WorkingWords | null })
@@ -66,24 +67,33 @@ function Words({ words, reduced }: { words: WorkingWords; reduced: boolean }) {
   // The words change after a pause of their own, when nothing around them does.
   const line = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => glideCapsule(line.current, reduced), [count, reduced])
+  const waves = dots && (shown.text.endsWith('…') || shown.target !== undefined)
   return (
-    <span ref={line} dir="ltr" className="relative flex min-w-0">
-      {before && (
-        <span key={`${count}-before`} aria-hidden="true" className="activity-words-out absolute inset-0 truncate">
-          <Phrase words={before} />
+    <span className="flex min-w-0 items-center">
+      <span ref={line} dir="ltr" className="relative flex min-w-0">
+        {before && (
+          <span key={`${count}-before`} aria-hidden="true" className="activity-words-out absolute inset-0 truncate">
+            <Phrase words={before} dots={waves} />
+          </span>
+        )}
+        <span key={count} role="status" aria-label={shown.spoken ?? shown.text} title={shown.text} className={cn('min-w-0 truncate', count > 0 && 'activity-words')}>
+          <Phrase words={shown} dots={waves} />
         </span>
-      )}
-      <span key={count} role="status" aria-label={shown.spoken ?? shown.text} title={shown.text} className={cn('min-w-0 truncate', count > 0 && 'activity-words')}>
-        <Phrase words={shown} />
       </span>
+      {waves && <Dots className="activity-dots" />}
     </span>
   )
 }
 
-function Phrase({ words }: { words: WorkingWords }) {
+function Dots({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn('thinking-dots inline-flex shrink-0 items-center gap-[3px]', className)}><i /><i /><i /></span>
+}
+
+/** `dots`: three that move stand in for the words' own "…". */
+function Phrase({ words, dots }: { words: WorkingWords; dots: boolean }) {
   return (
     <>
-      <bdi dir={textDirection(words.text)} className="activity-label">{words.text}</bdi>
+      <bdi dir={textDirection(words.text)} className="activity-label">{dots ? words.text.replace(/…$/, '') : words.text}</bdi>
       {words.target && (
         <bdi dir={textDirection(words.target)} className="activity-target ms-1.5 text-secondary-ink">
           {words.target}
@@ -134,11 +144,11 @@ export function WorkingRow({ words, still = false, usingTools = false }: { words
           {waiting ? (
             <>
               <span className="sr-only">{bot?.name ?? 'Assistant'} is working</span>
-              <span aria-hidden="true" className="thinking-dots inline-flex items-center gap-[3px] pe-1"><i /><i /><i /></span>
+              <Dots className="pe-1" />
             </>
           ) : <span className="reply-typing text-[15px] leading-[22px]">{typingWords}</span>}
         </span>
-      ) : <Words words={words} reduced={reduced} />}
+      ) : <Words words={words} reduced={reduced} dots={bot !== null && !still && !reduced} />}
       {elapsed && (
         // Not part of the status: a screen reader would say every second.
         <span role="timer" dir="ltr" title="Total reply time" aria-label={`Total reply time, ${elapsed.spoken}`} className="working-time shrink-0 text-secondary-ink tabular-nums">
@@ -173,12 +183,13 @@ function StopMacCommand() {
 }
 
 /**
- * The waiting line of a chat's running turn. `steps`: the tools used since the Bot last said something,
- * which open under it; `simple` names them and nothing more. A Bot's line is a small bubble, as tall as one line of a message and where the
- * message will be: the finished reply opens out of it (`arrivalMotion.ts`). This is app UI and stays
+ * The waiting line of a chat's running turn. `steps`: what opens under it when you press it, and only
+ * then; `simple` names the tools and nothing more. `onFolded`: that list has closed. A Bot's line is a
+ * small bubble, as tall as one line of a message and where the message will be: the finished reply opens
+ * out of it (`arrivalMotion.ts`). This is app UI and stays
  * on the left. The question, response and dynamic tool targets have their own direction.
  */
-export function WorkingLine({ words, steps, simple = false, agentName, still }: { words: WorkingWords; steps: readonly ToolStep[] | null; simple?: boolean; agentName: string; still: boolean }) {
+export function WorkingLine({ words, steps, simple = false, agentName, still, onFolded }: { words: WorkingWords; steps: readonly ToolStep[] | null; simple?: boolean; agentName: string; still: boolean; onFolded?: () => void }) {
   const [opened, setOpened] = useOpenedRun(steps)
   const open = opened && steps !== null
   const count = !steps ? 0 : simple ? toldSteps(steps).length : steps.length
@@ -192,14 +203,15 @@ export function WorkingLine({ words, steps, simple = false, agentName, still }: 
     return () => leaveCapsule(line)
   }, [capsule])
   return (
-    <div dir="ltr" data-open={open} className="activity-line flex w-full min-w-0 flex-col gap-1">
+    <div dir="ltr" data-open={open} className="activity-line flex w-full min-w-0 flex-col">
+      {/* Dots alone sit tight in the bubble. Its time needs the room words have, or it touches the round end. */}
       {/* The button lies over the line instead of holding it, so the face isn't drawn again when the first step gives it something to open. */}
       <div
         ref={head}
         className={cn(
           'group/head relative flex w-fit min-w-0 items-center gap-2',
           capsule
-            ? ['reply-capsule bubble-incoming max-w-full rounded-bubble bg-bubble py-[5px] ps-1.5', words.text === thinkingWords && !steps ? 'pe-1.5' : 'pe-3.5']
+            ? ['reply-capsule bubble-incoming max-w-full rounded-bubble bg-bubble py-[5px] ps-1.5', words.text === thinkingWords && !steps ? 'pe-1.5 has-[.working-time]:pe-3.5' : 'pe-3.5']
             : ['-ms-1.5 max-w-[calc(100%+0.375rem)] rounded-lg px-1.5', steps && 'hover:bg-bubble']
         )}
       >
@@ -220,11 +232,10 @@ export function WorkingLine({ words, steps, simple = false, agentName, still }: 
         )}
         {steps?.some(step => step.state === 'running' && (step.name === 'mac_run' || step.name === 'request_mac_action')) && <StopMacCommand />}
       </div>
-      {open && (
-        // The steps read as they do in the finished turn's line.
-        <div id={listId} dir="ltr" className={cn('flex min-w-0 flex-col', capsule ? 'activity-panel bubble-incoming w-fit max-w-full min-w-[min(240px,100%)] rounded-bubble bg-bubble p-1.5' : 'activity-rows py-0.5 ps-3.5')}>
-          {simple ? <LiveSteps steps={steps} /> : <StepList steps={steps} />}
-        </div>
+      {steps && (
+        <WorkFold id={listId} open={open} onClosed={onFolded} label="Steps so far" className={workRows}>
+          {simple ? <UsedTools tools={usedTools(steps)} /> : <StepList steps={steps} />}
+        </WorkFold>
       )}
     </div>
   )

@@ -326,6 +326,8 @@ struct CanonicalProtocol {
                 params: [
                     "session_id": .string(id), "command": prompt["command"] ?? "",
                     "description": prompt["description"] ?? "", "choices": prompt["choices"] ?? [],
+                    // Not as `kind`: this protocol doesn't say whether a folder is to be changed or only read.
+                    "approval_kind": prompt["approval_kind"] ?? .null, "why": prompt["why"] ?? .null,
                 ])
         case "clarify":
             prompts[promptID] = Prompt(kind: .clarify, sessionID: id, generation: generation)

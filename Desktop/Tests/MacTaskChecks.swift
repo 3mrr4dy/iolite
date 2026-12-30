@@ -8,7 +8,7 @@
         /// occupy the main queue that every sheet and task below needs.
         @MainActor static func main() {
             let app = NSApplication.shared
-            app.setActivationPolicy(.prohibited)
+            app.setActivationPolicy(CommandLine.arguments.contains("--probe-foreground") ? .accessory : .prohibited)
             let limit = DispatchTime.now() + 120
             DispatchQueue.global().asyncAfter(deadline: limit) {
                 print("FAILED the checks did not finish in two minutes")
@@ -30,6 +30,7 @@
         }
 
         @MainActor static func checks() async throws {
+            if CommandLine.arguments.contains("--probe-foreground") { return try await foreground() }
             let request: [String: Any] = [
                 "id": "T_1.2-3", "action": "read_file", "arguments": [String](), "reason": "راجع الملف المختار",
             ]
@@ -46,6 +47,7 @@
             }
             for field in request.keys { precondition(MacTaskRequest(request.filter { $0.key != field }) == nil) }
             accountRequests()
+            try await foreground()
             try fixtures()
             requests()
             projectRequests()
@@ -78,6 +80,118 @@
                 try await sheets()
                 print("PASS native sheet approvals, declines and invalidation")
             }
+        }
+
+        /// Offers to the conversation and, with --probe-foreground, real activation, with a temporary account and only this
+        /// test application's own window. No pairing or input events.
+        @MainActor static func foreground() async throws {
+            let app = ProcessInfo.processInfo.environment["IOLITE_TARGET_FIXTURE"] ?? Bundle.main.bundleIdentifier!
+            let scope = String(repeating: "a", count: 32)
+            let other = String(repeating: "b", count: 32)
+            let request: [String: Any] = [
+                "id": "test", "action": "mac_app", "arguments": ["activate",app],
+                "reason": "Bring this temporary test window forward.", "taskScope":scope
+            ]
+            precondition(MacTaskRequest(request, userAccount: true)?.taskScope == scope)
+            for invalid in ["short", String(repeating:"Z",count:32), " " + scope] {
+                precondition(MacTaskRequest(request.merging(["taskScope":invalid]) { _,b in b }, userAccount:true) == nil)
+            }
+            precondition(MacTaskRequest(["action":"machine_info","arguments":[String](),"id":"check",
+                                         "reason":"Read","taskScope":scope],userAccount:true) == nil)
+            let policy = MacPolicy()
+            policy.useAccount(.allow)
+            policy.change { $0.computerUse = .background }
+            let window = NSWindow(contentRect:NSRect(x:0,y:0,width:650,height:410),styleMask:.titled,
+                                  backing:.buffered,defer:false)
+            window.center()
+            window.title = "iolite · isolated permission test"
+            window.orderBack(nil)
+            // Mimic an answer from another device while another program is active.
+            if NSApp.isActive { NSApp.hide(nil) }
+            window.orderBack(nil)
+            defer { window.orderOut(nil) }
+            let tasks = MacTasks(window:window,policy:policy)
+            var waiting = true
+            tasks.stillRequested = { _ in waiting }
+            func send(_ token: String, _ answer: [String:String]? = nil, args: [String]? = nil) async throws -> [String:Any] {
+                var response: [String:Any]?
+                var event = request
+                event["taskScope"] = token
+                event["id"] = UUID().uuidString
+                if let args { event["arguments"] = args }
+                if let answer { event["foreground"] = answer }
+                tasks.review(event) { result in precondition(response == nil); response = result }
+                for _ in 0..<400 where response == nil { try await Task.sleep(for:.milliseconds(20)) }
+                guard let response else { throw Check.missingResult }
+                return response
+            }
+            /// The ticket of a fresh offer: nothing was sent and nothing came forward.
+            func offered(_ token: String) async throws -> String {
+                let reply = try await send(token)
+                guard reply["error"] as? String == "foreground_required", let offer = reply["foreground"] as? [String:String],
+                      offer["bundle"] == app, offer["app"]?.isEmpty == false, let ticket = offer["ticket"]
+                else { print("Foreground probe",reply); throw Check.wrongResult }
+                return ticket
+            }
+            func expect(_ reply: [String:Any], _ error: String?) throws {
+                guard reply["error"] as? String == error, reply["ok"] as? Bool == (error == nil), reply["foreground"] == nil
+                else { print("Foreground probe",reply); throw Check.wrongResult }
+            }
+            // Everything the owner didn't agree to. None of it activates anything.
+            let first = try await offered(scope)
+            try expect(try await send(scope,["ticket":first,"choice":"once"],args:["activate","test.other"]),"stale_reference")
+            try expect(try await send(scope,["ticket":first,"choice":"once"]),"stale_reference")
+            let moved = try await offered(scope)
+            try expect(try await send(other,["ticket":moved,"choice":"always"]),"stale_reference")
+            try expect(try await send(scope,["ticket":other,"choice":"always"]),"stale_reference")
+            for bad in [["ticket":"x","choice":"once"],["ticket":other,"choice":"deny"],["ticket":other]] {
+                try expect(try await send(scope,bad),"invalid_request")
+            }
+            waiting = false
+            let late = try await offered(scope)
+            try expect(try await send(scope,["ticket":late,"choice":"always"]),"cancelled")
+            waiting = true
+            precondition(!policy.allowsForeground(app,scope:scope))
+            let revoked = try await offered(scope)
+            policy.change { $0.reviewChanges = false }
+            try expect(try await send(scope,["ticket":revoked,"choice":"once"]),"stale_reference")
+            let off = try await offered(scope)
+            policy.change { $0.computerUse = .off }
+            try expect(try await send(scope,["ticket":off,"choice":"once"]),"computer_use_off")
+            policy.change { $0.computerUse = .background }
+            precondition(MacTasks.displayName("\u{200E}WhatsApp",bundle:app) == "WhatsApp")
+            precondition(MacTasks.displayName("“\n”",bundle:app) == app)
+            print("PASS foreground offers: one use, exact operation, task, lease, policy change and Off")
+            guard CommandLine.arguments.contains("--probe-foreground") else { return }
+
+            precondition(!NSApp.isActive)
+            try expect(try await send(scope,["ticket":try await offered(scope),"choice":"once"]),nil)
+            precondition(NSWorkspace.shared.frontmostApplication?.bundleIdentifier == app)
+            precondition(!policy.allowsForeground(app,scope:scope))
+            try expect(try await send(scope,["ticket":try await offered(scope),"choice":"task"]),nil)
+            try expect(try await send(scope),nil)
+            precondition(policy.allowsForeground("test.other",scope:scope))
+            precondition(!policy.allowsForeground(app,scope:other) && !policy.allowsForeground(app,scope:nil))
+            try expect(try await send(other,["ticket":try await offered(other),"choice":"always"]),nil)
+            try expect(try await send(other),nil)
+            precondition(policy.allowsForeground(app,scope:nil) && !policy.allowsForeground("test.other",scope:other))
+            policy.change { $0.appRules.removeValue(forKey:"foreground " + app) }
+            precondition(!policy.allowsForeground(app,scope:scope))
+            policy.change { $0.computerUse = .off }
+            try expect(try await send(other),"computer_use_off")
+            let suite = "iolite.qa." + UUID().uuidString
+            let store = UserDefaults(suiteName:suite)!
+            defer { store.removePersistentDomain(forName:suite) }
+            let saved = MacPolicy(pair:"A",defaults:store)
+            saved.useAccount(.allow)
+            saved.change { $0.computerUse = .background }
+            saved.rememberForeground(app)
+            saved.allowForegroundForTask(scope)
+            let resumed = MacPolicy(pair:"A",defaults:store)
+            precondition(resumed.allowsForeground(app,scope:nil))
+            precondition(!resumed.allowsForeground("test.other",scope:scope))
+            precondition(!MacPolicy(pair:"B",defaults:store).allowsForeground(app,scope:nil))
+            print("PASS once, task reuse, task isolation, always, removal and Off")
         }
 
         @MainActor static func recognition() throws {

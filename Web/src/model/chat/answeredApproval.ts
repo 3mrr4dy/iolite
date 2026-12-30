@@ -9,7 +9,7 @@ import type { ApprovalChoice } from '@/model/chat/prompts'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 export interface AnsweredApproval {
-  /** Shortened as the card showed it: a command, or a folder's path or a site's host. */
+  /** Shortened as the card showed it: a command, or a folder's path, a site's host or an app's name. */
   command: string
   choice: ApprovalChoice
   /** Rooms only: the member that asked, by name as the room showed it then. */
@@ -20,7 +20,7 @@ export interface AnsweredApproval {
 
 const subjectOf = (answer: AnsweredApproval): ApprovalKind => answer.subject ?? 'command'
 
-/** The folded line: "Allowed 3 commands · Denied 1", or bare counts ("Allowed 3 · Denied 1") once a folder or site is among them. */
+/** The folded line: "Allowed 3 commands · Denied 1", or bare counts ("Allowed 3 · Denied 1") once a folder, site or app is among them. */
 export function answeredSummary(answers: readonly AnsweredApproval[]): string {
   const allowed = answers.filter((answer) => answer.choice !== 'deny').length
   const denied = answers.length - allowed
@@ -35,13 +35,15 @@ export function answeredSummary(answers: readonly AnsweredApproval[]): string {
   return parts.join(' · ')
 }
 
-/** A folder or site says which it is above its path or host; a command needs no label. */
+/** A folder, site or app says which it is above its path, host or name; a command needs no label. */
 export function subjectLabel(answer: AnsweredApproval): string | null {
   switch (subjectOf(answer)) {
     case 'folder':
       return 'Folder'
     case 'site':
       return 'Site'
+    case 'app':
+      return 'App to the front'
     default:
       return null
   }
@@ -53,7 +55,7 @@ export function answerWords(answer: AnsweredApproval): string {
     case 'once':
       return 'Allowed once'
     case 'session':
-      return 'Allowed in this chat'
+      return subjectOf(answer) === 'app' ? 'Allowed for the task' : 'Allowed in this chat'
     case 'always':
       return 'Always allowed'
     case 'deny':

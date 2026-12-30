@@ -399,12 +399,12 @@
 
 /* An occluded Mac window can load a chat before the compositor starts its
    timeline. Never leave essential content on the transparent first frame. */
-:root[data-mac-occluded] :is(.session-pane, .session-tab, .session-fade, .chat-name-content, .card-settle, .row-rise, .activity-words, .activity-words-out, .activity-rows, .activity-step, .activity-panel, .live-step, .live-step-mark) {
+:root[data-mac-occluded] :is(.session-pane, .session-tab, .session-fade, .chat-name-content, .card-settle, .row-rise, .activity-words, .activity-words-out, .activity-step, .work-item) {
   animation-duration: 0s;
   animation-delay: 0s;
 }
 
-:root[data-mac-occluded] :is(.composer-main-icon, .media-bar) {
+:root[data-mac-occluded] :is(.composer-main-icon, .media-bar, .work-fold, .work-fold-rows) {
   transition: none;
 }
 

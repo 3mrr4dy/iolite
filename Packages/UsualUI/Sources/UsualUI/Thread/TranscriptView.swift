@@ -39,6 +39,9 @@ struct TranscriptView: View, @MainActor Equatable {
     @Environment(\.botConversation) private var withBots
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
     @State private var replyTools = ReplyToolsCache()
+    #if os(iOS)
+        @State private var openTools = OpenToolLists()
+    #endif
 
     var body: some View {
         let items = thread.state.items
@@ -207,6 +210,9 @@ struct TranscriptView: View, @MainActor Equatable {
         }
         .onChange(of: hasCards, initial: true) { cardsAfter = hasCards ? items.last?.id ?? -1 : nil }
         .onChange(of: thread.transcriptLoad) { if hasCards { cardsAfter = items.last?.id ?? -1 } }
+        #if os(iOS)
+            .environment(\.openToolLists, openTools)
+        #endif
         // The chat's widgets talk back to it.
         .environment(\.widgetChat, thread)
         .environment(\.widgetSuccession, WidgetSuccession(items))
@@ -443,9 +449,13 @@ struct TranscriptView: View, @MainActor Equatable {
                 .transition(item.arrival)
         } else if tools.standing.contains(item.id), let used = tools.marks[item.id] {
             // The turn ended without a message for them to go beside.
-            ReplyToolsMark(tools: used)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .transition(item.arrival)
+            #if os(macOS)
+                ReplyToolsMark(tools: used)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(item.arrival)
+            #else
+                ToolDisclosure(tools: used).padding(.leading, 8).transition(item.arrival)
+            #endif
         } else if tools.standing.contains(item.id), let work = tools.works[item.id] {
             SessionWorkLine(work: work).equatable().transition(item.arrival)
         } else {
@@ -1197,11 +1207,16 @@ private struct ActivityLine: View {
         FoldedRow(
             symbol: now == nil ? ActivitySummary.symbol(for: steps) : nil,
             tint: failed ? Theme.danger : Theme.secondaryInk,
-            openByDefault: now != nil
+            openByDefault: Self.opensWhileRunning && now != nil
         ) {
             if let now {
-                // The name's line says it (`workingRow`).
-                WorkingRow(now, drawn: false).readOnly()
+                #if os(macOS)
+                    // The name's line says it (`workingRow`).
+                    WorkingRow(now, drawn: false).readOnly()
+                #else
+                    // Closed, it has to say what's behind it.
+                    Text(verbatim: now.text).lineLimit(1).accessibilityLabel(Text(verbatim: now.spoken ?? now.text))
+                #endif
             } else {
                 Text(ActivitySummary.line(for: steps, agent: agentName))
             }
@@ -1220,6 +1235,12 @@ private struct ActivityLine: View {
     }
 
     private static let liveSteps = 3
+    /// On iPhone no list of tools opens by itself.
+    #if os(macOS)
+        private static let opensWhileRunning = true
+    #else
+        private static let opensWhileRunning = false
+    #endif
 }
 
 struct StepRow: View {

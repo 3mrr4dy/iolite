@@ -137,15 +137,26 @@ enum MacApplications {
         return folders
     }()
 
-    private static func bringForward(_ app: NSRunningApplication, _ identifier: String) async throws -> String {
-        // macOS gives the front to another app only when the app that has it yields.
+    static func bringForward(_ app: NSRunningApplication, _ identifier: String) async throws -> String {
+        try Task.checkCancellation()
+        guard !app.isTerminated, app.bundleIdentifier == identifier else { throw Failure.notRunning }
         if app.isActive { return "\(identifier) is in front." }
-        if let url = app.bundleURL, allowed(url), app.executableURL?.lastPathComponent == "app_mode_loader" {
-            // A web app's shim can remain in the background when only the host is active.
-            // Ask Launch Services to reopen the exact existing app, as a Dock click does.
-            try await launch(url, identifier)
+        // A nonactivating permission card does not give iolite the foreground.
+        // Yielding it in that state silently fails. Ask Launch Services to open
+        // the already running bundle, and verify the exact original PID.
+        let shim = app.executableURL?.lastPathComponent == "app_mode_loader"
+        if let url = app.bundleURL, allowed(url), shim || !NSApp.isActive {
+            try await launch(url, identifier, expectedPID: app.processIdentifier)
         } else {
-            NSApplication.shared.yieldActivation(to: app)
+            if !NSApp.isActive {
+                NSApp.activate()
+                for _ in 0..<10 where !NSApp.isActive {
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+            }
+            try Task.checkCancellation()
+            guard !app.isTerminated else { throw Failure.notRunning }
+            NSApp.yieldActivation(to: app)
             _ = app.activate(from: .current)
         }
         for _ in 0..<20 {
@@ -156,7 +167,7 @@ enum MacApplications {
         throw Failure.notFrontmost
     }
 
-    private static func launch(_ url: URL, _ identifier: String, activate: Bool = true) async throws {
+    private static func launch(_ url: URL, _ identifier: String, activate: Bool = true, expectedPID: pid_t? = nil) async throws {
         let options = NSWorkspace.OpenConfiguration()
         options.addsToRecentItems = false
         options.activates = activate
@@ -164,7 +175,7 @@ enum MacApplications {
         // Neither the limit nor a cancelled request can take back a launch.
         let reply = Reply()
         NSWorkspace.shared.openApplication(at: url, configuration: options) { app, _ in
-            let opened = app?.bundleIdentifier == identifier
+            let opened = app?.bundleIdentifier == identifier && (expectedPID == nil || app?.processIdentifier == expectedPID)
             Task { @MainActor in reply.opened = opened }
         }
         for _ in 0..<150 {

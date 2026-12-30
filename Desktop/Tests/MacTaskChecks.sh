@@ -26,7 +26,33 @@ Desktop/CommandService/build.sh "$app" dev.usualbot.local.taskchecks 1
 codesign --force --sign - --options runtime --entitlements "$scratch/checks.plist" "$app"
 codesign --verify --strict --deep "$app"
 mkdir "$scratch/External folder"
+if [[ "${1:-}" == "--probe-foreground" ]]; then
+    # Second, isolated process. Only this fixture may be raised during the probe.
+    target="$scratch/Window.app"
+    mkdir -p "$target/Contents/MacOS"
+    export IOLITE_TARGET_FIXTURE="dev.example.iolite.foreground$$"
+    cat > "$scratch/fixture.swift" <<'SWIFT'
+import AppKit
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
+let w = NSWindow(contentRect:NSRect(x:20,y:80,width:380,height:160),styleMask:.titled,backing:.buffered,defer:false)
+w.title = "iolite · temporary focus target"
+w.orderBack(nil)
+DispatchQueue.main.asyncAfter(deadline:.now()+20){ exit(0) }
+app.run()
+SWIFT
+    cp "$app/Contents/Info.plist" "$target/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string "$IOLITE_TARGET_FIXTURE" "$target/Contents/Info.plist"
+    taskpolicy -c utility swiftc "$scratch/fixture.swift" -o "$target/Contents/MacOS/Checks"
+    codesign --force -s - "$target"
+    "$target/Contents/MacOS/Checks" &
+    child=$!
+    trap 'kill "$child" 2>/dev/null || true; rm -rf "$scratch"' EXIT
+    sleep 1
+fi
 IOLITE_CHECK_FOLDER="$scratch/External folder" "$app/Contents/MacOS/Checks" "$@"
+
+if [[ "${1:-}" == "--probe-foreground" ]]; then exit 0; fi
 
 # A command must not outlive the app, even when the app is killed.
 marker="47.$$"

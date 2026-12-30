@@ -35,15 +35,16 @@ const approvalChoices: ApprovalChoice[] = ['once', 'session', 'always', 'deny']
 
 /**
  * The gateway asking whether the Bot may run a dangerous command or, in a sandbox, open a folder or
- * reach a site (`kind` in Hermes's `ApprovalRequestParams`: `access` and `network`).
+ * reach a site (`kind` in Hermes's `ApprovalRequestParams`: `access` and `network`). Or a Bot using your
+ * Mac asking to bring an app to the front (`parseForeground`).
  */
 export interface ApprovalPrompt {
   /** The request ID the answer goes back to. */
   id: string
   sessionId: string
-  /** Redacted by the gateway before it is sent. For a folder or site, its path or host. */
+  /** Redacted by the gateway before it is sent. For a folder or site, its path or host; for an app, its name. */
   command: string
-  /** For a folder or site, its one line of risk. */
+  /** For a folder or site, its one line of risk. For an app, what the Bot will do there, then why. */
   description: string
   /** What the gateway offers, in its order. `deny` is always possible. */
   choices: ApprovalChoice[]
@@ -51,6 +52,25 @@ export interface ApprovalPrompt {
   kind?: ApprovalKind
   /** A folder the Bot would change files in too, not only read. */
   readWrite?: boolean
+  /** The app's bundle identifier, when it asks to bring one to the front. */
+  bundle?: string
+}
+
+/**
+ * What the Mac tools send as `why`, word for word. Hermes's contracts have no kind for an app, and it
+ * writes a command's `why` itself, so no command can carry this.
+ */
+export const foregroundWhy = 'Mac foreground access. Session covers this task only. Always covers this app on the paired Mac.'
+
+/**
+ * The app a request asks to bring to the front, or `null` for any other request. Everything has to
+ * match, and the card shows each part, so a request it isn't sure of stays a command with its full text.
+ */
+function parseForeground(params: unknown): { command: string; bundle: string } | null {
+  const kind = str(field(params, 'kind')) ?? str(field(params, 'approval_kind')) ?? 'command'
+  if (str(field(params, 'why')) !== foregroundWhy || kind !== 'command') return null
+  const match = /^Bring “([^“”\p{C}\p{Zl}\p{Zp}]{1,96})” to the front\n([A-Za-z0-9][A-Za-z0-9.-]{2,154})$/u.exec(str(field(params, 'command')) ?? '')
+  return match ? { command: match[1], bundle: match[2] } : null
 }
 
 export function parseApproval(request: RequestLike): ApprovalPrompt | null {
@@ -70,8 +90,11 @@ export function parseApproval(request: RequestLike): ApprovalPrompt | null {
       return { id: request.id, sessionId, command: text('path') ?? text('command') ?? '', description, choices, kind: 'folder', readWrite: text('access') === 'read_write' }
     case 'network':
       return { id: request.id, sessionId, command: text('label') ?? text('host') ?? text('command') ?? '', description, choices, kind: 'site' }
-    default:
+    default: {
+      const app = parseForeground(params)
+      if (app) return { id: request.id, sessionId, ...app, description, choices, kind: 'app' }
       return { id: request.id, sessionId, command: text('command') ?? '', description, choices, kind: 'command' }
+    }
   }
 }
 

@@ -65,7 +65,9 @@ export class ThreadPrompts {
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
     const command = shortCommand(approval)
     this.state.addAnswered({ command, choice, subject: approval.kind ?? 'command' })
-    const isNewHere = choice === 'session' && !this.allowedInChat.includes(command)
+    // An app's allows live on the Mac: for one task, or in its Mac Access settings. Hermes has no rule for them.
+    const onMac = approval.kind === 'app'
+    const isNewHere = choice === 'session' && !onMac && !this.allowedInChat.includes(command)
     if (isNewHere) {
       this.allowedInChat = [...this.allowedInChat, command]
       this.hidesAllowedLine = false
@@ -74,7 +76,7 @@ export class ThreadPrompts {
     this.respondTo(approval.id, { choice }, (outcome) => {
       if (this.sessionId !== sessionId) return
       if (outcome === 'resolved') {
-        if (choice !== 'always') return
+        if (choice !== 'always' || onMac) return
         this.rulesSaved++
       } else {
         // The line above says it was allowed or denied, so say that this answer may not be why.

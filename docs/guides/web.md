@@ -114,8 +114,10 @@ mode, enabled toolsets and loaded tools. In a Bot chat, right-click the Bot or o
 its profile and choose **Bot Settings → This Chat**. On a phone you can also use **More**.
 
 While a Bot works, a small bubble says what it's doing and for how long. Choose it
-to see its steps since it last wrote. The Simple view names them; the Advanced view
-also shows what each one worked on.
+to open the turn's tools under it, and again to close them. The list never opens by
+itself. If you leave it open, it stays open under the finished reply. The Simple view
+names each kind of tool, how often it was used, what didn't work and how long it took
+when Hermes says. The Advanced view shows every step.
 
 In the Simple view, a line under a reply tells you which tools the assistant
 tried. Expand it for the individual tools when there are several. The app can
@@ -192,8 +194,8 @@ it to read the whole passage or remove it. Add your own words and send.
 The full passage goes with them. **Reply** still quotes the whole message
 above the box. Quotes in drafts stay in this browser.
 
-In a Bot chat, click the small tool icons beside the reply to see what the Bot
-used. A warning marks a failed call. On a phone, look beside the time.
+In a Bot chat, click the small tool icons beside the reply to open the same list
+under it. A warning marks a failed call. On a phone, look beside the time.
 Bot replies keep their normal timestamps. Both Bots and Sessions keep links
 in the answer without adding a panel of search results below it.
 

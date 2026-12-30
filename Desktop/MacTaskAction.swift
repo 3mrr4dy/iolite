@@ -241,6 +241,30 @@ enum MacTaskAction: String, CaseIterable, Sendable {
 }
 
 struct MacTaskRequest: Sendable {
+    /// The owner's answer to the card in the conversation. It only counts together with an
+    /// offer this Mac made for the same operation (`MacTasks.Offer`).
+    struct Foreground: Sendable {
+        enum Choice: String, Sendable { case once, task, always }
+        let ticket: String
+        let choice: Choice
+
+        init?(_ raw: Any, scope: String?) {
+            guard let fields = raw as? [String: Any], fields.count == 2,
+                  let ticket = fields["ticket"] as? String,
+                  ticket.range(of: #"\A[a-f0-9]{32}\z"#, options: .regularExpression) != nil,
+                  let choice = (fields["choice"] as? String).flatMap(Choice.init(rawValue:)),
+                  choice != .task || scope != nil
+            else { return nil }
+            self.ticket = ticket
+            self.choice = choice
+        }
+    }
+
+    let foreground: Foreground?
+    /// The arguments exactly as they came, before a name became an identifier.
+    let requested: [String]
+    /// Opaque identifier shared by Mac calls from a single attended gateway turn.
+    let taskScope: String?
     let id: String
     let action: MacTaskAction
     let reason: String
@@ -264,7 +288,7 @@ struct MacTaskRequest: Sendable {
     }
 
     init?(_ request: [String: Any], now: Date = Date(), userAccount: Bool = false) {
-        guard request.keys.allSatisfy(["id", "action", "arguments", "reason", "expiresAt", "timeout", "cwd"].contains),
+        guard request.keys.allSatisfy(["id", "action", "arguments", "reason", "expiresAt", "timeout", "cwd", "taskScope", "foreground"].contains),
             let id = request["id"] as? String, (1...128).contains(id.utf8.count),
             id.utf8.allSatisfy({
                 (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
@@ -277,6 +301,18 @@ struct MacTaskRequest: Sendable {
             !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             !reason.unicodeScalars.contains(where: MacTaskAction.unsuitable)
         else { return nil }
+        if let raw = request["taskScope"] {
+            guard action == .macWindow || action == .macApp,
+                  let scope = raw as? String, scope.range(of: #"\A[a-f0-9]{32}\z"#, options: .regularExpression) != nil
+            else { return nil }
+            taskScope = scope
+        } else { taskScope = nil }
+        if let raw = request["foreground"] {
+            guard action == .macWindow || action == .macApp, let answer = Foreground(raw, scope: taskScope)
+            else { return nil }
+            foreground = answer
+        } else { foreground = nil }
+        requested = args
         if let cwd = request["cwd"] {
             guard userAccount, action == .runCommand, let path = cwd as? String, MacAccountFile.validDirectory(path)
             else { return nil }

@@ -71,6 +71,26 @@ enum MacWindowActions {
         return try perform(arguments, on: targets[0], shouldStop: shouldStop)
     }
 
+    /// Put one running process in front. It sends no input. Accessibility works whichever app is in
+    /// front now, unlike `NSRunningApplication.activate`.
+    static func bringForward(_ pid: pid_t, bundle: String) -> Bool {
+        guard bundle != ownApp, AXIsProcessTrusted(), let running = NSRunningApplication(processIdentifier: pid),
+            !running.isTerminated, running.bundleIdentifier == bundle
+        else { return false }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 2)
+        if app.value(kAXHiddenAttribute) as? Bool == true {
+            AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
+        }
+        guard AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
+        else { return false }
+        for _ in 0..<20 {
+            if app.value(kAXFrontmostAttribute) as? Bool == true { return true }
+            usleep(50_000)
+        }
+        return false
+    }
+
     struct Target {
         let pid: pid_t
         let browserPID: pid_t?

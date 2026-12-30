@@ -53,6 +53,24 @@ describe('approval card', () => {
     expect(answer.mock.calls.flat()).toEqual(['once', 'deny', 'session'])
   })
 
+  it.each([false, true])('shows an app request with every answer and what it covers (Advanced: %s)', (advancedView) => {
+    view.advancedView = advancedView
+    const answer = vi.fn()
+    const app = { ...approval, kind: 'app' as const, command: 'Helium', bundle: 'net.imput.helium', description: 'Click in the window\nOpen the settings page' }
+    show(<ApprovalCard approval={app} agentName="Forge" onAnswer={answer} onSettings={vi.fn()} />)
+    for (const text of ['Forge wants to bring Helium to the front', 'Click in the window', 'Open the settings page', 'net.imput.helium', 'until this task ends', 'on the paired Mac']) {
+      expect(host.textContent).toContain(text)
+    }
+    expect(host.textContent).not.toMatch(/this chat|Show Command|More/)
+    for (const name of ['Allow once', 'Allow for task', 'Don’t allow']) act(() => button(name).click())
+    act(() => button('Always allow').click())
+    expect(answer.mock.calls.flat()).toEqual(['once', 'session', 'deny'])
+    const dialog = document.querySelector('[role="alertdialog"]')!
+    expect(dialog.textContent).toContain('You can remove it in Mac Access.')
+    act(() => [...dialog.querySelectorAll('button')].find((item) => item.textContent === 'Always Allow')!.click())
+    expect(answer).toHaveBeenLastCalledWith('always')
+  })
+
   it('asks before Always allow, and takes no card key while it asks', () => {
     view.advancedView = true
     const answer = vi.fn()

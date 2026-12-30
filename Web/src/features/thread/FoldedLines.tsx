@@ -10,6 +10,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
 import { textDirection } from '@/lib/bidi'
 import { cn } from '@/lib/utils'
+import { WorkFold } from '@/features/thread/WorkFold'
 import { HelperLine } from '@/features/thread/HelperRows'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 import '@/features/thread/activity.css'
@@ -51,7 +52,7 @@ export function FoldedRow({
     </span>
   )
   return (
-    <div data-open={expanded} data-whole={expanded || !opens} className="activity-line flex w-full min-w-0 flex-col gap-1">
+    <div data-open={expanded} data-whole={expanded || !opens} className="activity-line flex w-full min-w-0 flex-col">
       {opens ? (
         <button
           type="button"
@@ -68,7 +69,7 @@ export function FoldedRow({
       ) : (
         <div className="activity-head py-1">{line}</div>
       )}
-      {expanded && <div className="activity-rows flex min-w-0 flex-col gap-1.5 py-0.5 ps-3.5">{children}</div>}
+      {opens && <WorkFold open={expanded} className="activity-rows mt-1 flex flex-col gap-1.5 py-0.5 ps-3.5">{children}</WorkFold>}
     </div>
   )
 }

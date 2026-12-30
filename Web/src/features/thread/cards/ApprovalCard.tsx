@@ -4,9 +4,10 @@
  * what Return does while the message box is empty. The Simple view leads with what a command does in
  * plain words, keeps the command behind Show Command, and offers Don't allow and Allow once, with the
  * wider allows in More. Always allow asks first, since it outlasts the chat. In a chat, More also has
- * Don't Allow and Stop and the chat's approval settings.
+ * Don't Allow and Stop and the chat's approval settings. A Bot using your Mac asks to bring an app to
+ * the front with all four answers in sight: once, for the task, always, or not.
  */
-import { Check, ChevronDown, ChevronRight, CircleStop, Folder, Globe, ShieldCheck, SquareTerminal, X } from 'lucide-react'
+import { AppWindowMac, Check, ChevronDown, ChevronRight, CircleStop, Folder, Globe, ShieldCheck, SquareTerminal, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -26,12 +27,23 @@ export interface ApprovalShown {
   choices: readonly ApprovalChoice[]
   kind?: ApprovalKind
   readWrite?: boolean
+  bundle?: string
 }
 
-const titles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'Allow in this chat', always: 'Always allow', deny: 'Don’t allow' }
+const chatTitles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'Allow in this chat', always: 'Always allow', deny: 'Don’t allow' }
+
+const titleOf = (choice: ApprovalChoice, kind: ApprovalKind) => (kind === 'app' && choice === 'session' ? 'Allow for task' : chatTitles[choice])
+
+/** An app's allows, which the paired Mac keeps and Hermes doesn't. */
+const appExplanations: Record<Exclude<ApprovalChoice, 'deny'>, string> = {
+  once: 'Brings it to the front for this step only.',
+  session: 'Lets this task bring apps to the front until it ends.',
+  always: 'Saved for this app on the paired Mac. You can remove it in Mac Access.'
+}
 
 /** What a choice covers, from Hermes. On a folder or site, `once` lasts until the sandbox is switched off and `always` saves the rule. */
 function explanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string {
+  if (kind === 'app') return choice === 'deny' ? `Leaves your apps as they are. ${agentName} is told and carries on.` : appExplanations[choice]
   const command = kind === 'command'
   switch (choice) {
     case 'once':
@@ -47,6 +59,10 @@ function explanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: stri
 
 /** The line over the buttons for a choice that covers more than this once. */
 function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string | null {
+  if (kind === 'app') {
+    if (choice === 'session') return '“Allow for task” covers bringing apps to the front until this task ends.'
+    return choice === 'always' ? '“Always allow” covers this app on the paired Mac. You can remove it in Mac Access.' : null
+  }
   const command = kind === 'command'
   switch (choice) {
     case 'session':
@@ -60,7 +76,7 @@ function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): s
   }
 }
 
-const icons = { command: SquareTerminal, folder: Folder, site: Globe }
+const icons = { command: SquareTerminal, folder: Folder, site: Globe, app: AppWindowMac }
 
 /** What the card says for the moment it takes to fold away. */
 const answered: Record<ApprovalChoice, string> = { once: 'Allowed once', session: 'Allowed in this chat', always: 'Always allowed', deny: 'Not allowed' }
@@ -89,6 +105,7 @@ export function ApprovalCard({
   const chosen = useChosen(pressed)
   const commandId = useId()
   const kind = approval.kind ?? 'command'
+  const isApp = kind === 'app'
   const heading = approvalHeading(approval, agentName)
   const words = plainDescription({ kind, command: approval.command, description: approval.description })
   const offers = (choice: ApprovalChoice) => approval.choices.includes(choice)
@@ -100,22 +117,25 @@ export function ApprovalCard({
   /** What a button does: “Always allow” asks first. */
   const press = (choice: ApprovalChoice) => (choice === 'always' ? setConfirms(true) : answer(choice))
   // Why it may keep asking: the gateway decides which allows a request can have.
-  const onlyOnce = wider.length === 0 && offers('once') && onSettings !== undefined
+  const onlyOnce = !isApp && wider.length === 0 && offers('once') && onSettings !== undefined
 
   const button = (choice: ApprovalChoice) => (
     <Tooltip key={choice}>
       <TooltipTrigger asChild>
         <CardButton tone={choice === 'once' ? 'primary' : 'quiet'} disabled={disabled} onClick={() => press(choice)} className="whitespace-nowrap" aria-description={explanation(choice, kind, agentName)}>
-          {titles[choice]}
+          {titleOf(choice, kind)}
         </CardButton>
       </TooltipTrigger>
       <TooltipContent>{explanation(choice, kind, agentName)}</TooltipContent>
     </Tooltip>
   )
 
-  // The Advanced view has the wider allows as buttons of their own.
-  const inMenu = advancedView ? [] : wider
-  const more = (inMenu.length > 0 || onDenyAndStop || onSettings) && (
+  // The Advanced view has the wider allows as buttons of their own, and so does an app in both.
+  const showsWider = advancedView || isApp
+  const inMenu = showsWider ? [] : wider
+  // Hermes's approval settings hold no app.
+  const settings = isApp ? undefined : onSettings
+  const more = (inMenu.length > 0 || onDenyAndStop || settings) && (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <CardButton disabled={disabled} aria-description={inMenu.length > 0 ? 'Allows more than this once, and more' : 'More ways to answer, and settings'} className="gap-1">
@@ -126,11 +146,11 @@ export function ApprovalCard({
       <DropdownMenuContent align="start" className="max-w-80">
         {inMenu.map((choice) => (
           <DropdownMenuItem key={choice} disabled={disabled} onSelect={() => press(choice)} className="flex-col items-start gap-0.5">
-            <span className="text-[13px] font-medium">{titles[choice]}</span>
+            <span className="text-[13px] font-medium">{titleOf(choice, kind)}</span>
             <span className="text-[12px] text-secondary-ink">{explanation(choice, kind, agentName)}</span>
           </DropdownMenuItem>
         ))}
-        {inMenu.length > 0 && (onDenyAndStop || onSettings) && <DropdownMenuSeparator />}
+        {inMenu.length > 0 && (onDenyAndStop || settings) && <DropdownMenuSeparator />}
         {onDenyAndStop && (
           <DropdownMenuItem
             disabled={disabled}
@@ -143,8 +163,8 @@ export function ApprovalCard({
             Don’t Allow and Stop
           </DropdownMenuItem>
         )}
-        {onSettings && (
-          <DropdownMenuItem onSelect={onSettings}>
+        {settings && (
+          <DropdownMenuItem onSelect={settings}>
             <ShieldCheck aria-hidden="true" />
             Approval Settings…
           </DropdownMenuItem>
@@ -155,11 +175,11 @@ export function ApprovalCard({
 
   // A folder or site shows its path or host in both views, which reads as one; a command only once asked for in the Simple one.
   const showsCode = advancedView || kind !== 'command' || showsCommand
-  const scopes = advancedView ? (['once', 'session', 'always'] as const).filter(offers).flatMap((choice) => scope(choice, kind, agentName) ?? []) : []
+  const scopes = showsWider ? (['once', 'session', 'always'] as const).filter(offers).flatMap((choice) => scope(choice, kind, agentName) ?? []) : []
 
   return (
     <CardSurface
-      label={`${heading}: ${advancedView ? approval.command : words}`}
+      label={`${heading}: ${advancedView && !isApp ? approval.command : words}`}
       onKeyDown={(event) => {
         // The message box's 1 and 2, with the focus on the card. Return stays with the button it's on.
         if (disabled || event.repeat || event.key === 'Enter') return
@@ -172,7 +192,7 @@ export function ApprovalCard({
       }}
     >
       <CardHeader icon={icons[kind]} title={heading}>
-        {(advancedView ? approval.description : words) && <CardNote>{advancedView ? approval.description : words}</CardNote>}
+        {(advancedView ? approval.description : words) && <CardNote className={isApp ? 'whitespace-pre-line' : undefined}>{advancedView ? approval.description : words}</CardNote>}
         {!advancedView && kind === 'command' && (
           <button
             type="button"
@@ -189,7 +209,7 @@ export function ApprovalCard({
       {showsCode && (
         <div className={cn(showsCommand && 'card-part-in')}>
           <CardCode id={commandId} folds>
-            {approval.command}
+            {approval.bundle ?? approval.command}
           </CardCode>
         </div>
       )}
@@ -204,10 +224,10 @@ export function ApprovalCard({
       {chosen ? (
         <p className="flex min-h-10 items-center justify-end gap-1.5 px-3.5 pb-2 text-[13px] font-medium text-ink">
           {chosen === 'deny' ? <X className="size-3.5" aria-hidden="true" /> : <Check className="size-3.5" aria-hidden="true" />}
-          {answered[chosen]}
+          {isApp && chosen === 'session' ? 'Allowed for the task' : answered[chosen]}
         </p>
       ) : (
-        <CardActions divided={showsCode && scopes.length === 0} start={<>{advancedView && wider.map((choice) => button(choice))}{more}</>}>
+        <CardActions divided={showsCode && scopes.length === 0} start={<>{showsWider && wider.map((choice) => button(choice))}{more}</>}>
           {offers('deny') && button('deny')}
           {offers('once') && button('once')}
         </CardActions>
@@ -215,8 +235,17 @@ export function ApprovalCard({
       <Confirm
         open={confirms && !disabled}
         onOpenChange={setConfirms}
-        title={kind === 'command' ? 'Always allow commands like this?' : 'Always allow this?'}
+        title={isApp ? `Always bring ${approval.command} to the front?` : kind === 'command' ? 'Always allow commands like this?' : 'Always allow this?'}
         message={
+          isApp ? (
+            <>
+              {agentName} and your other Bots will be able to bring this app to the front on the paired Mac without asking, from now on:{' '}
+              <bdi dir="ltr" className="font-mono text-[12.5px] break-all text-ink">
+                {approval.bundle}
+              </bdi>{' '}
+              You can remove it in Mac Access.
+            </>
+          ) : (
           <>
             {kind === 'command' ? `${agentName} will run commands like this one without asking, in every chat, from now on:` : `${agentName} will be able to use this without asking, from now on:`}{' '}
             <bdi dir="ltr" className="line-clamp-4 font-mono text-[12.5px] break-all text-ink">
@@ -224,6 +253,7 @@ export function ApprovalCard({
             </bdi>{' '}
             {onSettings ? 'You can remove the rule in Approval Settings.' : 'Hermes saves it as a rule.'}
           </>
+          )
         }
         verb="Always Allow"
         onConfirm={() => answer('always')}

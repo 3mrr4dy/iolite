@@ -1,22 +1,32 @@
 /**
  * The tools behind a finished turn, for the Simple view: friendly names and how often each was used.
- * It reads a step's name and state only. What a tool was given and what came of it can hold paths,
- * commands and secrets, so those stay in the Advanced view.
+ * It reads a step's name and state, and which of a fixed list of things a Mac app call did. Anything
+ * else a tool was given and what came of it can hold paths, commands and secrets, so those stay in
+ * the Advanced view.
  */
-import { macAction } from '@/features/thread/macActivity'
+import { macAction, macOperationWords } from '@/features/thread/macActivity'
+import { isMacAppTool } from '@/model/chat/macOperation'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 
 interface Calls {
   count: number
   failed: number
+  /** Still at work, of `count`. */
+  active: number
+  /** How long the finished ones took together, when Hermes says. */
+  seconds: number | null
 }
 
-/** One thing a service was asked to do: "Search site catalog". */
+/** One thing a service, the browser or an app on the Mac was asked to do: "Search site catalog". */
 export interface ServiceAction extends Calls {
+  /** The first of its calls. */
+  id: string
   label: string
 }
 
 export interface UsedTool extends Calls {
+  /** The first of its calls, which names its row as its words change. */
+  id: string
   /** What it did, as a line of its own: "Searched the web", or "Couldn’t search the web" when no call worked. */
   label: string
   /** The first of its calls by Hermes's name, for the icon. Never shown. */
@@ -24,6 +34,9 @@ export interface UsedTool extends Calls {
   /** The service whose tools these are, with what it was asked to do: all of a server's tools are one. */
   service: string | null
   actions: ServiceAction[]
+  /** Hermes's name for the newest call still running, for what it says meanwhile (`nowDoing`), and how far that is when it says so as a percentage. */
+  running: string | null
+  progress: string | null
 }
 
 /** What a tool did, and the same when none of its calls worked. */
@@ -34,6 +47,20 @@ const memory: Words = ['Used memory', 'Couldn’t use memory']
 const todos: Words = ['Kept a to-do list', 'Couldn’t update its to-do list']
 const audio: Words = ['Worked on audio', 'Couldn’t make audio']
 const browser: Words = ['Used the browser', 'Couldn’t use the browser']
+/** What the browser was asked to do, by the tool's name alone: which page, and what was typed, aren't shown. */
+const browserActions: Record<string, string> = {
+  browser_navigate: 'Open a page',
+  browser_snapshot: 'Read the page',
+  browser_click: 'Click',
+  browser_type: 'Type',
+  browser_press: 'Press a key',
+  browser_scroll: 'Scroll',
+  browser_back: 'Go back',
+  browser_vision: 'Look at the page',
+  browser_screenshot: 'Take a picture of the page',
+  browser_get_images: 'Look for pictures',
+  browser_console: 'Check the page’s log'
+}
 const discovery: Words = ['Looked for tools', 'Couldn’t look for tools']
 const unknown: Words = ['Used another tool', 'Couldn’t use another tool']
 
@@ -111,7 +138,7 @@ export function named(tool: string): Named {
   const mac = macAction(tool)
   if (mac) return plain([mac[1], mac[2]])
   if (Object.hasOwn(known, tool)) return plain(known[tool])
-  if (tool.startsWith('browser_')) return plain(browser)
+  if (tool.startsWith('browser_')) return { ...plain(browser), action: Object.hasOwn(browserActions, tool) ? browserActions[tool] : null }
   if (!plainName.test(tool)) return plain(unknown)
   const [, server, action] = serverTool.exec(tool) ?? []
   const does = wordsOf(action ?? tool.replace(/^mcp_+/i, ''))
@@ -130,29 +157,48 @@ export function toldSteps(steps: readonly ToolStep[]): readonly ToolStep[] {
   return used.length > 0 ? used : tools
 }
 
-/** Each kind of tool in `steps` once, in the order they were first used; a service's tools are one kind. */
+/** A percentage a tool gave. Its own words can hold a path or a command, so nothing else of it shows. */
+export const percentOf = ({ progress }: ToolStep) => (progress && /^\d{1,3}%$/.test(progress) ? progress : null)
+
+const noCalls = (): Calls => ({ count: 0, failed: 0, active: 0, seconds: null })
+
+/** A Mac app call that doesn't say what it did, among others that do. */
+const otherMacAction = 'Another action'
+
+/**
+ * Each kind of tool in `steps` once, in the order they were first used; a service's tools are one kind.
+ * So are the Mac's app and window calls, whose actions stay in the order they came: opening an app,
+ * reading its window and pressing a key only make sense as a sequence.
+ */
 export function usedTools(steps: readonly ToolStep[]): UsedTool[] {
-  const tools = new Map<string, Calls & { words: Words; tool: string; service: string | null; actions: Map<string, ServiceAction> }>()
-  for (const { name, state } of toldSteps(steps)) {
-    const { words, service, action } = named(name)
-    const tool = tools.get(words[0]) ?? { words, tool: name, service, actions: new Map(), count: 0, failed: 0 }
-    tools.set(words[0], tool)
+  const tools = new Map<string, Omit<UsedTool, 'label' | 'actions'> & { words: Words; actions: ServiceAction[] }>()
+  for (const step of toldSteps(steps)) {
+    const { words, service, action: does } = named(step.name)
+    const onMac = isMacAppTool(step.name)
+    const action = onMac ? (macOperationWords(step.operation) ?? otherMacAction) : does
+    const kind = onMac ? 'mac app' : words[0]
+    const tool = tools.get(kind) ?? { ...noCalls(), id: step.id, words, tool: step.name, service, actions: [], running: null, progress: null }
+    tools.set(kind, tool)
     const counted: Calls[] = [tool]
     if (action !== null) {
-      const asked = tool.actions.get(action) ?? { label: action, count: 0, failed: 0 }
-      tool.actions.set(action, asked)
+      const before = onMac ? tool.actions.slice(-1) : tool.actions
+      let asked = before.find(({ label }) => label === action)
+      if (!asked) tool.actions.push((asked = { ...noCalls(), id: step.id, label: action }))
       counted.push(asked)
     }
+    if (step.state === 'running') Object.assign(tool, { running: step.name, progress: percentOf(step) })
     for (const calls of counted) {
       calls.count += 1
-      if (state === 'failed') calls.failed += 1
+      if (step.state === 'failed') calls.failed += 1
+      if (step.state === 'running') calls.active += 1
+      else if (step.duration !== undefined) calls.seconds = (calls.seconds ?? 0) + step.duration
     }
   }
-  return [...tools.values()].map(({ words, tool, service, actions, count, failed }) => {
-    const none = failed === count
+  return [...tools.values()].map(({ words, actions, ...tool }) => {
+    const none = tool.failed === tool.count
     // Looking for tools is one thing, however many looks it took.
-    const calls = words === discovery ? { count: 1, failed: none ? 1 : 0 } : { count, failed }
-    return { label: words[none ? 1 : 0], tool, service, actions: [...actions.values()], ...calls }
+    const calls = words === discovery ? { count: 1, failed: none ? 1 : 0, active: Math.min(tool.active, 1) } : {}
+    return { ...tool, label: words[none ? 1 : 0], actions: actions.every(({ label }) => label === otherMacAction) ? [] : actions, ...calls }
   })
 }
 
@@ -184,14 +230,23 @@ function joined(first: string, second: string): string {
 }
 
 /** After a label that says "Couldn’t …" itself when no call worked. */
-export function callsNote({ count, failed }: Calls): string | null {
+export function callsNote({ count, failed, active }: Calls): string | null {
+  if (active > 0) return activeNote(count, failed, active)
   if (count === 1) return null
   if (failed === count) return `tried ${count} times`
   return failed > 0 ? `${failed} of ${count} didn’t work` : `${count} times`
 }
 
+/** While one runs: how the ones before it went, and how many run together. */
+function activeNote(count: number, failed: number, active: number): string | null {
+  const before = count - active
+  const notes = [active > 1 ? `${active} at once` : null, before === 0 ? null : failed > 0 ? `${failed} of ${before} before didn’t work` : `${before} done`]
+  return notes.filter(Boolean).join(' · ') || null
+}
+
 /** After what a service was asked to do, which reads the same whether it worked or not. */
 export function actionNote(calls: Calls): string | null {
+  if (calls.active > 0) return callsNote(calls) ?? 'now'
   if (calls.failed < calls.count) return callsNote(calls)
   return calls.count === 1 ? 'didn’t work' : `tried ${calls.count} times, none worked`
 }

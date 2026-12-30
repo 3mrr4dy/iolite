@@ -1,6 +1,7 @@
+import type { MacOperation } from '@/model/chat/macOperation'
 import type { MacTool } from '@/model/chat/transcriptItem'
 
-/** Display only the paired Mac tool name. Arguments, paths and output stay out of Simple view. */
+/** Display only the paired Mac tool name and its kind of operation. Other arguments, paths and output stay out of Simple view. */
 const macActions = {
   mac_run: ['Running a command on Mac', 'Ran commands on Mac', 'Couldn’t run commands on Mac'],
   mac_read: ['Reading a file on Mac', 'Read a file on Mac', 'Couldn’t read a file on Mac'],
@@ -15,4 +16,30 @@ const macActions = {
 
 export function macAction(name: string) {
   return Object.hasOwn(macActions, name) ? macActions[name as keyof typeof macActions] : undefined
+}
+
+/** What was asked, not that it came off: history leaves out which calls failed. */
+const operationWords: Record<MacOperation, string> = {
+  status: 'Check app',
+  open: 'Open app',
+  activate: 'Bring app forward',
+  inspect: 'Read window',
+  press: 'Press button',
+  press_sequence: 'Press several buttons',
+  set_text: 'Fill in text',
+  move: 'Move pointer',
+  click: 'Click',
+  double_click: 'Double-click',
+  right_click: 'Right-click',
+  drag: 'Drag',
+  scroll: 'Scroll',
+  key: 'Press key',
+  type: 'Type text',
+  screenshot: 'Take screenshot',
+  read_screen: 'Read text on screen'
+}
+
+/** `null` for one that isn't on the list, also from an offline copy another version of the page wrote. */
+export function macOperationWords(operation: string | undefined): string | null {
+  return operation !== undefined && Object.hasOwn(operationWords, operation) ? operationWords[operation as MacOperation] : null
 }

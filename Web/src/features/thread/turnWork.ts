@@ -1,7 +1,7 @@
 /**
  * What a finished turn did on the way to its answer. In a session its tools, its progress and what it
  * said between them fold into one line just before the answer (TurnWorkLine.tsx). In a Bot's chat what
- * it said stays a message, and the rest is behind a small mark beside the last one (ReplyTools.tsx).
+ * it said stays a message, and the rest opens under the last one from a small mark beside it (ReplyTools.tsx).
  * Only those fold. What you wrote or approved, notices, errors, files and the answer keep their own rows.
  */
 import { macAction } from '@/features/thread/macActivity'
@@ -144,6 +144,13 @@ export const stepsOf = ({ folded }: TurnWork, items: readonly TranscriptItem[]) 
     return content.kind === 'activity' ? content.steps : []
   })
 
+/** Each run of steps it folds, by its first step: what a run you opened is remembered by. */
+export const runNames = ({ folded }: TurnWork, items: readonly TranscriptItem[]) =>
+  folded.flatMap((at) => {
+    const { content } = items[at]
+    return content.kind === 'activity' ? content.steps.slice(0, 1).map((step) => step.id) : []
+  })
+
 /** Whether the Simple view, which keeps to-dos, helpers and reasoning to the Advanced one, has something behind the line. */
 const tellsSimply = (work: TurnWork, items: readonly TranscriptItem[]) => work.folded.some((at) => items[at].content.kind === 'assistant') || toldSteps(stepsOf(work, items)).length > 0
 
@@ -194,15 +201,20 @@ export function workEntries(work: TurnWork, items: readonly TranscriptItem[], sh
   /** What was timed, up to the calls listed so far. */
   const timed = showsTools ? (work.time?.steps ?? []) : []
   let next = 0
+  /** Advanced keeps each run as it came. Simple has one list for all of them up to the next words, as while the turn ran. */
+  let run: ToolStep[] = []
   const thoughtsUntil = (end: number) => {
     for (; next < end; next++) if (!timed[next].tool && timed[next].seconds !== null) entries.push({ kind: 'thought', id: timed[next].id, seconds: timed[next].seconds! })
   }
   for (const at of work.folded) {
     const { id, content } = items[at]
-    if (content.kind === 'assistant') entries.push({ kind: 'words', id, text: content.text })
+    if (content.kind === 'assistant') {
+      entries.push({ kind: 'words', id, text: content.text })
+      run = []
+    }
     else if (content.kind === 'progress' && showsTools) entries.push({ kind: 'progress', id, todos: content.todos, helpers: content.helpers })
     else if (content.kind === 'activity') {
-      let run: ToolStep[] = []
+      if (showsTools) run = []
       for (const step of content.steps) {
         if (told && !told.has(step)) continue
         const place = timed.findIndex((one, index) => index >= next && one.id === step.id)

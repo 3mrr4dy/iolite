@@ -29,19 +29,18 @@ extension SessionProgress {
 #if os(iOS)
     /// iPhone: what a Bot is doing while its reply runs, where the reply will be. Its face, a few words
     /// of the app's own and how long it has gone, with a thin light in its colour going round the edge.
-    /// A tap opens the tools used so far inside the same surface: their names, never what they were
-    /// given (`UsedTool`). The Mac's is `BotLiveRow`, and a session has no capsule.
+    /// A tap opens the tools used so far inside the same surface (`ToolActivityList`): their names,
+    /// never what they were given. The Mac's is `BotLiveRow`, and a session has no capsule.
     struct BotActivityCapsule: View {
         let contact: Contact
         let progress: SessionProgress
         let since: Date?
         /// `nil` with nothing to open: no tool yet, or the Advanced view, which lists the steps itself.
         let tools: ReplyTools?
-        /// The turn's, as the capsule goes and comes back around the words it writes.
-        @Binding var isOpen: Bool
         /// Opened by you: brought into sight if it opened under the message box (`FoldReveal`).
         @State private var revealing = false
         @Environment(\.foldReveal) private var foldReveal
+        @Environment(\.openToolLists) private var lists
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.motionPaused) private var motionPaused
         @Environment(\.conversationSight) private var sight
@@ -51,15 +50,15 @@ extension SessionProgress {
         private static let radius: CGFloat = 22
         private static let shape = RoundedRectangle(cornerRadius: radius, style: .circular)
 
-        private var showsTools: Bool { isOpen && tools != nil }
+        private var showsTools: Bool { tools.map { lists?.isOpen($0.id) == true } ?? false }
 
         var body: some View {
             SteadyPace(progress: progress) { shown in
                 surface(shown)
                     // Here, not in the words: the surface grows and shrinks with them.
                     .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: shown)
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: showsTools)
-                    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: tools != nil)
+                    // A tool that comes or changes while the list is open moves the rest aside.
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: tools)
             }
             .revealsInConversation($revealing)
             .padding(.trailing, Theme.agentSideRoom)
@@ -70,9 +69,7 @@ extension SessionProgress {
             VStack(alignment: .leading, spacing: 0) {
                 // Always a button, so the face isn't made again when the first tool gives it something to open.
                 Button {
-                    guard tools != nil else { return }
-                    isOpen.toggle()
-                    revealing = isOpen && foldReveal != nil
+                    if let tools { lists?.toggle(tools.id) }
                 } label: {
                     line(shown)
                 }
@@ -85,10 +82,13 @@ extension SessionProgress {
                 .accessibilityHint(tools == nil ? Text(verbatim: "") : Text("Shows the tools used so far"))
                 .accessibilityRemoveTraits(tools == nil ? .isButton : [])
                 .accessibilityAddTraits(.updatesFrequently)
-                if showsTools, let tools {
-                    VStack(alignment: .leading, spacing: 10) { ReplyToolsRows(tools: tools) }
-                        .padding(EdgeInsets(top: 4, leading: 13, bottom: 14, trailing: 16))
-                        .transition(.opacity)
+                if let tools {
+                    ToolFold(isOpen: showsTools, opensWidth: true) {
+                        ToolActivityList(tools: tools)
+                            .padding(EdgeInsets(top: 4, leading: 13, bottom: 14, trailing: 16))
+                    } opened: {
+                        revealing = foldReveal != nil
+                    }
                 }
             }
             .background { BotBubble(shape: Self.shape) }
@@ -100,17 +100,24 @@ extension SessionProgress {
             HStack(spacing: 9) {
                 face(shown.phase)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    ZStack(alignment: .leading) {
-                        Text(verbatim: shown.text)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .id(shown.text)
-                            .transition(
-                                .asymmetric(
-                                    insertion: .offset(y: 6).combined(with: .opacity),
-                                    removal: .offset(y: -6).combined(with: .opacity)))
+                    HStack(alignment: .lastTextBaseline, spacing: 2) {
+                        ZStack(alignment: .leading) {
+                            Text(verbatim: shown.stem)
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .id(shown.text)
+                                .transition(
+                                    .asymmetric(
+                                        insertion: .offset(y: 6).combined(with: .opacity),
+                                        removal: .offset(y: -6).combined(with: .opacity)))
+                        }
+                        // The words' own "…", which moves on through one phase into the next.
+                        if shown.stem != shown.text {
+                            WorkingDots(color: Theme.ink, moves: shown.phase == .thinking || shown.phase == .acting)
+                                .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+                        }
                     }
                     if let since, !shown.isStill {
                         SessionElapsed(since: since).foregroundStyle(Theme.secondaryInk)
@@ -122,6 +129,7 @@ extension SessionProgress {
                         .scaledFont(size: 10, weight: .semibold)
                         .foregroundStyle(Theme.secondaryInk)
                         .rotationEffect(.degrees(showsTools ? 180 : 0))
+                        .animation(reduceMotion ? nil : ToolFoldMotion.spring, value: showsTools)
                         .transition(.opacity)
                 }
             }

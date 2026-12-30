@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, newestPage, rowShowing, rowsUntil, showingEarlier, showingLater, transcriptRows, unspokenSteps, windowAfterReload, windowAround, windowBounds, windowFirst, windowNear, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, newestPage, rowShowing, rowsUntil, showingEarlier, showingLater, transcriptRows, turnSteps, windowAfterReload, windowAround, windowBounds, windowFirst, windowNear, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -263,15 +263,13 @@ describe('workingWords', () => {
   })
 })
 
-describe('unspokenSteps', () => {
+describe('turnSteps', () => {
   const used = (id: number, name: string) => item(id, { kind: 'activity', steps: [{ id: String(id), name, context: '', state: 'done' }] })
-  const names = (list: TranscriptItem[], start = 0) => unspokenSteps(list, start)?.map((step) => step.name) ?? null
+  const names = (list: TranscriptItem[], start = 0) => turnSteps(list, start)?.map((step) => step.name) ?? null
 
-  it('are this turn’s since the Bot last said something, across what you wrote meanwhile', () => {
+  it('are all of this turn’s, across what was said meanwhile, and none of the turn’s before', () => {
     const asked = item(9, { kind: 'user', text: 'And the logs?' } as Content)
-    expect(names([used(0, 'terminal'), used(1, 'read_file'), asked, used(2, 'patch')], 1)).toEqual(['read_file', 'patch'])
-    expect(names([used(0, 'terminal'), item(1), used(2, 'patch')])).toEqual(['patch'])
-    expect(names([used(0, 'terminal'), item(1)])).toBeNull()
+    expect(names([used(0, 'terminal'), used(1, 'read_file'), item(5), asked, used(2, 'patch')], 1)).toEqual(['read_file', 'patch'])
   })
 
   it('are nothing to open when the only one is private reasoning', () => {

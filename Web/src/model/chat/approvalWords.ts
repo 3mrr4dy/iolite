@@ -7,7 +7,7 @@
  */
 import { shortCommand } from '@/model/chat/prompts'
 
-export type ApprovalKind = 'command' | 'folder' | 'site'
+export type ApprovalKind = 'command' | 'folder' | 'site' | 'app'
 
 export interface ApprovalForWords {
   /** A command unless the gateway says otherwise. */
@@ -17,12 +17,14 @@ export interface ApprovalForWords {
 }
 
 /** What `approval` asks for, as its card and the "Waiting on you" rows say it (ApprovalCard.swift's `heading`). */
-export function approvalHeading(approval: { kind?: ApprovalKind; readWrite?: boolean }, agentName: string): string {
+export function approvalHeading(approval: { kind?: ApprovalKind; command?: string; readWrite?: boolean }, agentName: string): string {
   switch (approval.kind ?? 'command') {
     case 'folder':
       return approval.readWrite ? `${agentName} wants to read and change a folder` : `${agentName} wants to read a folder`
     case 'site':
       return `${agentName} wants to reach a site`
+    case 'app':
+      return `${agentName} wants to bring ${approval.command || 'an app'} to the front`
     default:
       return `${agentName} wants to run a command`
   }
@@ -40,6 +42,8 @@ export function plainAsk(approval: ApprovalForWords): string {
       return 'Wants to open a folder'
     case 'site':
       return 'Wants to reach a site'
+    case 'app':
+      return 'Wants to bring an app to the front'
     default:
       return 'Wants to run a command'
   }
@@ -47,6 +51,9 @@ export function plainAsk(approval: ApprovalForWords): string {
 
 /** A chat's notification for it: the command in the Advanced view, only what kind of request in the Simple one. */
 export function waitingAsk(approval: ApprovalForWords, advanced: boolean, by?: string): string {
+  if (advanced && approval.kind === 'app') {
+    return by ? `${by} wants to bring “${shortCommand(approval)}” to the front` : `Wants to bring “${shortCommand(approval)}” to the front`
+  }
   if (advanced) return by ? `${by} wants to run “${shortCommand(approval)}”` : `Wants to run “${shortCommand(approval)}”`
   if (!by) return plainAsk(approval)
   switch (approval.kind ?? 'command') {
@@ -54,6 +61,8 @@ export function waitingAsk(approval: ApprovalForWords, advanced: boolean, by?: s
       return `${by} wants to open a folder`
     case 'site':
       return `${by} wants to reach a site`
+    case 'app':
+      return `${by} wants to bring an app to the front`
     default:
       return `${by} wants to run a command`
   }

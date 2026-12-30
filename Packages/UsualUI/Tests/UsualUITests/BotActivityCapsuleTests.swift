@@ -52,4 +52,10 @@ struct BotActivityCapsuleTests {
         #expect(offline?.text == "Waiting to reconnect…")
         #expect(offline?.isStill == true)
     }
+
+    /// Three dots move in the place of the words' "…". VoiceOver still reads the whole.
+    @Test func theDotsStandForTheEllipsis() {
+        #expect(SessionProgress.thinking.stem == "Thinking")
+        #expect(SessionProgress(text: "Done").stem == "Done")
+    }
 }

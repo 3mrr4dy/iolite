@@ -23,6 +23,27 @@ final class MacPolicy: ObservableObject {
         case off, foreground, background
     }
 
+    // A task is one attended request across all its tool calls. The gateway issues a
+    // fresh, unguessable scope on the next turn. No task token is written to defaults.
+    private var foregroundTasks: [String] = []
+
+    func allowsForeground(_ app: String, scope: String?) -> Bool {
+        guard background else { return false }
+        return settings.appRules["foreground " + app] == .allow || scope.map(foregroundTasks.contains) == true
+    }
+
+    func allowForegroundForTask(_ scope: String) {
+        guard background, !foregroundTasks.contains(scope) else { return }
+        foregroundTasks.append(scope)
+        if foregroundTasks.count > 128 { foregroundTasks.removeFirst() }
+    }
+
+    func rememberForeground(_ app: String) {
+        guard background, MacApplications.valid(["activate", app]) else { return }
+        settings.appRules["foreground " + app] = .allow
+        save()
+    }
+
     var background: Bool { userAccount && settings.computerUse == .background }
 
     struct Settings: Codable {
@@ -131,6 +152,7 @@ final class MacPolicy: ObservableObject {
     /// The local account choice lasts until it is turned off on this Mac.
     func useAccount(_ decision: Decision) {
         guard !userAccount, decision != .deny else { return }
+        foregroundTasks.removeAll()
         onChange?()
         projectSettings = settings
         settings = Settings(device: decision, reviewChanges: false)
@@ -139,6 +161,7 @@ final class MacPolicy: ObservableObject {
 
     func useProject() {
         guard let saved = projectSettings else { return }
+        foregroundTasks.removeAll()
         onChange?()
         defaults?.removeObject(forKey: key + ".account")
         projectSettings = nil
@@ -152,6 +175,7 @@ final class MacPolicy: ObservableObject {
     }
 
     func change(_ update: (inout Settings) -> Void) {
+        foregroundTasks.removeAll()
         onChange?()
         update(&settings)
         save()
@@ -159,6 +183,7 @@ final class MacPolicy: ObservableObject {
 
     func forget() {
         guard !userAccount else { return }
+        foregroundTasks.removeAll()
         onChange?()
         scoped?.stopAccessingSecurityScopedResource()
         scoped = nil

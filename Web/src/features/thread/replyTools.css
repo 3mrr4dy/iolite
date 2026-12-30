@@ -20,6 +20,14 @@
       color 0.12s ease-out;
   }
 }
+.reply-tools[aria-expanded='true'] .reply-tools-chevron {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reply-tools-chevron {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
 /* Something that didn't work shouldn't fade into the background. */
 .reply-tools:has(.reply-tools-failed) {
   opacity: 1;

@@ -4,7 +4,7 @@ import { Brain, ListChecks } from 'lucide-react'
 import { createContext } from 'react'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { toolIcon } from '@/features/thread/toolIcons'
-import { stepsOf, type TurnWork, type WorkEntry, workEntries } from '@/features/thread/turnWork'
+import { runNames, stepsOf, type TurnWork, type WorkEntry, workEntries } from '@/features/thread/turnWork'
 import { receiptLine, type UsedTool, usedTools } from '@/features/thread/usedTools'
 
 export interface ReplyToolsUsed {
@@ -13,6 +13,8 @@ export interface ReplyToolsUsed {
   tools: readonly UsedTool[]
   /** Some call didn't work. */
   failed: boolean
+  /** Its turn in `OpenedRunsContext`: each run of steps in it by its first, as the waiting bubble names them, so a list you left open stays open. */
+  names: readonly string[]
   /** For screen readers: the mark has no words. */
   label: string
   /** Every step, in order, for the Advanced view; `null` in the Simple one, which has `tools`. */
@@ -31,5 +33,6 @@ export function replyTools(work: TurnWork, items: readonly TranscriptItem[], sho
   // Advanced also has a turn that only thought or kept a list.
   if (icons.length === 0) icons.push(entries?.some(({ kind }) => kind === 'progress') ? ListChecks : Brain)
   const { title, note } = tools.length > 0 ? receiptLine(tools, false) : { title: 'Steps before this reply', note: null }
-  return { icons, tools, failed: tools.some((tool) => tool.failed > 0), label: note ? `${title}, ${note}` : title, entries }
+  const names = [...runNames(work, items), `work-${work.id}`]
+  return { icons, tools, names, failed: tools.some((tool) => tool.failed > 0), label: note ? `${title}, ${note}` : title, entries }
 }

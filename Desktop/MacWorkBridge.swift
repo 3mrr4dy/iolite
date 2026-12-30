@@ -50,6 +50,11 @@ final class MacWorkBridge: NSObject {
         let drafts = WindowDraft(web)
         self.reviewer.draftAction = { try await drafts.handle($0) }
         super.init()
+        reviewer.stillRequested = { [weak self] id in
+            guard let self, self.live else { return false }
+            let reply = try? await self.send("active", fields: ["id":id])
+            return reply?["active"] as? Bool == true
+        }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(stop), name: NSWindow.willCloseNotification, object: window)
         center.addObserver(self, selector: #selector(minimize), name: NSWindow.willMiniaturizeNotification, object: window)
@@ -89,7 +94,9 @@ final class MacWorkBridge: NSObject {
                         let id = request["id"] as? String
                     {
                         let route = self.web?.url
-                        let watch = self.watch(id, sequence: (request["arguments"] as? [String])?.first == "press_sequence")
+                        let operation = (request["arguments"] as? [String])?.first
+                        let watch = self.watch(id, sequence: operation == "press_sequence" || operation == "activate"
+                            || (operation.map(WindowInput.operations.contains) ?? false))
                         defer { watch.cancel() }
                         let result: [String: Any] = await withCheckedContinuation { continuation in
                             self.reviewer.review(request) { continuation.resume(returning: $0) }

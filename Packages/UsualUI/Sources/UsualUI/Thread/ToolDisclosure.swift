@@ -1,0 +1,228 @@
+#if os(iOS)
+    import HermesKit
+    import SwiftUI
+
+    /// One quiet line for what a turn did, "Ran commands, searched the web +2", which opens in place onto
+    /// the list (`ToolActivityList`). The same line and list under a Bot's reply and over a session's,
+    /// while they run and after. The running Bot's capsule opens the same list inside itself.
+    struct ToolDisclosure: View {
+        let tools: ReplyTools
+        /// Before the line: when the reply came.
+        var time: String? = nil
+        /// Instead of the tools' own summary.
+        var words: (title: String, note: String?)? = nil
+        var spoken: String? = nil
+        /// A session's turn is running: its dot stands where the icon does.
+        var isWorking = false
+        @State private var revealing = false
+        /// Outside a chat, which keeps them for all its lines.
+        @State private var ownLists = OpenToolLists()
+        @Environment(\.openToolLists) private var chatLists
+        @Environment(\.foldReveal) private var foldReveal
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        private var lists: OpenToolLists { chatLists ?? ownLists }
+        private var isOpen: Bool { lists.isOpen(tools.id) }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    lists.toggle(tools.id)
+                } label: {
+                    line
+                }
+                .buttonStyle(.clickable)
+                .accessibilityLabel(Text(verbatim: label))
+                .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+                .accessibilityHint(Text("Shows the tools used"))
+                ToolFold(isOpen: isOpen) {
+                    ToolActivityList(tools: tools)
+                        .padding(EdgeInsets(top: 2, leading: 0, bottom: 10, trailing: 4))
+                } opened: {
+                    revealing = foldReveal != nil
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(reduceMotion ? nil : ToolFoldMotion.spring, value: tools)
+            .revealsInConversation($revealing)
+            .testFrame("replyTools")
+        }
+
+        private var shown: (title: String, note: String?) { words ?? tools.summary }
+
+        private var label: String {
+            let words = spoken ?? [shown.title, shown.note].compactMap(\.self).joined(separator: ", ")
+            return [time, isWorking ? String(localized: "Working") : nil, words].compactMap(\.self)
+                .joined(separator: ", ")
+        }
+
+        private var line: some View {
+            HStack(spacing: 6) {
+                if let time { Text(verbatim: time).scaledFont(size: 11.5).monospacedDigit().fixedSize() }
+                if isWorking {
+                    SessionWorkingDot().padding(.trailing, 2)
+                } else {
+                    Image(systemName: tools.failed > 0 ? "exclamationmark.circle" : tools.symbols.first ?? "wrench")
+                        .scaledFont(size: 12)
+                        .foregroundStyle(tools.failed > 0 ? Theme.danger : Theme.secondaryInk)
+                        .frame(minWidth: 18)
+                }
+                Text(verbatim: shown.title).lineLimit(1, accessibility: 3).multilineTextAlignment(.leading)
+                // Short of room, the summary is cut and what didn't work still shows.
+                if let note = shown.note {
+                    Text(verbatim: "· " + note).lineLimit(1, accessibility: 2).layoutPriority(1)
+                }
+                Image(systemName: "chevron.down")
+                    .scaledFont(size: 9.5, weight: .semibold)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .animation(reduceMotion ? nil : ToolFoldMotion.spring, value: isOpen)
+            }
+            .scaledFont(size: 13)
+            .monospacedDigit()
+            .foregroundStyle(Theme.secondaryInk)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+    }
+
+    enum ToolFoldMotion {
+        /// Without a bounce: the messages below ride on it.
+        static let spring = Animation.smooth(duration: 0.34)
+    }
+
+    /// What a line of tools opens, coming down from under it and fading as it does. Everything below
+    /// follows on each frame. Closed, it isn't there at all. It's open from its first frame when the list
+    /// was open before its line moved.
+    struct ToolFold<Content: View>: View {
+        let isOpen: Bool
+        /// Its line is as narrow as its words, and the list isn't (`BotActivityCapsule`).
+        var opensWidth = false
+        let content: Content
+        /// You opened it, and it has its whole height.
+        let opened: () -> Void
+        @State private var isMounted: Bool
+        @State private var progress: CGFloat
+        /// A close that ends after you opened it again leaves it up.
+        @State private var changes = 0
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        init(
+            isOpen: Bool, opensWidth: Bool = false, @ViewBuilder content: () -> Content,
+            opened: @escaping () -> Void
+        ) {
+            self.isOpen = isOpen
+            self.opensWidth = opensWidth
+            self.content = content()
+            self.opened = opened
+            _isMounted = State(initialValue: isOpen)
+            _progress = State(initialValue: isOpen ? 1 : 0)
+        }
+
+        var body: some View {
+            // A stack, so there's always something to hear the change.
+            VStack(spacing: 0) {
+                if isOpen || isMounted {
+                    content
+                        .opacity(progress)
+                        .modifier(FoldedHeight(progress: progress, opensWidth: opensWidth))
+                        .allowsHitTesting(isOpen)
+                        .accessibilityHidden(!isOpen)
+                        // It has faded by then, or is meant to be there at once.
+                        .transition(.identity)
+                }
+            }
+            .onChange(of: isOpen) { _, open in move(open) }
+        }
+
+        private func move(_ open: Bool) {
+            changes += 1
+            let change = changes
+            if open { isMounted = true }
+            withAnimation(reduceMotion ? nil : ToolFoldMotion.spring, completionCriteria: .logicallyComplete) {
+                progress = open ? 1 : 0
+            } completion: {
+                guard change == changes else { return }
+                if open { opened() } else { isMounted = false }
+            }
+        }
+    }
+
+    /// What a turn did or is doing, one row for each kind of tool: what it was, how often, how it went and
+    /// how long it took. Never what a tool was given or gave back. The Advanced view lists every step.
+    struct ToolActivityList: View {
+        let tools: ReplyTools
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 11) {
+                if tools.entries.isEmpty {
+                    ForEach(tools.used) { ToolActivityRow(tool: $0).transition(.opacity) }
+                } else {
+                    ReplyToolsRows(tools: tools)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Tools used for this reply"))
+        }
+    }
+
+    private struct ToolActivityRow: View {
+        let tool: UsedTool
+
+        var body: some View {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: tool.symbol)
+                    .scaledFont(size: 12)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .frame(minWidth: 18)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    words(tool.doing ?? tool.label, tool.detail, ink: Theme.ink)
+                    ForEach(tool.actions) { words($0.label, $0.note, ink: Theme.secondaryInk) }
+                }
+                Spacer(minLength: 10)
+                if let seconds = tool.seconds, seconds >= ReplyTime.shortestStep {
+                    Text(verbatim: ReplyTimeWords.shown(seconds))
+                        .scaledFont(size: 12)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.secondaryInk)
+                        .fixedSize()
+                        .accessibilityLabel(Text(verbatim: ReplyTimeWords.spoken(seconds)))
+                }
+                mark.frame(minWidth: 16, alignment: .trailing)
+            }
+            .scaledFont(size: 13)
+            .accessibilityElement(children: .combine)
+        }
+
+        /// One text, so a long name keeps its note beside its last word.
+        private func words(_ label: String, _ note: String?, ink: Color) -> some View {
+            let name = Text(verbatim: label).foregroundStyle(ink)
+            let more = Text(verbatim: note.map { " · " + $0 } ?? "").foregroundStyle(Theme.secondaryInk)
+            return Text("\(name)\(more)")
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+
+        @ViewBuilder private var mark: some View {
+            switch tool.state {
+            case .running:
+                WorkingDots(color: Theme.secondaryInk, moves: true)
+                    // Level with the middle of the letters, as the other marks are.
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("Running"))
+            case .done:
+                symbol("checkmark", Theme.secondaryInk).accessibilityLabel(Text("Done"))
+            // The words beside it say so.
+            case .failed: symbol("xmark", Theme.danger).accessibilityHidden(true)
+            case .mixed: symbol("exclamationmark", Theme.danger).accessibilityHidden(true)
+            case .ended: Color.clear.frame(width: 0, height: 0)
+            }
+        }
+
+        private func symbol(_ name: String, _ color: Color) -> some View {
+            Image(systemName: name).scaledFont(size: 10.5, weight: .semibold).foregroundStyle(color)
+        }
+    }
+#endif

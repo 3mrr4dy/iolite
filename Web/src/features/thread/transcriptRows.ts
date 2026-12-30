@@ -13,7 +13,7 @@ import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
 import { doing, stepTarget } from '@/features/thread/activitySummary'
 import { nowDoing } from '@/features/thread/liveActivity'
-import { toldSteps } from '@/features/thread/usedTools'
+import { percentOf, toldSteps } from '@/features/thread/usedTools'
 import { audioPaths, messageBlocks } from '@/features/thread/markdownBlocks'
 import { fileKind } from '@/features/files/fileKind'
 import type { TurnWork } from '@/features/thread/turnWork'
@@ -184,10 +184,12 @@ export function workingWords(state: ActivitySnapshot, showsTools = false): Worki
   return since === undefined ? words : { ...words, since }
 }
 
-/** The running turn's steps since the Bot last said something, for the Simple view, which has no line of its own for them. `null` when none is worth telling. */
-export function unspokenSteps(items: readonly TranscriptItem[], start: number): readonly ToolStep[] | null {
-  const spoke = items.findLastIndex(({ content }) => content.kind === 'assistant')
-  const steps = items.slice(Math.max(start, spoke + 1)).flatMap(({ content }) => (content.kind === 'activity' ? content.steps : []))
+/**
+ * All the running turn's steps, for the Simple view: one list under its waiting line, the same one the
+ * finished turn has. `null` when none is worth telling.
+ */
+export function turnSteps(items: readonly TranscriptItem[], start: number): readonly ToolStep[] | null {
+  const steps = items.slice(start).flatMap(({ content }) => (content.kind === 'activity' ? content.steps : []))
   return toldSteps(steps).length > 0 ? steps : null
 }
 
@@ -218,8 +220,7 @@ function workingActivity(state: ActivitySnapshot, showsTools: boolean): WorkingW
   if (count > 1) return { text: `Running ${count} tools…`, ...(showsTools && step && { target: doing(step.name) }) }
   if (step && showsTools) return { text: doing(step.name), target: stepTarget(step), progress: step.progress }
   if (step) {
-    // A tool's own message can hold a path or a command; a percentage can't.
-    const percent = step.progress && /^\d{1,3}%$/.test(step.progress) ? step.progress : undefined
+    const percent = percentOf(step)
     return { text: `${nowDoing(step.name)}…`, ...(percent && { progress: percent }) }
   }
   if (state.draft !== '') return { text: typingWords }

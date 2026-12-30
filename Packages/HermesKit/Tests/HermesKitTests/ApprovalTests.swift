@@ -47,6 +47,52 @@ struct ApprovalTests {
         #expect(approval.kind == .command)
     }
 
+    private let app: JSONValue = [
+        "session_id": "live-1", "command": "Bring “Helium” to the front\nnet.imput.helium",
+        "description": "Click in the window\nOpen the settings page", "why": .string(ApprovalPrompt.foregroundWhy),
+        "choices": ["once", "deny", "session", "always"],
+    ]
+
+    private func appWith(_ changes: [String: JSONValue]) throws -> ApprovalPrompt {
+        guard case .object(let fields) = app else { throw CancellationError() }
+        let params = JSONValue.object(fields.merging(changes) { $1 })
+        return try #require(ApprovalPrompt(ServerRequest(id: "srq-1", method: "approval", params: params)))
+    }
+
+    @Test func anAppAskedToTheFrontIsReadAndNamedForTheTask() throws {
+        let approval = try appWith([:])
+        #expect(approval.kind == .app(bundle: "net.imput.helium"))
+        #expect(approval.command == "Helium")
+        #expect(approval.description == "Click in the window\nOpen the settings page")
+        #expect(approval.choices == [.once, .deny, .session, .always])
+        #expect(approval.waitingAsk(advanced: true) == "Wants to bring “Helium” to the front")
+        let answered = AnsweredApproval(command: "Helium", choice: .session, subject: .init(approval.kind))
+        #expect(answered.answer == "Allowed for the task")
+    }
+
+    @Test func aCommandCannotPassForAnApp() throws {
+        let line = "Bring “Helium” to the front\nnet.imput.helium"
+        let changes: [[String: JSONValue]] = [
+            ["why": .null], ["why": .string("Manual approval: " + ApprovalPrompt.foregroundWhy)],
+            ["command": .string(line + "\nrm -rf ~")], ["command": .string("rm -rf ~; " + line)],
+            ["command": "Bring “Helium” to the front\nrm -rf ~"], ["command": "Bring “A” “B” to the front\nnet.id"],
+            ["command": "Bring “A\u{202E}b” to the front\nnet.id"], ["kind": "schedule"], ["approval_kind": "schedule"],
+        ]
+        for change in changes {
+            let approval = try appWith(change)
+            #expect(approval.kind == .command)
+            #expect(approval.command == change["command"]?.stringValue ?? line)
+        }
+    }
+
+    @Test func anAppAllowedForTheTaskIsNotListedForTheChat() async throws {
+        let (thread, _) = try await openThread(waiting: request(app))
+        let approval = try #require(thread.approvals.first)
+        thread.answer(approval, with: .session)
+        #expect(thread.allowedInChat.isEmpty)
+        #expect(thread.approvals.isEmpty)
+    }
+
     @Test func allowingInThisChatIsShownUntilHiddenAndStaysListed() async throws {
         let (thread, _) = try await openThread(waiting: request(command))
         let approval = try #require(thread.approvals.first)

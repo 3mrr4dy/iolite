@@ -275,7 +275,7 @@ final class MacSettingsBridge {
                     $0.overrides[kind.rawValue] = Self.decisions[value]
                     if kind == .command { $0.exceptions.removeAll() }
                     if kind == .application || kind == .window {
-                        let operations = kind == .window ? ["inspect", "press", "set_text"] + WindowInput.operations : ["open", "activate", "status"]
+                        let operations = kind == .window ? ["inspect", "press", "set_text", "foreground"] + WindowInput.operations : ["open", "activate", "status"]
                         $0.appRules = $0.appRules.filter { key, _ in
                             !operations.contains { key.hasPrefix($0 + " ") }
                         }

@@ -268,11 +268,8 @@ struct MessageRow<Content: View>: View {
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
             #if os(iOS)
-                if showsActions && !drawsBubble && !text.isEmpty, let actions {
-                    phoneActions(actions)
-                } else if let used, !marksInBar {
-                    toolsLine(used)
-                }
+                if showsActions && !drawsBubble && !text.isEmpty, let actions { phoneActions(actions) }
+                if let used { toolsLine(used) }
             #else
                 if let used, !marksInBar { toolsLine(used) }
             #endif
@@ -299,28 +296,30 @@ struct MessageRow<Content: View>: View {
 
     // MARK: The tools behind a reply
 
-    /// Under a reply with a bar, the mark stands where the bar starts. Elsewhere it's on a line of its own.
-    private var marksInBar: Bool {
-        #if os(macOS)
-            actions != nil
-        #else
-            false
-        #endif
-    }
+    #if os(macOS)
+        /// Under a reply with a bar, the mark stands where the bar starts. Elsewhere it's on a line of
+        /// its own.
+        private var marksInBar: Bool { actions != nil }
 
-    /// With the time, as in the Mac's bar: iPhone has no other place that shows it without a gesture.
-    private func toolsLine(_ used: ReplyTools) -> some View {
-        HStack(spacing: 5) {
-            if let date = item.date, !isWriting {
-                Text(DateLabels.time(of: date))
-                    .scaledFont(size: 11.5)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .monospacedDigit()
+        private func toolsLine(_ used: ReplyTools) -> some View {
+            HStack(spacing: 5) {
+                if let date = item.date, !isWriting {
+                    Text(DateLabels.time(of: date))
+                        .scaledFont(size: 11.5)
+                        .foregroundStyle(Theme.secondaryInk)
+                        .monospacedDigit()
+                }
+                ReplyToolsMark(tools: used)
             }
-            ReplyToolsMark(tools: used)
+            .padding(.leading, bubbleInset + 8)
         }
-        .padding(.leading, bubbleInset + 8)
-    }
+    #else
+        /// With the time, as in the Mac's bar: iPhone has no other place that shows it without a gesture.
+        private func toolsLine(_ used: ReplyTools) -> some View {
+            ToolDisclosure(tools: used, time: isWriting ? nil : item.date.map { DateLabels.time(of: $0) })
+                .padding(.leading, bubbleInset + 8)
+        }
+    #endif
 
     // MARK: Detected text
 
@@ -761,10 +760,6 @@ struct MessageRow<Content: View>: View {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Reply actions")
-                if let used {
-                    Spacer(minLength: 8)
-                    ReplyToolsMark(tools: used)
-                }
             }
             .font(.system(size: 16, weight: .medium))
             .foregroundStyle(Theme.secondaryInk)

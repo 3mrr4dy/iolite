@@ -117,7 +117,7 @@ for (const width of [1280, 720]) {
 }
 
 const mark = (page: Page) => page.getByRole('main').locator('[data-reply-tools]').last()
-const opened = (page: Page) => page.getByRole('dialog', { name: 'Tools used for this reply' })
+const opened = (page: Page) => page.getByRole('group', { name: 'Tools used for this reply' })
 
 for (const width of [1280, 720, 390]) {
   test(`a Bot’s chat at ${width} px: every message stays, with the tools a small mark beside the last`, async ({ page }) => {
@@ -144,7 +144,8 @@ for (const width of [1280, 720, 390]) {
     const { x, width: wide } = await boxOf(details)
     expect(x).toBeGreaterThanOrEqual(0)
     expect(x + wide).toBeLessThanOrEqual(width)
-    await page.keyboard.press('Escape')
+    await expectAbove(answer.locator('[data-message-words]').last(), details)
+    await tools.press('Enter')
     await expect(details).toHaveCount(0)
     await expect(tools).toBeFocused()
   })

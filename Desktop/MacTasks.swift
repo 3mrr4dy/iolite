@@ -17,6 +17,24 @@ final class MacTasks {
     }
     private weak var window: NSWindow?
     private weak var sheet: NSWindow?
+    /// One operation that sent no input because it needs the foreground. The conversation that asked
+    /// for it shows the approval, and the answer comes back as a new request with this offer's ticket.
+    private struct Offer {
+        let action: MacTaskAction
+        let arguments: [String]
+        let scope: String?
+        let target: NSRunningApplication
+        let bundle: String
+        /// How this Mac's own review of the operation ended, so it isn't asked for twice.
+        let automatic: Bool
+        let expires: ContinuousClock.Instant
+    }
+    /// Single use and never saved. Hermes waits five minutes for an answer by default.
+    private static let offerLifetime: Duration = .seconds(900)
+    private var offers: [String: Offer] = [:]
+    /// The offer behind the running request, and what the owner chose.
+    private var approved: (offer: Offer, choice: MacTaskRequest.Foreground.Choice)?
+    var stillRequested: (@MainActor (String) async -> Bool)?
     private var current: UUID?
     private var completion: Completion?
     private var deadline: Task<Void, Never>?
@@ -33,7 +51,10 @@ final class MacTasks {
 
     init(window: NSWindow, policy: MacPolicy? = nil) {
         self.policy = policy ?? MacPolicy()
-        self.policy.onChange = { [weak self] in self?.cancel() }
+        self.policy.onChange = { [weak self] in
+            self?.offers.removeAll()
+            self?.cancel()
+        }
         self.window = window
     }
 
@@ -56,12 +77,22 @@ final class MacTasks {
         guard current == nil, availableWindow(for: item) != nil else {
             return completion(["ok": false, "error": "mac_unavailable"])
         }
+        var answered: (offer: Offer, choice: MacTaskRequest.Foreground.Choice)?
+        if let foreground = item.foreground {
+            // Used up even when it doesn't match, so a ticket can't be tried against other operations.
+            guard let offer = offers.removeValue(forKey: foreground.ticket), offer.action == item.action,
+                  offer.arguments == item.requested, offer.scope == item.taskScope,
+                  offer.expires > .now, !offer.target.isTerminated
+            else { return completion(["ok": false, "error": "stale_reference"]) }
+            answered = (offer, foreground.choice)
+        }
         let ticket = UUID()
+        approved = answered
         recent.append(item.id)
         if recent.count > 128 { recent.removeFirst() }
         current = ticket
         self.completion = completion
-        activeCommand = item.command != nil || item.applicationArguments?.first == "press_sequence" ? item.id : nil
+        activeCommand = item.command != nil || item.applicationArguments != nil ? item.id : nil
         expire(ticket, at: item.decideBy)
         work = Task { [weak self] in
             guard let self else { return }
@@ -69,6 +100,13 @@ final class MacTasks {
             if item.action == .macApp, let args = item.applicationArguments, args[1].hasPrefix("name:") {
                 guard policy.decision(.application, application: args) != .deny else {
                     return finish(ticket, error: "policy_denied")
+                }
+                if let approved {
+                    // The owner agreed to this app. Don't look the name up again.
+                    guard item.resolveApplication(approved.offer.bundle) else {
+                        return finish(ticket, error: "stale_reference")
+                    }
+                    return await process(item, ticket: ticket)
                 }
                 // The sandbox cannot read Info.plist for closed apps in ~/Applications.
                 // Ask the account helper for one ID, then apply all rules to that ID.
@@ -113,9 +151,10 @@ final class MacTasks {
         return window
     }
 
-    private func finish(_ ticket: UUID, error: String = "declined", output: String? = nil) {
+    private func finish(_ ticket: UUID, error: String = "declined", output: String? = nil, foreground: [String: String]? = nil) {
         guard current == ticket else { return }
         current = nil
+        approved = nil
         activeCommand = nil
         running = nil
         deadline?.cancel()
@@ -132,7 +171,13 @@ final class MacTasks {
         sheet = nil
         let reply = completion
         completion = nil
-        if let output { reply?(["ok": true, "output": output]) } else { reply?(["ok": false, "error": error]) }
+        if let output {
+            reply?(["ok": true, "output": output])
+        } else if let foreground {
+            reply?(["ok": false, "error": "foreground_required", "foreground": foreground])
+        } else {
+            reply?(["ok": false, "error": error])
+        }
     }
 
     private func valid(_ ticket: UUID, _ item: MacTaskRequest) -> Bool {
@@ -189,7 +234,7 @@ final class MacTasks {
 
         let background = policy.background
         let target: NSRunningApplication?
-        if kind == .window, background, let args = item.applicationArguments {
+        if background, let args = item.applicationArguments, kind == .window || args[0] == "activate" {
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: args[1]).filter { !$0.isTerminated }
             guard apps.count == 1 else { return finish(ticket, error: "window_unavailable") }
             target = apps[0]
@@ -199,7 +244,9 @@ final class MacTasks {
         if kind == .window, target?.bundleIdentifier != item.applicationArguments?[1] {
             return finish(ticket, error: "window_unavailable")
         }
-        if !automatic {
+        if let approved {
+            automatic = approved.offer.automatic
+        } else if !automatic {
             let panel = approvalPanel(item, folder: choice)
             sheet = panel.window
             let consent = await panel.beginSheetModal(for: window)
@@ -288,7 +335,18 @@ final class MacTasks {
                             guard valid(ticket, item), !target.isTerminated, background || target.isActive else { return finish(ticket, error: "window_unavailable") }
                             report = try await WindowSnapshot.take(bounds, target: target.processIdentifier, readText: args[0] == "read_screen", background: background)
                         } else {
-                            let first = try await session.windowAction(args, backgroundPID: backgroundPID)
+                            let first: String
+                            do {
+                                first = try await session.windowAction(args, backgroundPID: backgroundPID)
+                            } catch MacCommandSession.Failure.window("foreground_required") where background {
+                                // Only this error guarantees that no input was posted. Keep the
+                                // original win_ reference so a changed target cannot receive it.
+                                session.close()
+                                try await foreground(target, item: item, ticket: ticket, automatic: automatic)
+                                let front = MacCommandSession(userAccount: true)
+                                defer { front.close() }
+                                first = try await front.windowAction(args)
+                            }
                             // A newly attached native AX tree can finish setting up after the
                             // first client disconnects. Refresh from a second connection once
                             // per target, independent of how slow the initial inspection was.
@@ -311,6 +369,9 @@ final class MacTasks {
                             }
                         }
                     }
+                } else if background, args[0] == "activate", let target {
+                    try await foreground(target, item: item, ticket: ticket, automatic: automatic)
+                    report = args[1] + " is in front."
                 } else {
                     report = try await MacApplications.run(args, background: background)
                 }
@@ -338,6 +399,8 @@ final class MacTasks {
             }
         } catch {
             guard valid(ticket, item) else { return }
+            if let needed = error as? ForegroundNeeded { return finish(ticket, foreground: needed.offer) }
+            if let refusal = error as? ForegroundFailure { return finish(ticket, error: refusal.rawValue) }
             if kind == .window {
                 if case MacCommandSession.Failure.window(let code) = error,
                    let failure = MacWindowActions.Failure(rawValue: code) {
@@ -363,6 +426,88 @@ final class MacTasks {
             report, title: action.title,
             refusal: kind == .write || kind == .application || kind == .window ? "result_withheld" : "declined",
             item, ticket: ticket, window: window)
+    }
+
+    private enum ForegroundFailure: String, Error {
+        case cancelled, denied = "policy_denied", unavailable = "window_unavailable"
+    }
+
+    /// Thrown before anything was sent, so the same operation can run once its owner agrees.
+    private struct ForegroundNeeded: Error { let offer: [String: String] }
+
+    /// Bring `target` forward if a saved grant or the owner's answer to this very operation allows it.
+    /// Otherwise offer the operation to the conversation. This Mac shows no question of its own.
+    private func foreground(
+        _ target: NSRunningApplication, item: MacTaskRequest, ticket: UUID, automatic: Bool
+    ) async throws {
+        guard let args = item.applicationArguments, let id = target.bundleIdentifier, id == args[1],
+              id != MacWindowActions.ownApp, !target.isTerminated else { throw ForegroundFailure.unavailable }
+        func permitted() -> Bool {
+            policy.background && policy.decision(.application, application: ["activate", id]) != .deny
+        }
+        guard valid(ticket, item), permitted() else { throw ForegroundFailure.denied }
+        let answer = approved
+        if let answer {
+            guard answer.offer.target.processIdentifier == target.processIdentifier, answer.offer.bundle == id
+            else { throw ForegroundFailure.unavailable }
+        } else if !policy.allowsForeground(id, scope: item.taskScope) {
+            throw ForegroundNeeded(offer: offer(item, target: target, bundle: id, automatic: automatic))
+        }
+        if let stillRequested, !(await stillRequested(item.id)) { throw ForegroundFailure.cancelled }
+        guard valid(ticket, item), permitted(), !target.isTerminated else { throw ForegroundFailure.cancelled }
+        switch answer?.choice {
+        case .task: if let scope = item.taskScope { policy.allowForegroundForTask(scope) }
+        case .always: policy.rememberForeground(id)
+        case .once, nil: break
+        }
+        try await raise(target, id)
+        guard valid(ticket, item), permitted(), !target.isTerminated, Self.isFront(target)
+        else { throw ForegroundFailure.unavailable }
+    }
+
+    private func offer(
+        _ item: MacTaskRequest, target: NSRunningApplication, bundle: String, automatic: Bool
+    ) -> [String: String] {
+        offers = offers.filter { $0.value.expires > .now }
+        if offers.count >= 16, let oldest = offers.min(by: { $0.value.expires < $1.value.expires }) {
+            offers.removeValue(forKey: oldest.key)
+        }
+        let ticket = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        offers[ticket] = Offer(
+            action: item.action, arguments: item.requested, scope: item.taskScope, target: target, bundle: bundle,
+            automatic: automatic, expires: .now + Self.offerLifetime)
+        return ["app": Self.displayName(target.localizedName, bundle: bundle), "bundle": bundle, "ticket": ticket]
+    }
+
+    /// An app picks its own name. Some hold invisible marks, and none may break out of the card's quotes.
+    static func displayName(_ name: String?, bundle: String) -> String {
+        let hidden: Set<Unicode.GeneralCategory> = [.control, .format, .surrogate, .lineSeparator, .paragraphSeparator]
+        let scalars = (name ?? "").unicodeScalars.filter { !hidden.contains($0.properties.generalCategory) && !"“”".unicodeScalars.contains($0) }
+        let plain = String(String.UnicodeScalarView(scalars.prefix(80))).trimmingCharacters(in: .whitespaces)
+        return plain.isEmpty || MacTaskText.hasCredential(plain) ? String(bundle.prefix(80)) : plain
+    }
+
+    private static func isFront(_ app: NSRunningApplication) -> Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    }
+
+    /// macOS ignores an activation request from an app that isn't in front, which is the usual case when
+    /// the answer comes from another device. The helper sets the exact process in front through
+    /// Accessibility, which has no such rule. Launch Services is the second way.
+    private func raise(_ target: NSRunningApplication, _ id: String) async throws {
+        guard !Self.isFront(target) else { return }
+        let session = MacCommandSession(userAccount: true)
+        defer { session.close() }
+        if (try? await session.bringForward(target.processIdentifier, id)) == true {
+            for _ in 0..<20 {
+                if Self.isFront(target) { return try await Task.sleep(for: .milliseconds(120)) }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        try Task.checkCancellation()
+        do { _ = try await MacApplications.bringForward(target, id) } catch { throw ForegroundFailure.unavailable }
+        for _ in 0..<20 where !Self.isFront(target) { try await Task.sleep(for: .milliseconds(50)) }
+        try await Task.sleep(for: .milliseconds(120))
     }
 
     private func share(

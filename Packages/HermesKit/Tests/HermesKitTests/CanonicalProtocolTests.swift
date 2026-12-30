@@ -126,6 +126,23 @@ struct CanonicalProtocolTests {
         #expect(canonical.answer("q2", result: ["outcome": "cancelled"])?.params["answer"] == "")
     }
 
+    @Test func anAppAskedToTheFrontKeepsItsMarker() throws {
+        var canonical = attached()
+        let inbound = canonical.inbound(
+            frame(
+                "approval.request",
+                [
+                    "kind": "approval", "prompt_id": "p1", "execution_generation": 4,
+                    "command": "Bring “Helium” to the front\nnet.imput.helium", "description": "Click in the window",
+                    "why": .string(ApprovalPrompt.foregroundWhy), "choices": ["once", "deny", "session", "always"],
+                ]))
+        guard case .request(let request) = try #require(inbound.first) else {
+            Issue.record("Expected a request")
+            return
+        }
+        #expect(ApprovalPrompt(request)?.kind == .app(bundle: "net.imput.helium"))
+    }
+
     @Test func aSettledPromptIsWithdrawn() {
         var canonical = attached()
         _ = canonical.inbound(
