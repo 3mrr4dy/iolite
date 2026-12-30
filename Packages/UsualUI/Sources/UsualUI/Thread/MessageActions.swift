@@ -207,7 +207,7 @@ struct MessageRow<Content: View>: View {
         #else
             message
                 // Your bubbles leave the agent's side clear, as in any messenger.
-                .padding(.leading, isMine ? 48 : 0)
+                .padding(.leading, isMine ? 52 : 0)
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                 // Pulling the conversation left shows it.
                 .overlay(alignment: .trailing) { if let date = item.date { RevealedTime(date: date) } }
@@ -761,7 +761,10 @@ struct MessageRow<Content: View>: View {
                     Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Reply actions")
-                if let used { ReplyToolsMark(tools: used) }
+                if let used {
+                    Spacer(minLength: 8)
+                    ReplyToolsMark(tools: used)
+                }
             }
             .font(.system(size: 16, weight: .medium))
             .foregroundStyle(Theme.secondaryInk)

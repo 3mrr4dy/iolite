@@ -91,8 +91,8 @@ public enum Theme {
         static let typedLineSpacing: CGFloat = 3
     #else
         static let messageSize: CGFloat = 18
-        static let messageLineSpacing: CGFloat = 2.5
-        static let messageBlockSpacing: CGFloat = 10
+        static let messageLineSpacing: CGFloat = 5
+        static let messageBlockSpacing: CGFloat = 15
     #endif
     /// The widest a message or card grows, so lines stay readable in a wide window.
     #if os(macOS)
@@ -235,12 +235,12 @@ public enum Theme {
     #if os(macOS)
         public static let userBubble = DesktopTokens.userBubble
     #else
-        public static let userBubble = Color(light: 0x1C1C1E, dark: 0x27272B)
+        public static let userBubble = Color(light: 0xF0EEFB, dark: 0x252231)
     #endif
     #if os(macOS)
         public static let userBubbleInk = DesktopTokens.userBubbleInk
     #else
-        public static let userBubbleInk = Color(light: 0xFFFFFF, dark: 0xFFFFFF)
+        public static let userBubbleInk = Color(light: 0x19172A, dark: 0xF7F5FF)
     #endif
     #if os(macOS)
         public static let needsYouFill = DesktopTokens.needsYouFill

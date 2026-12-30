@@ -210,6 +210,9 @@ struct MarkdownTableView: View {
         layout.fillsPlacedWidth = stretches && (fit == .card || fillsColumn) && !scrolling
         // A column never narrows past its longest word, which then broke mid-letter: the table
         // scrolls sideways instead.
+        #if os(iOS)
+            layout.keepsWordsWhole = true
+        #endif
         if layout.keepsWordsWhole {
             layout.minimums = words.minimums(
                 of: table, size: messageSize, gap: gap,
@@ -312,7 +315,12 @@ struct MarkdownTableView: View {
 
     private func laidOut(_ text: AttributedString, row: Int, column: Int, isLastRow: Bool) -> some View {
         let isHeader = row == 0
-        let alignment = table.alignments[column]
+        var alignment = table.alignments[column]
+        #if os(iOS)
+            if alignment == .leading, TextDirection.of(text) == .rightToLeft, layoutDirection == .leftToRight {
+                alignment = .trailing
+            }
+        #endif
         let header = Self.headerName(table.header[column], column: column)
         let sorted = isHeader && sort?.column == column
         // A header that sorts keeps room for the arrow whether or not it's sorted, so nothing

@@ -60,12 +60,25 @@ struct DateLabel: View {
     let text: String
 
     var body: some View {
-        Text(text)
-            .scaledFont(size: 12)
-            .foregroundStyle(Theme.secondaryInk)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 8)
+        #if os(iOS)
+            HStack(spacing: 14) {
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+                Text(text).scaledFont(size: 12, weight: .medium)
+                    .foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
+                Rectangle().fill(Theme.hairline).frame(height: 1)
+            }
+            .padding(.top, 10)
+            .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+        #else
+            Text(text)
+                .scaledFont(size: 12)
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
+        #endif
     }
 }
 

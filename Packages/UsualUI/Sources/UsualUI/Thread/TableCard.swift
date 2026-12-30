@@ -304,6 +304,16 @@ struct TableCard: View {
         }
     }
 
+    /// Compact only the inline grid. The full-screen viewer keeps the requested size.
+    private var cellSize: CGFloat {
+        #if os(iOS)
+            if table.alignments.count >= 3, messageSize <= Theme.messageSize {
+                return min(16, messageSize)
+            }
+        #endif
+        return messageSize
+    }
+
     private var card: some View {
         MarkdownTableView(
             table: shown, sort: sort, styled: styled,
@@ -311,6 +321,7 @@ struct TableCard: View {
             inset: inset, gap: columnGap, cellPadding: cellPadding,
             onSort: { sort = TableSort.next(after: sort, column: $0) }
         )
+        .environment(\.messageTextSize, cellSize)
         .padding(.top, top)
         .padding(.bottom, framed ? bottom : 0)
         .overlay(alignment: .topTrailing) {
@@ -355,7 +366,7 @@ struct TableCard: View {
     }
 
     private func styled(_ text: AttributedString, _ weight: Font.Weight) -> AttributedString {
-        MarkdownStyle.styled(text, size: messageSize, weight: weight)
+        MarkdownStyle.styled(text, size: cellSize, weight: weight)
     }
 
     private var buttons: some View {

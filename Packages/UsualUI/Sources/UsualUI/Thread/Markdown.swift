@@ -446,12 +446,14 @@ struct MarkdownView: View {
                 .font(.chat(size: size, weight: .semibold))
                 .padding(.top, 4)
         case .listItem(let marker, let depth, let text):
+            let rtl = TextDirection.of(text) == .rightToLeft
+            let words = rtl && !TextDirection.startsRightToLeft(text) ? AttributedString("\u{200F}") + text : text
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(marker).foregroundStyle(Theme.secondaryInk).zoomedFrame(minWidth: 14, alignment: .trailing)
-                replyText(styled(text)).environment(\.layoutDirection, layoutDirection)
+                replyText(styled(words)).environment(\.layoutDirection, layoutDirection)
             }
             .zoomedPadding(.leading, CGFloat(depth) * 18)
-            .mirrored(TextDirection.startsRightToLeft(text))
+            .mirrored(rtl)
         case .quote(let text):
             replyText(styled(text), ink: Theme.secondaryInk)
                 .environment(\.layoutDirection, layoutDirection)

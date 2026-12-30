@@ -834,6 +834,9 @@ struct ItemView: View, Equatable {
                     }
             }
             .joined(joinsAbove)
+            #if os(iOS)
+                .padding(.top, joinsAbove ? 0 : (drawsBubble ? 8 : 15))
+            #endif
         case .assistant(let text):
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
@@ -848,6 +851,9 @@ struct ItemView: View, Equatable {
                 }
             }
             .joined(joinsAbove && drawsBubble)
+            #if os(iOS)
+                .padding(.top, joinsAbove ? 0 : (drawsBubble ? 3 : 9))
+            #endif
         case .member(let id, let text):
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
@@ -1038,15 +1044,33 @@ struct UserBubbleContent: View {
         }
     }
 
+    private var outgoingFill: Color {
+        #if os(iOS)
+            // Preserve contrast with the phone's foreground in both appearances.
+            Theme.userBubble
+        #else
+            chatContact?.accent ?? Theme.userBubble
+        #endif
+    }
+
     /// In a chat with a Bot on the Mac, the Bot's own colour. A room has no one Bot's.
     @ViewBuilder private var fill: some View {
         if withBots {
             BotBubble(
                 shape: BotBubble.corners(
                     isMine: true, joinsAbove: joinsAbove, joinsBelow: joinsBelow, zoom: zoom),
-                yours: chatContact?.accent ?? Theme.userBubble)
+                yours: outgoingFill)
         } else {
-            RoundedRectangle(cornerRadius: Theme.zoomed(18, for: zoom)).fill(Theme.userBubble)
+            #if os(iOS)
+                RoundedRectangle(cornerRadius: Theme.zoomed(21, for: zoom), style: .continuous)
+                    .fill(Theme.userBubble)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.zoomed(21, for: zoom), style: .continuous)
+                            .strokeBorder(Theme.accent.opacity(0.13), lineWidth: 0.75)
+                    }
+            #else
+                RoundedRectangle(cornerRadius: Theme.zoomed(18, for: zoom)).fill(Theme.userBubble)
+            #endif
         }
     }
 

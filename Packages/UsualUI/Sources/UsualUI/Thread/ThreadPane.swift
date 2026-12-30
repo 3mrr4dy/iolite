@@ -25,7 +25,7 @@ struct ThreadPane: View {
     /// and at rest it stands in from there (`MessageBox`).
     #if os(iOS)
         static let composerMargin: CGFloat = 8
-        static let contentMargin: CGFloat = 16
+        static let contentMargin: CGFloat = 20
     #else
         static let composerMargin: CGFloat = 20
         static let contentMargin: CGFloat = 20
@@ -1240,18 +1240,31 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
     #endif
 
     #if os(iOS)
-        /// The box is a bar the conversation scrolls under, softly blurred as in Grok's phone app,
-        /// on the pane's colour (`ComposerFloor`); the top edge fades into it under the name and
-        /// buttons. The bar's top `clearance` is the conversation's room above the fade.
-        private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
-            conversation
-                .topEdgeScrim()
-                .paneBar(edge: .bottom) {
+        /// Chat has three distinct surfaces. The scroll view gets the space left by
+        /// the native header and the actual composer, including quotes and attachments.
+        /// Home keeps its floating composer above the tab bar.
+        @ViewBuilder private func iPhoneBottomBar(_ conversation: some View, _ bar: some View) -> some View {
+            if hasHeader {
+                VStack(spacing: 0) {
+                    conversation
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
                     bar.environment(\.keyboardUp, keyboardLift > 0)
-                        .composerFloor()
-                        .padding(.top, ComposerFloor.clearance)
+                        .background(Theme.pane.ignoresSafeArea(.container, edges: .bottom))
                 }
-                .softScrollEdges()
+                .toolbarBackground(Theme.pane, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .background(Theme.pane)
+            } else {
+                conversation
+                    .topEdgeScrim()
+                    .paneBar(edge: .bottom) {
+                        bar.environment(\.keyboardUp, keyboardLift > 0)
+                            .composerFloor()
+                            .padding(.top, ComposerFloor.clearance)
+                    }
+                    .softScrollEdges()
+            }
         }
 
         /// iPhone: with the keyboard down the box reaches a little into the home indicator's area, so

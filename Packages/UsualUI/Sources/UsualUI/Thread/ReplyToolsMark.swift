@@ -22,29 +22,33 @@ struct ReplyToolsMark: View {
         Button {
             isOpen = true
         } label: {
-            HStack(spacing: -overlap) {
-                ForEach(tools.symbols, id: \.self) { icon($0) }
-                if tools.failed > 0 {
-                    Image(systemName: "exclamationmark.circle")
-                        .scaledFont(size: 11, weight: .medium)
-                        .foregroundStyle(Theme.danger)
-                        .padding(.leading, overlap + 3)
-                }
-            }
-            .opacity(isQuiet ? 0.6 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isQuiet)
             #if os(iOS)
-                // A finger's room, over the bubble's own padding and the gap to what follows.
-                .padding(.horizontal, 12)
-                .padding(.vertical, 13)
+                HStack(spacing: 6) {
+                    Image(systemName: tools.failed > 0 ? "exclamationmark.circle" : "wrench.and.screwdriver")
+                        .foregroundStyle(tools.failed > 0 ? Theme.danger : Theme.secondaryInk)
+                    Text("Tools")
+                    Image(systemName: "chevron.forward").font(.caption2.weight(.semibold))
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            #else
+                HStack(spacing: -overlap) {
+                    ForEach(tools.symbols, id: \.self) { icon($0) }
+                    if tools.failed > 0 {
+                        Image(systemName: "exclamationmark.circle")
+                            .scaledFont(size: 11, weight: .medium)
+                            .foregroundStyle(Theme.danger)
+                            .padding(.leading, overlap + 3)
+                    }
+                }
+                .opacity(isQuiet ? 0.6 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isQuiet)
+                .contentShape(Rectangle())
             #endif
-            .contentShape(Rectangle())
         }
         .buttonStyle(.clickable)
-        #if os(iOS)
-            .padding(.horizontal, -12)
-            .padding(.vertical, -13)
-        #endif
         .onPointer { isHovering = $0 }
         .tip(tools.label, hint: false)
         .accessibilityLabel(Text(verbatim: tools.label))

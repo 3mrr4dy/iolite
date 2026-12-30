@@ -23,8 +23,7 @@ struct UpToWidth: Layout {
     }
 }
 
-/// Whether a reply is drawn in a bubble. On the Mac's pane only a conversation with Bots has them
-/// (`botConversation`), as on the web: a session is plain text, on iPhone too (`plainReplies`). The
+/// Bot chats and rooms draw replies in bubbles. Workspace sessions use the reading column. The
 /// ⌥Space panel always has them. A Bot's chat on iPhone is laid out on the Mac in tests
 /// (`tablesMatchBubbles` off).
 enum ReplyLook {
@@ -138,7 +137,7 @@ extension BotBubble where Shape == UnevenRoundedRectangle {
         #if os(macOS)
             CGSize(width: 14, height: 10)
         #else
-            CGSize(width: 14, height: 8)
+            CGSize(width: 15, height: 10)
         #endif
     }
 
@@ -361,22 +360,12 @@ extension EnvironmentValues {
     /// The reply is plain words on the pane: a right-to-left paragraph starts at the column's right
     /// edge, however short. In a bubble it's the bubble that is as wide as its words.
     @Entry var replyFillsColumn = false
-    /// Mac: a conversation with Bots, a chat or a room, whose messages are in bubbles. A session, and
-    /// a result shown on its own, are plain text.
+    /// One policy for both platforms. Rooms and Bot chats set this at the transcript root.
     @Entry var botConversation = false
-    #if os(iOS)
-        /// iPhone and iPad: a session, whose replies are plain text on the pane.
-        @Entry var plainReplies = false
-    #endif
 
     /// Whether replies here are in bubbles (`ReplyLook`).
     var drawsReplyBubble: Bool {
-        #if os(macOS)
-            let withBots = botConversation
-        #else
-            let withBots = !plainReplies
-        #endif
         return ReplyLook.drawsBubble(
-            onGlass: bubblesOnGlass, matchesBubbles: tablesMatchBubbles, withBots: withBots)
+            onGlass: bubblesOnGlass, matchesBubbles: tablesMatchBubbles, withBots: botConversation)
     }
 }

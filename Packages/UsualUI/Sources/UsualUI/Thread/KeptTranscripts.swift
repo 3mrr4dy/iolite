@@ -143,11 +143,8 @@ struct KeptTranscript: View, @MainActor Equatable {
             .environment(\.messageActions, actions)
             .environment(\.editingFrom, editing)
             .environment(\.conversationSight, sight)
-            #if os(macOS)
-                .environment(\.botConversation, !chat.thread.isWorkspaceSession)
-            #else
-                .environment(\.plainReplies, true)
-            #endif
+            // The thread owns the presentation, including its streaming and restored rows.
+            .environment(\.botConversation, !chat.thread.isWorkspaceSession)
             .leavesRoomForComposer(composerRoom)
     }
 

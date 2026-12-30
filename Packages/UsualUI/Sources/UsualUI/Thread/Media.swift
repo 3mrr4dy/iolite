@@ -47,7 +47,9 @@ extension EnvironmentValues {
 #endif
 
 extension View {
-    @ViewBuilder func pictureTask<Key: Equatable>(id: Key, load: @escaping @MainActor @Sendable () async -> Void) -> some View {
+    @ViewBuilder func pictureTask<Key: Equatable>(id: Key, load: @escaping @MainActor @Sendable () async -> Void)
+        -> some View
+    {
         #if os(iOS)
             modifier(PictureTask(key: id, load: load))
         #else
@@ -222,8 +224,25 @@ struct ReplyImage: View {
                     }
                     .accessibilityElement(children: .contain)
                 #else
-                    AttachmentTile(kind: .image, name: name)
-                        .tip(reason)
+                    Button {
+                        phase = .loading
+                        Task { await load() }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "photo").foregroundStyle(Theme.secondaryInk)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: name).font(.subheadline.weight(.medium)).lineLimit(1)
+                                Text("Image unavailable · Try again").font(.footnote)
+                                    .foregroundStyle(Theme.secondaryInk)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "arrow.clockwise").foregroundStyle(Theme.accent)
+                        }
+                        .padding(14)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text(verbatim: reason))
                 #endif
             }
         }

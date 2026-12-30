@@ -1,10 +1,20 @@
+import SwiftUI
+import Testing
+
+@testable import HermesKit
+@testable import UsualUI
+
+struct ConversationStyleTests {
+    @Test func repliesFollowTheConversationWhenSwitchingBackAndForth() {
+        var values = EnvironmentValues()
+        for withBots in [true, false, true] {
+            values.botConversation = withBots
+            #expect(values.drawsReplyBubble == withBots)
+        }
+    }
+}
+
 #if os(macOS)
-    @testable import HermesKit
-    import SwiftUI
-    import Testing
-
-    @testable import UsualUI
-
     /// On the Mac a session draws a reply as plain text; a chat with a Bot, a room and the ⌥Space panel
     /// have bubbles.
     struct ReplyLookTests {
@@ -13,13 +23,6 @@
             #expect(ReplyLook.drawsBubble(onGlass: true, matchesBubbles: true))
             // iPhone's rule, laid out on the Mac in tests.
             #expect(ReplyLook.drawsBubble(onGlass: false, matchesBubbles: false))
-        }
-
-        @Test func aConversationWithBotsDrawsBubbles() {
-            var values = EnvironmentValues()
-            #expect(!values.drawsReplyBubble)
-            values.botConversation = true
-            #expect(values.drawsReplyBubble)
         }
 
         @Test func aRunSharesTheCornersOnItsSendersSide() {

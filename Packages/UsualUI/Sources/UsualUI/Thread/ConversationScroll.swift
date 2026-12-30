@@ -462,9 +462,7 @@ struct ConversationScroll<Content: View>: View {
                     return nil
                 }
             }
-            // Over the scroll view, so it sits above the message box and stays put as you scroll.
-            // Not for a conversation kept out of sight, which is under the one shown.
-            .overlay(alignment: .bottom) {
+            .readingControls {
                 WhileShown {
                     ZStack {
                         if chrome.isAwayFromEnd, chrome.newMessagesBelow > 0 {
@@ -482,8 +480,9 @@ struct ConversationScroll<Content: View>: View {
                                 .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                         }
                     }
-                    // As high as the messages end, clear of the message box's fade (`ComposerFloor`).
-                    .padding(.bottom, 16)
+                    #if os(macOS)
+                        .padding(.bottom, 16)
+                    #endif
                     .animation(.easeOut(duration: 0.18), value: chrome.isAwayFromEnd)
                     .animation(.easeOut(duration: 0.18), value: chrome.newMessagesBelow > 0)
                 }
@@ -1269,15 +1268,20 @@ private struct JumpToLatestButton: View {
 
     @ViewBuilder private var button: some View {
         #if os(iOS)
-            Button("Jump to latest message", systemImage: "arrow.down") { action() }
-                .labelStyle(.iconOnly)
-                .zoomedFont(size: 15, weight: .semibold)
+            Button(action: action) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down")
+                    Text("Latest")
+                }
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.ink)
-                .buttonStyle(.clickable(.glass))
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                // Solid under the glass, as on the Mac: the text it floats over showed through.
-                .background(Theme.bubble, in: Circle())
+                .padding(.horizontal, 15)
+                .frame(minHeight: 34)
+                .background(Theme.bubble, in: Capsule())
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         #else
             Button(action: action) {
                 Image(systemName: "arrow.down")
@@ -1310,3 +1314,32 @@ extension EnvironmentValues {
         @Entry var boxLanding: BoxLanding?
     }
 #endif
+
+private extension View {
+    /// Reserve a real row on narrow screens. A floating target covered the line
+    /// being read and consumed taps intended for links or table cells.
+    @ViewBuilder func readingControls(@ViewBuilder _ controls: () -> some View) -> some View {
+        #if os(iOS)
+            VStack(spacing: 0) {
+                self.clipped()
+                    .overlay(alignment: .top) {
+                        LinearGradient(
+                            colors: [Theme.pane, Theme.pane.opacity(0)], startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: 15)
+                        .allowsHitTesting(false)
+                    }
+                    .overlay(alignment: .bottom) {
+                        LinearGradient(
+                            colors: [Theme.pane.opacity(0), Theme.pane], startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: 15)
+                        .allowsHitTesting(false)
+                    }
+                controls()
+            }
+        #else
+            overlay(alignment: .bottom, content: controls)
+        #endif
+    }
+}
