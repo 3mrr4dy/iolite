@@ -145,6 +145,8 @@ struct KeptTranscript: View, @MainActor Equatable {
             .environment(\.conversationSight, sight)
             #if os(macOS)
                 .environment(\.botConversation, !chat.thread.isWorkspaceSession)
+            #else
+                .environment(\.plainReplies, chat.thread.isWorkspaceSession)
             #endif
             .leavesRoomForComposer(composerRoom)
     }

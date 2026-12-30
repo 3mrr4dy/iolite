@@ -9,7 +9,7 @@ import SwiftUI
 ///    and has Stop in the box. iPhone only: on the Mac the conversation says it, where the reply
 ///    will be (`BotLiveRow`, `SessionProgressLine`);
 /// 3. in the Simple view, the commands the Bot left running, which Stop doesn't touch;
-/// 4. at rest (`nil`): on iPhone "Online" for a Bot (`NamePill.idleWords`); on the Mac nothing.
+/// 4. at rest (`nil`): nothing.
 ///
 /// The Simple view had a bar above the message box for the background work, which took room for
 /// something you can rarely act on; Stop is on the Bot's profile (`RunningSection`), which the
@@ -59,8 +59,8 @@ enum NameLine: Equatable {
 
 /// What starts every line under a chat's name, in one slot as wide as the link's spinner, so the
 /// words start at the same place in every state and never move sideways as a reply starts or
-/// ends: a still dot for Online and Typing, a pulsing one for Working, the spinner while the link
-/// comes back, and nothing for No network or a room's Bots.
+/// ends: a still dot for Typing, a pulsing one for Working, the spinner while the link
+/// comes back, and nothing for No network.
 struct StatusMark: View {
     enum Kind: Equatable { case dot, pulse, spinner, none }
 
@@ -198,21 +198,5 @@ struct ReplyNameLine: View {
             .monospacedDigit()
             .lineLimit(1)
             .truncationMode(.tail)
-    }
-}
-
-/// The line at rest: "Online" beside a still dot, or a room's Bots.
-struct IdleNameLine: View {
-    let words: String
-    let mark: StatusMark.Kind
-    let size: CGFloat
-
-    var body: some View {
-        StatusLine(mark: mark) {
-            Text(words)
-                .scaledFont(size: size)
-                .foregroundStyle(Theme.secondaryInk)
-                .lineLimit(1)
-        }
     }
 }

@@ -552,10 +552,15 @@ struct RoomPane: View {
 
     private var placeholder: String {
         if let approval = room.approvals.first { return ApprovalKeys.placeholder(for: approval.prompt) }
-        return switch room.settings?.routing ?? .everyone {
-        case .everyone: String(localized: "Ask everyone, or @ one Bot")
-        case .lead, .auto: String(localized: "Ask the room, or @ one Bot")
-        }
+        #if os(iOS)
+            // Short, for the box at rest: `@` lists the members as you type it.
+            return String(localized: "Message the room")
+        #else
+            return switch room.settings?.routing ?? .everyone {
+            case .everyone: String(localized: "Ask everyone, or @ one Bot")
+            case .lead, .auto: String(localized: "Ask the room, or @ one Bot")
+            }
+        #endif
     }
 
     /// The members' skills after `/`; reloaded each time the menu opens.

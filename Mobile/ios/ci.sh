@@ -67,15 +67,15 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-for screen in Bots NewSession Model Conversation Assistant; do
+for screen in Home HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight Assistant; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
-    Model|Assistant) xcrun simctl ui "$udid" appearance dark ;;
-    *) xcrun simctl ui "$udid" appearance light ;;
+    *Light|Assistant) xcrun simctl ui "$udid" appearance light ;;
+    *) xcrun simctl ui "$udid" appearance dark ;;
   esac
   ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
   rm -f "$ready"
-  launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
+  launched=$(SIMCTL_CHILD_USUALBOT_DEMO="${screen%Light}" xcrun simctl launch "$udid" "$bundle")
   pid=${launched##* }
   # Hosted simulators can take a minute to draw the first screen, so wait for it, not for a time.
   for (( second = 0; second < 90; second++ )); do

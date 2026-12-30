@@ -23,7 +23,8 @@ struct ComposerGlyph: View {
         let ink =
             self.ink
             ?? (prominent
-                ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk)
+                ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk)
+                : inked || Self.isBareOnPhone ? Theme.ink : Theme.secondaryInk)
         Group {
             if spinning {
                 ProgressView().controlSize(.small).tint(ink)
@@ -35,13 +36,22 @@ struct ComposerGlyph: View {
         }
         .frame(width: side, height: side)
     }
+
+    /// iPhone's icons have no disc, so they take the text's colour to read as buttons.
+    private static var isBareOnPhone: Bool {
+        #if os(iOS)
+            true
+        #else
+            false
+        #endif
+    }
 }
 
 /// The message box's round buttons. The prominent one, Send, Stop or a call, is in the Bot's colour,
 /// or ink in a room: on iPhone a tinted Liquid Glass circle, on the Mac a flat disc as on the web,
-/// since macOS draws tinted glass grey while its window isn't the one you're at. The rest are icons
-/// on a quiet disc, so each reads as a button beside the box's text: as bare icons they read as part
-/// of it.
+/// since macOS draws tinted glass grey while its window isn't the one you're at. The Mac's others are
+/// icons on a quiet disc, so each reads as a button beside the box's text. iPhone's are bare and in
+/// the text's own colour, which keeps the box at rest to one quiet row.
 struct ComposerGlass: ViewModifier {
     /// What the glass style draws around a label, so a button comes out `composerButtonSize` across.
     #if os(iOS)
@@ -66,7 +76,7 @@ struct ComposerGlass: ViewModifier {
                 content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary)
                     .buttonBorderShape(.circle)
             } else {
-                content.buttonStyle(BareButtonStyle(inset: Self.inset, filled: true, fill: fill))
+                content.buttonStyle(BareButtonStyle(inset: Self.inset, filled: fill != nil, fill: fill))
             }
         #endif
     }

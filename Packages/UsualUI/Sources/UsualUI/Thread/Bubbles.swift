@@ -24,14 +24,15 @@ struct UpToWidth: Layout {
 }
 
 /// Whether a reply is drawn in a bubble. On the Mac's pane only a conversation with Bots has them
-/// (`botConversation`), as on the web: a session is plain text. The ⌥Space panel and iPhone always
-/// do. iPhone's rule is laid out on the Mac in tests (`tablesMatchBubbles` off).
+/// (`botConversation`), as on the web: a session is plain text, on iPhone too (`plainReplies`). The
+/// ⌥Space panel always has them. A Bot's chat on iPhone is laid out on the Mac in tests
+/// (`tablesMatchBubbles` off).
 enum ReplyLook {
     static func drawsBubble(onGlass: Bool, matchesBubbles: Bool, withBots: Bool = false) -> Bool {
         #if os(macOS)
             onGlass || !matchesBubbles || withBots
         #else
-            true
+            onGlass || withBots
         #endif
     }
 
@@ -43,7 +44,7 @@ enum ReplyLook {
 }
 
 /// An agent's message: as wide as its text. Messages in a row share a corner where they meet.
-/// In a session on the Mac the words sit on the pane, the column's width.
+/// In a session the words sit on the pane, the column's width.
 struct AgentBubble<Content: View>: View {
     var joinsAbove = false
     var joinsBelow = false
@@ -363,10 +364,19 @@ extension EnvironmentValues {
     /// Mac: a conversation with Bots, a chat or a room, whose messages are in bubbles. A session, and
     /// a result shown on its own, are plain text.
     @Entry var botConversation = false
+    #if os(iOS)
+        /// iPhone and iPad: a session, whose replies are plain text on the pane.
+        @Entry var plainReplies = false
+    #endif
 
     /// Whether replies here are in bubbles (`ReplyLook`).
     var drawsReplyBubble: Bool {
-        ReplyLook.drawsBubble(
-            onGlass: bubblesOnGlass, matchesBubbles: tablesMatchBubbles, withBots: botConversation)
+        #if os(macOS)
+            let withBots = botConversation
+        #else
+            let withBots = !plainReplies
+        #endif
+        return ReplyLook.drawsBubble(
+            onGlass: bubblesOnGlass, matchesBubbles: tablesMatchBubbles, withBots: withBots)
     }
 }

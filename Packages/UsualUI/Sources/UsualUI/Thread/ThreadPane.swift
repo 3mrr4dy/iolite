@@ -21,9 +21,10 @@ struct ThreadPane: View {
     var kept: (Contact.ID) -> KeptChat? = { _ in nil }
 
     /// The message box's and the conversation's distances from the window's sides, in chats and
-    /// rooms. On iPhone the box reaches a little wider than the messages, so the text has room.
+    /// rooms. On iPhone the open box reaches a little wider than the messages, so the text has room,
+    /// and at rest it stands in from there (`MessageBox`).
     #if os(iOS)
-        static let composerMargin: CGFloat = 12
+        static let composerMargin: CGFloat = 8
         static let contentMargin: CGFloat = 16
     #else
         static let composerMargin: CGFloat = 20
@@ -104,6 +105,13 @@ struct ThreadPane: View {
     /// Siri's voice chat waits behind the lock's cover until you unlock.
     @Environment(\.appIsLocked) private var appIsLocked
     @Environment(\.chatLinking) private var linking
+    #if os(iOS)
+        /// The drawer of sessions, from a session on iPhone.
+        @Environment(\.openDrawer) private var openDrawer
+        @Environment(\.dismiss) private var dismiss
+        @State private var renaming: SessionRow?
+        private var isSession: Bool { sessionTitle != nil }
+    #endif
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
@@ -172,8 +180,9 @@ struct ThreadPane: View {
                         }
                     }
                 #else
-                    browserButton
-                    computerButton
+                    if isSession, let openDrawer {
+                        Button("New Session", systemImage: "square.and.pencil", action: openDrawer.compose)
+                    }
                     moreMenu
                 #endif
             } bottom: {
@@ -377,6 +386,10 @@ struct ThreadPane: View {
             #endif
             .environment(\.callTrayShown, calling && thread?.phase == .ready)
             .paneChrome()
+            #if os(iOS)
+                .opensDrawerFromBar(openDrawer)
+                .renamesSession($renaming, model: screens)
+            #endif
     }
 
     /// The call, for the message box to draw above its row (`CallTray`).
@@ -511,21 +524,39 @@ struct ThreadPane: View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         let workingSince = thread?.runningProcesses.map(\.startedAt).min()
         let reply = replyWords
-        if let opensProfile {
-            NamePill(
-                contact: contact, members: members, title: shownTitle, note: note, workingSince: workingSince,
-                reply: reply, action: opensProfile
-            )
-            .accessibilityHint(Text("Shows routines and details"))
-            #if os(macOS)
+        #if os(iOS)
+            if let shownTitle {
+                PhoneSessionTitle(
+                    title: shownTitle, botName: contact.name, note: note, workingSince: workingSince, reply: reply,
+                    action: opensProfile)
+            } else {
+                NamePill(
+                    contact: contact, members: members, note: note, workingSince: workingSince, reply: reply,
+                    action: opensProfile
+                )
+                .accessibilityHint(Text("Shows routines and details"))
+            }
+        #else
+            macNamePill(note: note, workingSince: workingSince, reply: reply)
+        #endif
+    }
+
+    #if os(macOS)
+        @ViewBuilder private func macNamePill(
+            note: LinkNote?, workingSince: Date?, reply: WorkingRow.Words?
+        ) -> some View {
+            if let opensProfile {
+                NamePill(
+                    contact: contact, members: members, title: shownTitle, note: note, workingSince: workingSince,
+                    reply: reply, action: opensProfile
+                )
+                .accessibilityHint(Text("Shows routines and details"))
                 .tip("Profile", shortcut: TipShortcut("i"), hint: false)
                 .contextMenu { moreItems }
-            #endif
-        } else {
-            let pill = NamePill(
-                contact: contact, members: members, title: shownTitle, note: note, workingSince: workingSince,
-                reply: reply)
-            #if os(macOS)
+            } else {
+                let pill = NamePill(
+                    contact: contact, members: members, title: shownTitle, note: note, workingSince: workingSince,
+                    reply: reply)
                 // A chat's own window has no profile beside it, so the name opens what's there.
                 DesktopMenuButton(alignment: sessionTitle == nil ? .center : .start, entries: menuEntries) { _ in
                     pill
@@ -533,11 +564,9 @@ struct ThreadPane: View {
                 .desktopFocusRing(in: Capsule())
                 .keepsWindowStill()
                 .contextMenu { moreItems }
-            #else
-                pill
-            #endif
+            }
         }
-    }
+    #endif
 
     private var moreItems: some View {
         #if os(macOS)
@@ -546,11 +575,11 @@ struct ThreadPane: View {
         return ChatMoreItems(contact: contact, thread: thread, toggleProfile: toggleProfile, controls: controls)
     }
 
-    /// iPhone: the buttons beside the name pill, Browser and Computer when there and More, as
-    /// `chatBars`'s actions show them.
+    /// iPhone: the buttons beside the name, More and a session's New Session, as `chatBars`'s actions
+    /// show them.
     private var trailingButtons: Int {
         #if os(iOS)
-            (browser?.isAvailable == true ? 1 : 0) + (screen?.hasScreen == true ? 1 : 0) + 1
+            isSession && openDrawer != nil ? 2 : 1
         #else
             0
         #endif
@@ -618,10 +647,50 @@ struct ThreadPane: View {
     #if os(iOS)
         /// The chat's other ways in, Grok's "…" at the top right: the message box has the call too,
         /// so the bar doesn't show it as a button of its own. On the Mac they're in the Bot's
-        /// profile, and in the name's menu.
+        /// profile, and in the name's menu. The Bot's computer and its browser, one with your real
+        /// profile, are in it too, with a dot on "…" while the Bot is using either.
         private var moreMenu: some View {
-            Menu("More", systemImage: "ellipsis") { moreItems }
+            Menu {
+                if let screens, let row = screens.sessionRows.first(where: { $0.id == contact.id }) {
+                    PhoneSessionItems(row: row, model: screens, rename: { renaming = row }, leave: { dismiss() })
+                }
+                Section {
+                    if let browser, browser.isAvailable {
+                        Button {
+                            showsBrowser = true
+                        } label: {
+                            Label("Browser", systemImage: "globe")
+                            if isBrowsing { Text("In use") }
+                        }
+                    }
+                    if let screen, screen.hasScreen {
+                        Button(action: openComputer) {
+                            Label("Computer", systemImage: "display")
+                            if isUsingComputer { Text("In use") }
+                        }
+                    }
+                }
+                moreItems
+            } label: {
+                Label("More", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+                    .overlay(alignment: .topTrailing) {
+                        if isBrowsing || isUsingComputer {
+                            Circle().fill(Theme.online).zoomedFrame(width: 8, height: 8)
+                                .offset(x: 4, y: -5)
+                                .accessibilityHidden(true)
+                        }
+                    }
+            }
+            .accessibilityLabel(Text("More"))
+            .accessibilityValue(
+                isUsingComputer
+                    ? Text("\(contact.name) is using its computer")
+                    : isBrowsing ? Text("\(contact.name) is browsing") : Text(verbatim: ""))
         }
+
+        private var isUsingComputer: Bool { screen?.hasScreen == true && thread?.state.isUsingComputer == true }
+        private var isBrowsing: Bool { browser?.isAvailable == true && thread?.state.isUsingBrowser == true }
     #endif
 
     /// What You've Allowed: a Bot's chat, where the app can find its rules.
@@ -646,38 +715,6 @@ struct ThreadPane: View {
     private var browser: BotBrowser? {
         contact.kind == .agent ? screens?.browser(for: contact) : nil
     }
-
-    #if os(iOS)
-        /// Opens the agent's computer, full screen. A dot shows while the agent is using it. The
-        /// Mac's is in the profile (`ChatActions`).
-        @ViewBuilder private var computerButton: some View {
-            if let screen, screen.hasScreen {
-                let working = thread?.state.isUsingComputer == true
-                LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
-                    .tip("Computer", hint: false)
-                    .accessibilityHint(
-                        working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
-                    )
-                    .accessibilityLabel(Text("\(contact.name)'s Computer"))
-
-            }
-        }
-
-        /// Opens the agent's browser, full screen, for an agent that browses with your real browser
-        /// profile. A dot shows while the agent is browsing.
-        @ViewBuilder private var browserButton: some View {
-            if let browser, browser.isAvailable {
-                let working = thread?.state.isUsingBrowser == true
-                LiveButton("Browser", systemImage: "globe", working: working) { showsBrowser = true }
-                    .tip("Browser", hint: false)
-                    .accessibilityHint(
-                        working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser")
-                    )
-                    .accessibilityLabel(Text("\(contact.name)'s Browser"))
-
-            }
-        }
-    #endif
 
     /// The card for the Bot's ask to come to its computer, while its newest reply asks.
     private var computerAskCard: ComputerAskCard? {
@@ -800,19 +837,20 @@ extension View {
     /// scrolls beneath them. On iPhone the name and actions ride in the navigation bar, which the
     /// system draws in Liquid Glass; on the Mac they float over the conversation (`MacHeaderRow`), the
     /// name in the middle, or at the left where it doesn't center (`centersTop`), after `leading`.
+    /// `hasHeader`: iPhone, off where the bar is the page's own, as on Home.
     /// `chat`: whose message box `bottom` is. `measured`: Mac, the box and its bars measured with
     /// that chat, for conversations that leave room for it (`ComposerRooms`).
     func chatBars(
         chat: Contact.ID, measured: ((ComposerMeasure) -> Void)? = nil, trailingButtons: Int = 0,
-        centersTop: Bool = true, @ViewBuilder top: () -> some View,
+        centersTop: Bool = true, hasHeader: Bool = true, @ViewBuilder top: () -> some View,
         @ViewBuilder leading: () -> some View = { EmptyView() },
         @ViewBuilder actions: () -> some View = { EmptyView() },
         @ViewBuilder bottom: () -> some View
     ) -> some View {
         modifier(
             ChatBars(
-                chat: chat, measured: measured, centersTop: centersTop, top: top(), leading: leading(),
-                actions: actions(), trailingButtons: trailingButtons, bottom: bottom()))
+                chat: chat, measured: measured, centersTop: centersTop, hasHeader: hasHeader, top: top(),
+                leading: leading(), actions: actions(), trailingButtons: trailingButtons, bottom: bottom()))
     }
 
     #if os(iOS)
@@ -976,12 +1014,8 @@ struct NamePill: View {
                         ReplyNameLine(words: words, since: since, size: metrics.noteSize)
                             .transition(.opacity)
                     case nil:
-                        // On iPhone the line is always there for a Bot, so its name doesn't move as a
-                        // reply starts or ends. The Mac's name stands alone at rest.
-                        if metrics.onPhone, let idle = title == nil ? Self.idleWords(contact.kind) : contact.name {
-                            IdleNameLine(
-                                words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
-                        }
+                        // At rest the name stands alone: a Bot you can write to says so by being there.
+                        EmptyView()
                     }
                 }
             }
@@ -995,13 +1029,9 @@ struct NamePill: View {
         .padding(.leading, isTitle ? 0 : contact.showsFace ? metrics.leading : 16)
     }
 
-    /// The Mac: a session's title, plain on the bar. With no `action` it's a menu's label.
+    /// The Mac: a session's title, plain on the bar. With no `action` it's a menu's label. iPhone's
+    /// is `PhoneSessionTitle`.
     private var isTitle: Bool { title != nil && !metrics.onPhone }
-
-    /// iPhone's line at rest: a Bot is Online; a room's pill keeps its room for the name.
-    static func idleWords(_ kind: Contact.Kind) -> String? {
-        kind == .agent ? String(localized: "Online") : nil
-    }
 }
 
 #if os(macOS)
@@ -1025,6 +1055,8 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
     /// Mac: a Bot's or a room's name is in the middle, over the conversation; a session's title is
     /// at the left of a solid bar.
     let centersTop: Bool
+    /// iPhone: off where the bar is the page's own, as on Home.
+    let hasHeader: Bool
     let top: Top
     /// Mac: left of a centred name.
     let leading: Leading
@@ -1050,6 +1082,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
         /// The chat's width, read on its content outside the toolbar: the name pill's room
         /// (`NamePillRoom`). A toolbar item is told only its own slot.
         @State private var barWidth: CGFloat = 0
+        @Environment(\.overTabBar) private var overTabBar
     #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -1092,7 +1125,7 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                             $0.safeAreaInsets.bottom
                         } action: {
                             bottomInset = $0
-                            homeIndicator = Self.windowBottomInset
+                            homeIndicator = UIWindow.homeIndicator
                         }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -1103,17 +1136,18 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
                     barWidth = $0
                 }
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        let room = NamePillRoom.width(barWidth: barWidth, trailingButtons: trailingButtons)
-                        // The item is the whole room, the pill on its leading edge: iOS then puts it in
-                        // one place in every state, beside the back button, where a pill as wide as
-                        // its text was centred when it cleared both neighbours and moved as its line
-                        // grew (`NamePillRoom`).
-                        top.environment(\.namePillRoom, room)
-                            .frame(width: room, alignment: .leading)
+                    if hasHeader {
+                        ToolbarItem(placement: .principal) {
+                            let room = NamePillRoom.width(barWidth: barWidth, trailingButtons: trailingButtons)
+                            // The item is the whole room, the pill in its middle: iOS then keeps it in
+                            // one place, where a pill as wide as its text moved aside whenever it met
+                            // a neighbour (`NamePillRoom`).
+                            top.environment(\.namePillRoom, room)
+                                .frame(width: room)
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                        ToolbarItemGroup(placement: .topBarTrailing) { actions }
                     }
-                    .sharedBackgroundVisibility(.hidden)
-                    ToolbarItemGroup(placement: .topBarTrailing) { actions }
                 }
                 .environment(\.boxLanding, boxLanding)
         #endif
@@ -1215,20 +1249,16 @@ private struct ChatBars<Top: View, Leading: View, Actions: View, Bottom: View>: 
         }
 
         /// iPhone: with the keyboard down the box reaches a little into the home indicator's area, so
-        /// it sits low like other messengers'; with the keyboard up it keeps clear of the keys. The
+        /// it sits low like other messengers', or on Home stands over the tab bar; with the keyboard up it keeps clear of the keys. The
         /// bar's safe area counts both (see known issues), so the window's, which leaves out the
         /// keyboard, tells them apart. The margin eases between the two over the keyboard's last
         /// 20 pt: a swipe that pulls the keyboard down doesn't end in a jump.
         private var iPhoneBottomPadding: CGFloat {
-            let resting: CGFloat = homeIndicator > 0 ? -8 : 12
+            // 30 pt from the screen's edge, or 84 over the tab bar.
+            let resting: CGFloat =
+                overTabBar ? homeIndicator > 0 ? 84 - homeIndicator : 67 : homeIndicator > 0 ? 30 - homeIndicator : 12
             let keyboard = max(0, bottomInset - homeIndicator)
-            return resting + (10 - resting) * min(1, keyboard / 20)
-        }
-
-        private static var windowBottomInset: CGFloat {
-            UIApplication.shared.connectedScenes
-                .compactMap { ($0 as? UIWindowScene)?.windows.first }
-                .first?.safeAreaInsets.bottom ?? 0
+            return resting + (8 - resting) * min(1, keyboard / 20)
         }
     #endif
 }

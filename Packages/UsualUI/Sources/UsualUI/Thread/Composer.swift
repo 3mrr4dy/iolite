@@ -46,6 +46,12 @@ struct Composer: View {
     @State private var quoteTokens = QuoteTokens()
     /// The link has been down long enough for the connection note.
     @State private var connectionNoted = false
+    #if os(iOS)
+        /// Home's own: the next session's model and Bot.
+        @Environment(\.phoneBoxTools) private var givenTools
+        @Environment(\.chatContact) private var chatContact
+        @Environment(\.screens) private var app
+    #endif
     /// iPhone: "+N" shows every bar, not only the first.
     @State private var showsAllBars = false
     /// The limit notice's Switch Model has the model list open.
@@ -261,7 +267,15 @@ struct Composer: View {
             macBox.model = ComposerModelButton(thread: thread, model: model, agentName: agentName)
             return macBox
         #else
-            return box
+            return
+                box
+                .environment(
+                    \.phoneBoxTools,
+                    givenTools
+                        ?? PhoneBoxTools(
+                            model: .chat(thread, botName: agentName, standard: chatContact?.details))
+                )
+                .environment(\.savedPrompts, app?.savedPrompts)
         #endif
     }
 
@@ -348,6 +362,10 @@ struct Composer: View {
         if thread.questionTheBoxAnswers != nil { return String(localized: "Answer \(agentName)") }
         // Short: the box is narrow on iPhone, and a Bot's name can be long.
         if thread.state.isRunning { return String(localized: "Tell \(agentName) more") }
+        #if os(iOS)
+            if !thread.isWorkspaceSession { return String(localized: "Message \(agentName)") }
+            if !thread.isNewSession { return String(localized: "Reply to \(agentName)") }
+        #endif
         return String(localized: "Ask \(agentName)")
     }
 }

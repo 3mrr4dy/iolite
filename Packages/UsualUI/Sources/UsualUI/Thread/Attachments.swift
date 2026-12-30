@@ -91,18 +91,24 @@ enum AttachmentLoader {
 // MARK: - Picking files
 
 /// The + at the start of the message box. On the Mac it opens a file picker, or a menu of that
-/// and a voice note; on iPhone it offers Photos, the camera, a document scan, Files and a voice note.
+/// and a voice note; on iPhone it opens a panel of the camera, Photos, Files, a document scan, a voice note
+/// and what else the box can do.
 struct AttachButton: View {
     let add: ([Attachment]) -> Void
     /// Starts recording a voice note; `nil` where one can't be made now.
     var voiceNote: (() -> Void)?
-    /// Mac: starts dictation from the + menu; `nil` leaves Dictate out.
+    /// Starts dictation from the + menu; `nil` leaves Dictate out.
     var dictate: (() -> Void)? = nil
     /// iPhone: starts preparing a video by its name, from a file the closure hands over
     /// (`PreparingVideos`); `nil` offers photos only.
     var addVideo: ((String, @escaping @Sendable () async throws -> URL) -> Void)?
     /// The largest file that can go, which caps a recording's length.
     var fileLimit = Attachment.fileSizeLimit
+    #if os(iOS)
+        /// What the box offers under the files (`PhoneBoxAction`).
+        var more: [PhoneBoxAction] = []
+        @Environment(\.phonePanels) private var panels
+    #endif
 
     @State private var choosingFiles = false
     #if os(iOS)
@@ -161,57 +167,95 @@ struct AttachButton: View {
         }
     #else
         private var picker: some View {
-            Menu {
-                Button("Photo Library", systemImage: "photo.on.rectangle") { choosingPhotos = true }
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    if recordsVideo {
-                        Button("Take Photo or Video", systemImage: "camera") { takingPhoto = true }
-                    } else {
-                        Button("Take Photo", systemImage: "camera") { takingPhoto = true }
+            opener
+                .accessibilityLabel(Text("Add"))
+                .accessibilityHint(Text("Files, skills and saved prompts"))
+                // As stored: a video is made smaller here anyway, and Photos converting it first would
+                // only add a wait.
+                .photosPicker(
+                    isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: 10,
+                    matching: addVideo == nil ? .images : .any(of: [.images, .videos]), preferredItemEncoding: .current
+                )
+                .onChange(of: photos) { _, items in
+                    guard !items.isEmpty else { return }
+                    photos = []
+                    Task { add(await load(items)) }
+                }
+                .fullScreenCover(isPresented: $takingPhoto) {
+                    CameraPicker(
+                        recordsVideo: recordsVideo, longestVideo: VideoPlan.longestSeconds(budget: fileLimit)
+                    ) { taken in
+                        switch taken {
+                        case .photo(let data): add([AttachmentLoader.make(name: "Photo.jpg", data: data)])
+                        case .video(let url): addVideo?("Video") { url }
+                        }
                     }
+                    .ignoresSafeArea()
                 }
-                if ScannedDocument.isSupported {
-                    Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
-                }
-                Button("Choose Files", systemImage: "folder") { choosingFiles = true }
-                if let voiceNote {
-                    Divider()
-                    Button("Record Voice Note", systemImage: "waveform") { voiceNote() }
-                }
-            } label: {
-                icon
-            }
-            .menuStyle(.button)
-            .composerGlass()
-            .accessibilityLabel(Text("Attach"))
-            // As stored: a video is made smaller here anyway, and Photos converting it first would
-            // only add a wait.
-            .photosPicker(
-                isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: 10,
-                matching: addVideo == nil ? .images : .any(of: [.images, .videos]), preferredItemEncoding: .current
-            )
-            .onChange(of: photos) { _, items in
-                guard !items.isEmpty else { return }
-                photos = []
-                Task { add(await load(items)) }
-            }
-            .fullScreenCover(isPresented: $takingPhoto) {
-                CameraPicker(
-                    recordsVideo: recordsVideo, longestVideo: VideoPlan.longestSeconds(budget: fileLimit)
-                ) { taken in
-                    switch taken {
-                    case .photo(let data): add([AttachmentLoader.make(name: "Photo.jpg", data: data)])
-                    case .video(let url): addVideo?("Video") { url }
+                .fullScreenCover(isPresented: $scanning) {
+                    DocumentScanner { pages in
+                        Task { add(await Task.detached { await ScannedDocument.attachments(pages: pages) }.value) }
                     }
+                    .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
-            }
-            .fullScreenCover(isPresented: $scanning) {
-                DocumentScanner { pages in
-                    Task { add(await Task.detached { await ScannedDocument.attachments(pages: pages) }.value) }
+        }
+
+        /// The box's own panel where the shell draws them; in a sheet, the system's menu.
+        @ViewBuilder private var opener: some View {
+            if let panels {
+                PhonePanelButton(title: "Add", width: 272) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(sections.enumerated()), id: \.offset) { index, actions in
+                            if index > 0 { PhonePanelDivider() }
+                            ForEach(actions) { action in
+                                PhonePanelRow(action.title, systemImage: action.systemImage) {
+                                    panels.close()
+                                    action.run()
+                                }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 8)
+                } label: {
+                    PhoneBoxIcon(systemImage: "plus")
                 }
-                .ignoresSafeArea()
+            } else {
+                Menu {
+                    ForEach(Array(sections.enumerated()), id: \.offset) { _, actions in
+                        Section {
+                            ForEach(actions) { action in
+                                Button {
+                                    action.run()
+                                } label: {
+                                    Label(action.title, systemImage: action.systemImage)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    PhoneBoxIcon(systemImage: "plus")
+                }
+                .menuStyle(.button)
+                .buttonStyle(PhoneIconPress())
             }
+        }
+
+        private var sections: [[PhoneBoxAction]] {
+            var files: [PhoneBoxAction] = []
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                files.append(PhoneBoxAction(title: "Camera", systemImage: "camera") { takingPhoto = true })
+            }
+            files.append(PhoneBoxAction(title: "Photos", systemImage: "photo.on.rectangle") { choosingPhotos = true })
+            files.append(PhoneBoxAction(title: "Files", systemImage: "folder") { choosingFiles = true })
+            if ScannedDocument.isSupported {
+                files.append(PhoneBoxAction(title: "Scan", systemImage: "doc.viewfinder") { scanning = true })
+            }
+            var voice: [PhoneBoxAction] = []
+            if let dictate { voice.append(PhoneBoxAction(title: "Dictate", systemImage: "mic", run: dictate)) }
+            if let voiceNote {
+                voice.append(PhoneBoxAction(title: "Voice note", systemImage: "waveform", run: voiceNote))
+            }
+            return [files, voice, more].filter { !$0.isEmpty }
         }
 
         /// The camera offers video where there's somewhere to prepare it and the camera records.

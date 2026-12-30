@@ -450,8 +450,8 @@ struct ContactsSplitView<Footer: View>: View {
     var update: AppUpdate?
     /// Each Bot's subscription limits, for rooms' warnings.
     var planLimits: PlanLimitOverview?
-    /// The Mac sidebar's Sessions side (`SessionListView`) and iPhone's Sessions tab
-    /// (`PhoneSessionList`); `nil` hides the switch to it.
+    /// The Mac sidebar's Sessions side (`SessionListView`), iPhone's drawer of them (`PhoneDrawer`)
+    /// and iPad's Sessions tab (`PhoneSessionList`); `nil` hides the switch to it.
     var sessions: AppModel?
     /// Below the list; told whether the sidebar is the narrow window's rail.
     @ViewBuilder let footer: (_ compact: Bool) -> Footer
@@ -503,11 +503,18 @@ struct ContactsSplitView<Footer: View>: View {
         /// The sessions open as tabs. Another gateway's window starts with none.
         @State private var sessionTabs = SessionTabs()
     #else
-        /// The chat open in each tab. None shows its list, so Sessions can't use
-        /// `SessionList.selectedID` alone: that is New Session when nothing is chosen.
+        /// The chat open in each of iPad's tabs. None shows its list, so Sessions can't use
+        /// `SessionList.selectedID` alone: that is New Session when nothing is chosen. On iPhone
+        /// New Session is Home (`PhoneFrame`), and none is the Bots or the Routines tab.
         @State private var botSelection: Contact.ID?
         @State private var phoneSession: Contact.ID?
         @State private var showsProfile = false
+        @State private var phoneTab = PhoneTab.home
+        @State private var showsDrawer = false
+        /// Goes up when New Session is asked for, so Home's box takes the keyboard.
+        @State private var composeAsks = 0
+        /// The message box's menus.
+        @State private var panels = PhonePanels()
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     /// The Mac's sidebar, or the iPhone's tab bar, is on Sessions, which keeps its own open chat.
@@ -629,6 +636,10 @@ struct ContactsSplitView<Footer: View>: View {
                 }
             #endif
             .onChange(of: contacts.map(\.id)) { followRename() }
+            #if os(iOS)
+                // iPad's window made narrow, where there's a Home.
+                .onChange(of: isPhone) { settlePhone(selection) }
+            #endif
             .tracksLooking(Binding(get: { looking.value }, set: lookingChanged))
             .onChange(of: selection, initial: true) { old, selected in
                 if old != selected { FrameMark.untilFrame("chat.switch") }
@@ -637,6 +648,8 @@ struct ContactsSplitView<Footer: View>: View {
                 #if os(iOS)
                     // A profile pushed over the last chat mustn't open over the next.
                     showsProfile = false
+                    panels.close()
+                    settlePhone(selected)
                 #endif
                 select(looking.value ? selected : nil)
                 if jump?.contactID != selected { jump = nil }
@@ -866,7 +879,9 @@ struct ContactsSplitView<Footer: View>: View {
             }
         #else
             Group {
-                if let sessions {
+                if let sessions, isPhone {
+                    phoneFrame(sessions)
+                } else if let sessions {
                     TabView(selection: $sessionsSide) {
                         Tab("Bots", systemImage: "bubble.left.and.bubble.right", value: false) {
                             phoneBots.tint(Theme.ink)
@@ -883,10 +898,119 @@ struct ContactsSplitView<Footer: View>: View {
             }
             .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
             .animation(.smooth(duration: 0.2), value: listLinkNote)
+            .phonePanelHost(panels)
         #endif
     }
 
     #if os(iOS)
+        /// Room for one column: the iPhone, or iPad's window made narrow.
+        private var isPhone: Bool { sizeClass == .compact }
+
+        private func phoneFrame(_ model: AppModel) -> some View {
+            PhoneFrame(
+                model: model, opened: selection == SessionRef.newID ? nil : selection, coversChat: showsProfile,
+                tab: Binding(get: { phoneTab }, set: showTab), isDrawerOpen: $showsDrawer, focusAsks: composeAsks,
+                linkNote: listLinkNote, query: $query, search: search, settings: settings, open: openFromPhone,
+                openMessage: { hit in
+                    showsDrawer = false
+                    show(hit)
+                }, close: closePhoneChat
+            ) {
+                sidebar(compact: false)
+                    // Home has what waits on you.
+                    .environment(\.waitingEntry, nil)
+            } botsMenu: {
+                phoneBotsMenu
+            } gear: {
+                footer(false)
+            } chat: { id in
+                detailPane(of: id)
+            }
+            .tint(Theme.ink)
+            #if DEBUG && targetEnvironment(simulator)
+                .task { await showForDemo(model) }
+            #endif
+        }
+
+        #if DEBUG && targetEnvironment(simulator)
+            /// The hosted simulator's screenshots of the tabs, the drawer and a session.
+            private func showForDemo(_ model: AppModel) async {
+                let screen = ProcessInfo.processInfo.environment["USUALBOT_DEMO"]
+                try? await Task.sleep(for: .seconds(0.8))
+                switch screen {
+                case "Bots": showTab(.bots)
+                case "Routines": showTab(.routines)
+                case "Drawer": showsDrawer = true
+                case "Session":
+                    await model.sessions.refresh()
+                    if let row = model.sessionRows.first { selection = row.id }
+                default: break
+                }
+            }
+        #endif
+
+        /// The tab without a chat over it, or the one the chat over it goes back to.
+        private func showTab(_ tab: PhoneTab) {
+            phoneTab = tab
+            guard selection == nil || selection == SessionRef.newID else { return }
+            if tab == .home {
+                selection = SessionRef.newID
+            } else {
+                botSelection = nil
+                sessionsSide = false
+            }
+        }
+
+        /// Home is New Session, so the two change together.
+        private func settlePhone(_ selected: Contact.ID?) {
+            guard sessions != nil, isPhone else { return }
+            if selected == SessionRef.newID {
+                phoneTab = .home
+            } else if selected == nil, phoneTab == .home {
+                selection = SessionRef.newID
+            }
+        }
+
+        private func openFromPhone(_ id: Contact.ID) {
+            showsDrawer = false
+            if id == SessionRef.newID {
+                selection = id
+                Task {
+                    // Once the drawer or the chat over Home is out of the way.
+                    try? await Task.sleep(for: .seconds(0.4))
+                    if selection == id { composeAsks += 1 }
+                }
+            } else if id == selection, !SessionRef.isSession(id) {
+                picking.wrappedValue = id
+            } else {
+                selection = id
+            }
+        }
+
+        private func closePhoneChat() {
+            if let selection, SessionRef.isSession(selection) {
+                self.selection = SessionRef.newID
+            } else {
+                showBots()
+            }
+        }
+
+        private var phoneBotsMenu: some View {
+            Menu {
+                if botEditing != nil {
+                    Button("New Bot", systemImage: "person.crop.circle.badge.plus") { showsNewBot = true }
+                }
+                if createRoom != nil {
+                    Button("New Room", systemImage: "person.2") { showsNewRoom = true }
+                }
+                Section { unreadItems }
+            } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel(Text("New Bot or Room"))
+            .accessibilityValue(unreadOnly ? Text("Unread only") : Text(verbatim: ""))
+        }
+
         private var phoneBots: some View {
             NavigationSplitView {
                 sidebar(compact: false)
@@ -948,6 +1072,7 @@ struct ContactsSplitView<Footer: View>: View {
         }
 
         private func showBots() {
+            phoneTab = .bots
             botSelection = nil
             sessionsSide = false
         }
@@ -998,6 +1123,14 @@ struct ContactsSplitView<Footer: View>: View {
             #endif
     }
 
+    /// iPhone searches in its drawer, not in this list.
+    private var listQuery: String {
+        #if os(iOS)
+            if isPhone, sessions != nil { return "" }
+        #endif
+        return query
+    }
+
     private func botList(compact: Bool) -> some View {
         VStack(spacing: 0) {
             if contacts.isEmpty {
@@ -1011,6 +1144,7 @@ struct ContactsSplitView<Footer: View>: View {
                     }
                 }
             } else {
+                let query = listQuery
                 ContactList(
                     contacts: contacts, sections: sections, hiddenBots: hiddenBots, query: query, compact: compact,
                     selection: picking,
@@ -1281,7 +1415,10 @@ struct ContactsSplitView<Footer: View>: View {
                 }
             #else
                 if let sessions, contact.id == SessionRef.newID, let draft = thread(contact) {
-                    PhoneSessionLanding(model: sessions, contact: contact, thread: draft, open: { selection = $0 })
+                    // iPad's: iPhone's is under its tabs (`PhoneFrame`).
+                    PhoneHome(
+                        model: sessions, contact: contact, thread: draft, isActive: selection == contact.id,
+                        open: { selection = $0 })
                 } else {
                     phoneChat(contact)
                 }
@@ -1436,11 +1573,7 @@ struct ContactsSplitView<Footer: View>: View {
     /// The Unread filter and Mark All as Read, beside New. Filled while the filter is on.
     private var unreadMenu: some View {
         Menu {
-            Toggle(
-                "Unread Only", systemImage: "envelope.badge",
-                isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
-            Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
-                .disabled(markAllRead == nil)
+            unreadItems
         } label: {
             Label(
                 "Filter",
@@ -1453,6 +1586,14 @@ struct ContactsSplitView<Footer: View>: View {
         #endif
         .accessibilityLabel(Text("Filter"))
         .accessibilityValue(unreadOnly ? Text("Unread only") : Text("All chats"))
+    }
+
+    @ViewBuilder private var unreadItems: some View {
+        Toggle(
+            "Unread Only", systemImage: "envelope.badge",
+            isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
+        Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
+            .disabled(markAllRead == nil)
     }
 
     @ViewBuilder private var newButton: some View {

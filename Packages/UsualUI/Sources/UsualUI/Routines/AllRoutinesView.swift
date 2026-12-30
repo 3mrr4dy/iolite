@@ -21,7 +21,7 @@ struct InboxAccess {
 
 /// Every Bot's routines in one place: a list grouped by Bot, the soonest to run first, the coming
 /// week day by day, or the Inbox of results. Opening a routine or a result is left to the caller:
-/// the Mac's side panel. iPhone has no all-Bots Routines screen.
+/// the Mac's side panel. iPhone's is `PhoneRoutines`.
 struct AllRoutinesView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case list, week, inbox
@@ -295,7 +295,7 @@ struct RoutineWeekView: View {
     }
 
     /// "Today", "Tomorrow", then "Friday, Dec 12".
-    private static func title(_ day: Date) -> String {
+    static func title(_ day: Date) -> String {
         let calendar = Calendar.current
         if calendar.isDateInToday(day) { return String(localized: "Today") }
         if calendar.isDateInTomorrow(day) { return String(localized: "Tomorrow") }

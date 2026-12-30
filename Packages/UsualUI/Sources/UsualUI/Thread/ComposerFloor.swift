@@ -6,7 +6,7 @@ import SwiftUI
 /// under the box, and glass alone let it show through the bars, in the gaps between them and
 /// below the box. Drawn over the conversation, so the conversation leaves `clearance` more room
 /// under its last message, and Jump to latest sits as high as the messages end: both clear the
-/// fade.
+/// fade. iPhone's is a haze instead (`PhoneHaze`), which the conversation shows through, blurred.
 struct ComposerFloor: View {
     /// As far as the Mac header's glass reaches below its bar (`HeaderGlass.fade`).
     static let fade: CGFloat = 24
@@ -63,11 +63,14 @@ extension View {
     /// the home indicator.
     func composerFloor() -> some View {
         background {
-            ComposerFloor()
-                .padding(.top, -ComposerFloor.fade)
-                #if os(iOS)
+            #if os(iOS)
+                PhoneHaze(edge: .bottom)
+                    .padding(.top, -46)
                     .ignoresSafeArea(.container, edges: .bottom)
-                #endif
+            #else
+                ComposerFloor()
+                    .padding(.top, -ComposerFloor.fade)
+            #endif
         }
     }
 }

@@ -8,12 +8,12 @@ import SwiftUI
 #endif
 
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
-/// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
-/// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
-/// below it. Text that wraps keeps that layout with the keys down too. On iPhone and on the Mac
-/// the mic stays beside Send with text in the box, as in Grok's app. A call starts from the Bot's
-/// profile on the Mac. The Mac's box is one row until its text wraps, then the text gets a row of
-/// its own above the buttons.
+/// something runs and the box is empty. In rooms, typing `@` suggests members to mention. The box is
+/// one row until its text wraps, then the text gets a row of its own above the buttons. On iPhone it
+/// rests tucked in with only `+`, the mic and a call; a tap widens it over the keyboard, and only
+/// then do the model and Home's Bot show beside Send (`PhoneBoxTools`), whose place the mic has
+/// until there's something to send. On the Mac the mic stays beside Send, and a call starts from the
+/// Bot's profile.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
     /// box goes with it.
@@ -59,7 +59,7 @@ struct MessageBox: View {
     var transcriptionProfile: String?
     /// Chats only: skills and commands to offer after `/`.
     var commands: SlashCommands?
-    /// Chats only: on iPhone the box opens up while you type (see `expanded`).
+    /// Chats only: on iPhone the text gets a row of its own once it wraps, or with files (`expanded`).
     var opensForTyping = false
     /// Rooms: a message that didn't send, taken back into the box so its text isn't lost.
     var unsent: Binding<String?>?
@@ -168,11 +168,19 @@ struct MessageBox: View {
     #endif
 
     #if os(iOS)
-        /// Larger than the Mac's, for thumbs: 34 pt buttons in 6 pt of padding. They grow with the
-        /// text, short of crowding the field out.
-        @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 34
+        /// Larger than the Mac's, for thumbs: 36 pt buttons in 6 pt of padding, 8 while it's open.
+        /// They grow with the text, short of crowding the field out.
+        @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 36
         private var buttonSize: CGFloat { min(scaledButtonSize, 50) }
         private static let inset: CGFloat = 6
+        /// How far the box stands in from its open width while it rests: less on Home, over the tabs.
+        private var restingInset: CGFloat { tools?.centersPrompt == true ? 7 : 22 }
+        @Environment(\.phoneBoxTools) private var tools
+        @State private var picking = ModelPicking()
+        @State private var showsModels = false
+        @State private var showsPrompts = false
+        @Environment(\.savedPrompts) private var savedPrompts
+        @Environment(\.phonePanels) private var panels
         private static let fontSize: CGFloat = 18
         private static let fieldPadding: CGFloat = 6
     #else
@@ -185,15 +193,40 @@ struct MessageBox: View {
     #endif
     /// Round ends on one line.
     private var cornerRadius: CGFloat { buttonSize / 2 + inset }
-    private var inset: CGFloat { Theme.zoomed(Self.inset, for: dynamicTypeSize) }
+    private var inset: CGFloat {
+        #if os(iOS)
+            Theme.zoomed(open ? Self.inset + 2 : Self.inset, for: dynamicTypeSize)
+        #else
+            Theme.zoomed(Self.inset, for: dynamicTypeSize)
+        #endif
+    }
+
+    #if os(iOS)
+        /// Nothing typed, nothing going on and no keys: the box is tucked in, with the least in it.
+        private var isResting: Bool {
+            !open && text.isEmpty && !hasAttachments && !expanded && tray == nil
+                && quotes?.wrappedValue.isEmpty != false && editing?.wrappedValue != true
+        }
+
+        /// The model and the Bot beside Send: only while the box is open, and not during a take.
+        private var showsTools: Bool {
+            open && panels != nil && !dictation.isActive && !voiceNotes.isRecording
+        }
+
+        /// On Home, at rest: the words sit in the middle of the box, drawn over the empty field.
+        private var centersPrompt: Bool { tools?.centersPrompt == true && isResting }
+
+        /// The buttons have a row to themselves, with room for the model's name.
+        private var hasButtonRow: Bool { expanded || !text.isEmpty && fieldHeight > oneLineAndAHalf }
+    #endif
 
     /// The text gets the box's whole width and the buttons move to a row below it: on iPhone
-    /// while you dictate, so the words show above the bars, and while you type in a chat; on the
+    /// while you dictate, so the words show above the bars, and with files in the box; on the
     /// Mac while something fills the buttons' row. Wrapped text also expands it, in the layout
     /// itself (`expandsAbove`).
     private var expanded: Bool {
         #if os(iOS)
-            dictation.isActive || voiceNotes.isRecording || open && opensForTyping
+            dictation.isActive || voiceNotes.isRecording || opensForTyping && hasAttachments
         #else
             sessionBot != nil || voiceNotes.isRecording || dictationBar && dictation.isActive
         #endif
@@ -355,6 +388,19 @@ struct MessageBox: View {
     private var typingBox: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack.testFrame("messageBox") }
+            #if os(iOS)
+                .padding(.horizontal, isResting ? restingInset : 0)
+                .modifier(PhoneModelPages(source: tools?.model, picking: picking, isOpen: $showsModels))
+                .sheet(isPresented: $showsPrompts) {
+                    if let savedPrompts {
+                        PhoneSavedPrompts(library: savedPrompts, draft: text) { insert($0.text) }
+                    }
+                }
+                .onChange(of: tools?.focusAsks ?? 0) { focused = true }
+                    #if DEBUG && targetEnvironment(simulator)
+                        .task { await openForDemo() }
+                    #endif
+            #endif
             #if os(macOS)
                 .opacity(editorOpen ? 0 : 1)
                 .allowsHitTesting(!editorOpen)
@@ -1072,13 +1118,24 @@ struct MessageBox: View {
                 "", text: $text, selection: $selection,
                 prompt: Text(fieldPrompt).foregroundStyle(Theme.placeholderInk), axis: .vertical
             )
+            .overlay {
+                if centersPrompt {
+                    Text(placeholder).foregroundStyle(Theme.placeholderInk).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .accessibilityLabel(Text(fieldPrompt.isEmpty ? placeholder : fieldPrompt))
             .textInputTint(hidesCursor: transcribing || barDraws)
         #endif
     }
 
     private var fieldPrompt: String {
-        transcribing || dictation.isActive
+        #if os(iOS)
+            if centersPrompt { return "" }
+        #endif
+        return transcribing || dictation.isActive
             ? "" : chips?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder
     }
 
@@ -1223,7 +1280,15 @@ struct MessageBox: View {
                         if canOpenPrompts { SavedPromptsButton { openPrompts() } }
                         if let model, !dictation.isActive { model.id(conversation) }
                     #endif
-                    cornerMic
+                    #if os(iOS)
+                        phoneTools
+                        // Its place is Send's once there's something to send; `+` has Dictate then.
+                        if dictation.isActive || talking || fingerHold || hasNothingToSay && !hasAttachments {
+                            cornerMic
+                        }
+                    #else
+                        cornerMic
+                    #endif
                 }
                 sendButton
                     .opacity(DictationBar.offersSend(talking: fingerHold) ? 1 : 0)
@@ -1290,7 +1355,7 @@ struct MessageBox: View {
             } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
                 // iPhone: in a chat, the call button holds the spot Send takes over once there's
                 // something to send.
-                if let startCall, !isRunning {
+                if let startCall, !isRunning, !open {
                     CallStartButton(action: startCall)
                         .testFrame("call")
                 }
@@ -1353,12 +1418,90 @@ struct MessageBox: View {
     }
 
     private func attachButton(_ attaching: AttachmentSending) -> some View {
-        AttachButton(
+        var button = AttachButton(
             add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
             dictate: startDictation,
             addVideo: { name, load in videos.add(name: name, to: attaching.videoDestination, load: load) },
             fileLimit: attaching.fileLimit)
+        #if os(iOS)
+            // The mic gave its place to Send.
+            if hasNothingToSay && !hasAttachments || inCall { button.dictate = nil }
+            button.more = boxActions
+        #endif
+        return button
     }
+
+    #if os(iOS)
+        @ViewBuilder private var phoneTools: some View {
+            if showsTools, let tools {
+                HStack(spacing: 2) {
+                    if let bot = tools.bot, bot.bots.count > 1 { PhoneBotButton(choice: bot) }
+                    if let model = tools.model {
+                        PhoneModelButton(source: model, picking: picking, showsName: hasButtonRow) {
+                            showsModels = true
+                        }
+                    }
+                }
+                .transition(.scale(scale: 0.7, anchor: .trailing).combined(with: .opacity))
+            }
+        }
+
+        /// What `+` offers under the files: the commands, by what they do.
+        private var boxActions: [PhoneBoxAction] {
+            guard commands != nil, editing?.wrappedValue != true else { return [] }
+            var actions = [
+                PhoneBoxAction(title: "Skills", systemImage: "wand.and.stars") { type("/") }
+            ]
+            if savedPrompts != nil {
+                actions.append(
+                    PhoneBoxAction(title: "Saved prompts", systemImage: "bookmark") { showsPrompts = true })
+            }
+            if offers("/btw") {
+                actions.append(
+                    PhoneBoxAction(title: "Side question", systemImage: "ellipsis.bubble") { lead(with: "/btw ") })
+            }
+            if let name = ["/background", "/bg"].first(where: offers) {
+                actions.append(
+                    PhoneBoxAction(title: "Run in the background", systemImage: "terminal") { lead(with: name + " ") })
+            }
+            return actions
+        }
+
+        private func offers(_ name: String) -> Bool {
+            commands?.matching(String(name.dropFirst())).contains { $0.name == name } == true
+        }
+
+        /// Adds to what's typed, and opens the keyboard.
+        private func type(_ words: String) {
+            let gap = text.isEmpty || text.last?.isWhitespace == true ? "" : " "
+            dismissedText = nil
+            replaceText(with: text + gap + words)
+            focused = true
+        }
+
+        /// A command that runs what follows it goes in front of what's typed.
+        private func lead(with command: String) {
+            guard !text.hasPrefix(command) else { return }
+            replaceText(with: command + text)
+            focused = true
+        }
+
+        private func insert(_ words: String) {
+            replaceText(with: text.isEmpty ? words : text + "\n\n" + words)
+            focused = true
+        }
+
+        #if DEBUG && targetEnvironment(simulator)
+            /// The hosted simulator's screenshots of the open box and its pages.
+            private func openForDemo() async {
+                let screen = ProcessInfo.processInfo.environment["USUALBOT_DEMO"]
+                guard screen == "Model" || screen == "Composer", tools != nil else { return }
+                try? await Task.sleep(for: .milliseconds(900))
+                guard !Task.isCancelled else { return }
+                if screen == "Model" { showsModels = true } else { focused = true }
+            }
+        #endif
+    #endif
 
     /// Turning the recording into words; not once they're in and only the keys are awaited.
     private var transcribing: Bool { dictation.state == .transcribing && !dictation.awaitsKeys }
@@ -2046,7 +2189,12 @@ struct MessageBox: View {
             close: closeEditor,
             attach: {
                 if let attaching {
-                    AnyView(attachButton(attaching))
+                    #if os(iOS)
+                        // The panels are drawn under this sheet, so it has the system's menu.
+                        AnyView(attachButton(attaching).environment(\.phonePanels, nil))
+                    #else
+                        AnyView(attachButton(attaching))
+                    #endif
                 } else {
                     AnyView(EmptyView())
                 }

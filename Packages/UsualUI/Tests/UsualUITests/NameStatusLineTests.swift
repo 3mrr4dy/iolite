@@ -105,7 +105,7 @@
         @Test(arguments: [false, true])
         func onIPhoneTheLinesShareALeadingEdge(longName: Bool) async throws {
             let contact = longName ? Self.longName : Self.agent
-            for (what, note, reply, since) in Self.states {
+            for (what, note, reply, since) in Self.states where what != "online" {
                 let shown = try await frames(contact, metrics: .phone, note: note, reply: reply, workingSince: since)
                 let line = try #require(shown["statusLine"])
                 let name = try #require(shown["nameWords"])
@@ -113,11 +113,9 @@
             }
         }
 
-        /// At rest a Bot's line says Online on iPhone, and a room has none. The Mac's name stands
-        /// alone, as on the web.
-        @Test func atRestABotIsOnlineOnIPhone() async throws {
-            #expect(NamePill.idleWords(.agent) == "Online")
-            #expect(NamePill.idleWords(Self.room.kind) == nil)
+        /// At rest the name stands alone, a Bot's and a room's, on iPhone, the Mac and the web.
+        @Test func atRestTheNameStandsAlone() async throws {
+            _ = try await frames(metrics: .phone, expect: .noLine)
             _ = try await frames(Self.room, metrics: .phone, expect: .noLine)
             _ = try await frames(Self.room, metrics: .mac, expect: .noLine)
             _ = try await frames(metrics: .mac, expect: .noLine)
@@ -201,15 +199,20 @@
                 ("Atlas online", Self.agent, nil, nil),
             ]
             for (what, contact, reply, since) in cases {
-                let shown = try await frames(contact, metrics: .phone, reply: reply, workingSince: since, room: room)
+                let atRest = reply == nil && since == nil
+                let shown = try await frames(
+                    contact, metrics: .phone, reply: reply, workingSince: since, room: room,
+                    expect: atRest ? .noLine : .line)
                 let pill = try #require(shown["name"])
                 let avatar = try #require(shown["pillAvatar"])
-                let line = try #require(shown["statusLine"])
                 let name = try #require(shown["nameWords"])
                 #expect(pill.width <= room + 0.5, "\(what): the pill is \(pill.width) pt in \(room)")
                 #expect(
                     abs(avatar.width - 32) < 0.5 && avatar.minX >= pill.minX, "\(what): avatar \(avatar) in \(pill)")
-                #expect(line.maxX <= pill.maxX + 0.5 && name.maxX <= pill.maxX + 0.5, "\(what): text past the pill")
+                #expect(name.maxX <= pill.maxX + 0.5, "\(what): the name runs past the pill")
+                if atRest { continue }
+                let line = try #require(shown["statusLine"])
+                #expect(line.maxX <= pill.maxX + 0.5, "\(what): the line runs past the pill")
                 #expect(abs(line.minX - name.minX) < 0.5, "\(what): the lines don't share a leading edge")
             }
         }

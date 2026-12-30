@@ -17,7 +17,7 @@ struct ContactRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.chatShortcuts) private var shortcuts
     @Environment(\.pushSettings) private var push
-    @ScaledMetric(relativeTo: .body) private var scaledAvatar: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var scaledAvatar: CGFloat = 46
 
     var body: some View {
         if compact {
@@ -53,7 +53,9 @@ struct ContactRow: View {
                     name
                     #if os(iOS)
                         if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        if let lastActive = contact.lastActive {
+                        if contact.activity != .idle {
+                            ActivityPill(activity: contact.activity)
+                        } else if let lastActive = contact.lastActive {
                             Text(Self.stamp(for: lastActive))
                                 .scaledFont(size: 14)
                                 .foregroundStyle(Theme.secondaryInk.opacity(0.75))
@@ -187,6 +189,32 @@ struct ContactRow: View {
         return contact.preview ?? ""
     }
 }
+
+#if os(iOS)
+    /// What a Bot is up to, at the end of its row in place of the time.
+    struct ActivityPill: View {
+        let activity: Contact.Activity
+
+        var body: some View {
+            if activity == .needsYou {
+                pill("Needs you", ink: Theme.needsYouInk, fill: Theme.needsYouInk.opacity(0.16))
+            } else if activity == .working {
+                pill("Working", ink: Theme.secondaryInk, fill: Theme.ink.opacity(0.08))
+            }
+        }
+
+        private func pill(_ words: LocalizedStringKey, ink: Color, fill: Color) -> some View {
+            Text(words)
+                .scaledFont(size: 12.5, weight: .medium)
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(fill, in: Capsule())
+        }
+    }
+#endif
 
 /// The badge on an avatar that stands alone, in the rail: an amber dot
 /// when the agent needs you, the unread count, a green dot while it works, or a plain dot when the

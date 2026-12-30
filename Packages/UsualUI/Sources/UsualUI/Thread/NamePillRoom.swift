@@ -9,8 +9,8 @@ import SwiftUI
 ///
 /// Worked out from the chat's own width, read outside the toolbar: inside it, an item is told only
 /// its own slot, and measuring the buttons there gave a 78 pt room. The toolbar item is the whole
-/// room with the pill on its leading edge, so iOS puts it 6 pt after the back button in every state;
-/// a pill as wide as its text was centred when it cleared both neighbours, and moved as it grew.
+/// room with the pill in its middle, so iOS keeps it in one place in every state; a pill as wide as its
+/// text was centred when it cleared both neighbours, and moved as it grew.
 enum NamePillRoom {
     /// Measured on iOS 27.2's bar, ud-16pro (402 pt wide), from 3× Simulator stills: the back
     /// button's circle ends 60 pt in; the trailing buttons' glass is 51 pt with one button, 107 with
