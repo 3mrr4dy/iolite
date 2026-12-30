@@ -183,33 +183,35 @@
                 InlineLinkDisplay.shown(text, size: size, ink: ink, mine: mine, inCell: inCell, states: states))
             let drawn = drawnMap(shown)
             let reading = InlineLinkDisplay.reading(shown)
-            composed(shown, drawn: drawn, size: size)
-                .textRenderer(
-                    InlineLinkRenderer(
-                        store: store, drawn: drawn, size: size, ink: ink, dark: scheme == .dark,
-                        pressed: pressed, states: states)
-                )
-                // A label left the stored string, isolate marks and all, as the static text
-                // VoiceOver reads. The representation replaces that text; the links follow it.
-                .accessibilityRepresentation {
-                    Text(verbatim: reading)
-                }
-                .overlay {
-                    InlineLinkTouchCatcher(
-                        store: store, pressed: $pressed, openURL: openURL, states: states, size: size
+            HuggedWords {
+                composed(shown, drawn: drawn, size: size)
+                    .textRenderer(
+                        InlineLinkRenderer(
+                            store: store, drawn: drawn, size: size, ink: ink, dark: scheme == .dark,
+                            pressed: pressed, states: states)
                     )
-                    .accessibilityHidden(true)
-                }
-                .overlay {
-                    InlineLinkSpokenLinks(
-                        store: store, reading: reading, openURL: openURL, epoch: layoutEpoch)
-                }
-                .onAppear {
-                    store.onLayout = { layoutEpoch += 1 }
-                    // The renderer may have written the rectangles before this callback was set.
-                    layoutEpoch += 1
-                }
-                .modifier(InlineLinkLookup(links: links(in: text), states: $states))
+            }
+            // A label left the stored string, isolate marks and all, as the static text
+            // VoiceOver reads. The representation replaces that text; the links follow it.
+            .accessibilityRepresentation {
+                Text(verbatim: reading)
+            }
+            .overlay {
+                InlineLinkTouchCatcher(
+                    store: store, pressed: $pressed, openURL: openURL, states: states, size: size
+                )
+                .accessibilityHidden(true)
+            }
+            .overlay {
+                InlineLinkSpokenLinks(
+                    store: store, reading: reading, openURL: openURL, epoch: layoutEpoch)
+            }
+            .onAppear {
+                store.onLayout = { layoutEpoch += 1 }
+                // The renderer may have written the rectangles before this callback was set.
+                layoutEpoch += 1
+            }
+            .modifier(InlineLinkLookup(links: links(in: text), states: $states))
         }
 
         private func marked(_ text: AttributedString) -> AttributedString {

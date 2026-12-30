@@ -5,6 +5,22 @@
 
     @testable import UsualUI
 
+    private final class PlacedWidth: @unchecked Sendable { var width: CGFloat? }
+
+    /// Its content's size; notes the width it's placed with.
+    private struct RecordsPlacedWidth: Layout {
+        let seen: PlacedWidth
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            subviews.first?.sizeThatFits(proposal) ?? .zero
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            seen.width = proposal.width
+            subviews.first?.place(at: bounds.origin, proposal: proposal)
+        }
+    }
+
     /// Each paragraph reads from its own side, with its words unchanged.
     @MainActor
     struct TextDirectionTests {
@@ -21,6 +37,21 @@
             let index = (view.string as NSString).range(of: words).location
             return try #require(
                 view.textStorage?.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle)
+        }
+
+        /// Short words in a bubble are laid out in their own width, not the row's: iOS 27 draws
+        /// right-to-left ones from the far edge of what they're placed with.
+        @Test func shortWordsArePlacedInTheirOwnWidth() throws {
+            let seen = PlacedWidth()
+            let host = NSHostingView(
+                rootView: UpToWidth(maximum: 300) {
+                    HuggedWords { RecordsPlacedWidth(seen: seen) { Color.clear.frame(width: 80, height: 20) } }
+                }
+                .frame(width: 400, height: 40, alignment: .leading))
+            host.frame = NSRect(x: 0, y: 0, width: 400, height: 40)
+            host.layoutSubtreeIfNeeded()
+            let width = try #require(seen.width)
+            #expect(width >= 80 && width < 82)
         }
 
         @Test(arguments: [

@@ -185,3 +185,20 @@ extension View {
         }
     }
 }
+
+/// Lays words out in the width they take. On iOS 27 a drawn `Text` (`textRenderer`) lines up with
+/// the far edge of the width it's placed with, not of its own size, so a short Arabic message in a
+/// bubble that hugs it was drawn beside the bubble, or past the screen.
+struct HuggedWords: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(proposal) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // A hair over its own width, which the pixel grid may have rounded down: exactly that could
+        // wrap its last word.
+        subviews.first?.place(
+            at: bounds.origin, anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width + 0.5, height: proposal.height))
+    }
+}

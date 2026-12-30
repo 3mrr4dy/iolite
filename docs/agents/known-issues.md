@@ -198,6 +198,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 - **Reload cannot update a signed desktop bundle.** A newer web server can make a desktop tab look permanently stale, especially when the checkout version is 0.0.0. Offer reload only to a browser that can actually fetch a new build. The desktop still reloads its own resources with the View menu.
 - **The desktop header mixes two coordinate systems.** AppKit can reset the standard buttons together during window layout. Reposition them after the batch, and convert their reserved space from points to CSS pixels using the page zoom. A WebKit snapshot alone leaves those buttons out. Check the native hit targets too.
+- **iOS 27 draws a right-to-left `Text` with a `textRenderer` from the far edge of the width it's placed with,** not of its own size: short Arabic messages landed beside their bubble, yours past the screen (an iPhone 11 on 27.3.1). macOS 26 doesn't, so the Mac can't show it. `HuggedWords` places the words in their own width; check it on an iPhone with a one-word Arabic message.
 - **A short Arabic message can wrap only in flight.** Moving the copy outside the transcript loses the session typography, and WebKit can round its fractional width down at higher zooms. Measure the moving copy in the signed demo. The settled message can look correct in both the broken and fixed builds.
 - **`NSApp` is nil in `UsualBotApp.init`, and in everything it makes.** SwiftUI makes the
   application after it. `GlanceWatcher` read it there (#379), so the Mac app of 26 December 2026
