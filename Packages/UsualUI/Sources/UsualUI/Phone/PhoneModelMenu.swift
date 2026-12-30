@@ -118,22 +118,20 @@
                 let travel = space.size.width - knob
                 let step = travel / CGFloat(levels.count - 1)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.ink.opacity(0.1))
-                    Capsule()
-                        .fill(Theme.primary.opacity(set == nil && draft == nil ? 0.45 : 1))
-                        .frame(width: knob + step * CGFloat(shown))
+                    Capsule().fill(Theme.ink.opacity(0.09))
                     ForEach(levels.indices, id: \.self) { index in
                         Circle()
-                            .fill(index <= shown ? Theme.primaryInk.opacity(0.55) : Theme.ink.opacity(0.28))
-                            .frame(width: 5, height: 5)
+                            .fill(Theme.ink.opacity(0.32))
+                            .frame(width: 8, height: 8)
                             .frame(width: knob, height: knob)
                             .offset(x: step * CGFloat(index) * (direction == .rightToLeft ? -1 : 1))
                             .opacity(index == shown ? 0 : 1)
                     }
                     Circle()
-                        .fill(.white)
-                        .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-                        .padding(3)
+                        .fill(Theme.primary.opacity(draft == nil ? 1 : 0.56))
+                        .glassEffect(.regular.interactive(), in: Circle())
+                        .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
+                        .padding(5)
                         .frame(width: knob, height: knob)
                         .offset(x: step * CGFloat(shown) * (direction == .rightToLeft ? -1 : 1))
                 }
@@ -148,7 +146,7 @@
                 )
                 .animation(.snappy(duration: 0.18), value: shown)
             }
-            .frame(height: 30)
+            .frame(height: 46)
         }
 
         private func level(at x: CGFloat, width: CGFloat, knob: CGFloat) -> Int {

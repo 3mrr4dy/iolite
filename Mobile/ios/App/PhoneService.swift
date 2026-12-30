@@ -12,15 +12,23 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         case signIn, offline, wrongServer, unsupported, rateLimit
     }
 
-    init(server: ServerAddress, gatewayID: String = "") {
+    init(server: ServerAddress) {
         self.server = server
-        relay = gatewayID
+        relay = ""
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = .shared
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 25
         configuration.timeoutIntervalForResource = 150
         urlSession = URLSession(configuration: configuration)
+    }
+
+    /// The same connection, once the gateway is known: a session of its own would open another one
+    /// (TCP and TLS again) before the first screen's chats could load.
+    private init(_ service: PhoneService, gatewayID: String) {
+        server = service.server
+        relay = gatewayID
+        urlSession = service.urlSession
     }
 
     func urlSession(
@@ -104,13 +112,14 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
             let gateways: [Route]
         }
         let decoder = JSONDecoder()
+        // One after the other: either may renew an old sign-in, and a refresh token spent twice ends it.
         let account = try decoder.decode(Account.self, from: await request("/api/auth/me"))
         let deployment = try decoder.decode(Deployment.self, from: await request("/api/app"))
         let routes = deployment.gateways.filter(\.signedIn)
         guard routes.count == 1, let route = routes.first,
             route.id.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil
         else { throw Failure.wrongServer }
-        let transport = PhoneService(server: server, gatewayID: route.id)
+        let transport = PhoneService(self, gatewayID: route.id)
         return try await AppModel.connectedPhone(
             address: GatewayAddress(parsing: server.origin), account: account.user_id,
             provider: account.provider ?? "", transport: transport, session: transport.urlSession)

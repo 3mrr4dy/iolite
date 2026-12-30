@@ -138,29 +138,35 @@ extension EnvironmentValues {
 }
 
 #if os(iOS)
-    /// iPhone: the row held after Load earlier messages, and where to say it was laid out.
-    struct EarlierHold {
+    /// iPhone: the row held after Load earlier messages, and where to say it was laid out. Equal for
+    /// the same row, as `laidOut` only reaches the conversation's own state: compared by its
+    /// closure, every message ran again whenever the conversation did.
+    struct EarlierHold: Equatable {
         var row: Int?
         var laidOut: (CGFloat) -> Void
+        static func == (a: Self, b: Self) -> Bool { a.row == b.row }
     }
 
     extension EnvironmentValues {
         @Entry var earlierHold: EarlierHold? = nil
+        @Entry var questionHold: EarlierHold? = nil
     }
 
     /// Reports the held row's top in the conversation's content (`FoldReveal.space`).
     struct EarlierHoldReport: ViewModifier {
         let row: Int
         @Environment(\.earlierHold) private var hold
+        @Environment(\.questionHold) private var question
 
         func body(content: Content) -> some View {
             content.background {
-                if hold?.row == row {
+                if hold?.row == row || question?.row == row {
                     Color.clear
                         .onGeometryChange(for: CGFloat.self) {
                             $0.frame(in: .named(FoldReveal.space)).minY
                         } action: {
-                            hold?.laidOut($0)
+                            if hold?.row == row { hold?.laidOut($0) }
+                            if question?.row == row { question?.laidOut($0) }
                         }
                 }
             }

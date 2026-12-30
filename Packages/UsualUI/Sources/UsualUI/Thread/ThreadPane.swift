@@ -661,7 +661,7 @@ struct ThreadPane: View {
         /// profile, are in it too, and "…" is green while the Bot is using either.
         private var moreMenu: some View {
             Menu {
-                if let screens, let row = screens.sessionRows.first(where: { $0.id == contact.id }) {
+                if let screens, let row = screens.sessionRow(contact.id) {
                     PhoneSessionItems(row: row, model: screens, rename: { renaming = row }, leave: { dismiss() })
                 }
                 Section {

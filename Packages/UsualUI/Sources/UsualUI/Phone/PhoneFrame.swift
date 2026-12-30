@@ -16,9 +16,9 @@
         /// Goes up when New Session asks for the keyboard.
         let focusAsks: Int
         let linkNote: LinkNote?
-        @Binding var query: String
         let search: MessageSearching
         let settings: () -> Void
+        let navigate: (PhoneTab) -> Void
         let open: (Contact.ID) -> Void
         let openMessage: (MessageHit) -> Void
         let close: () -> Void
@@ -31,7 +31,6 @@
         @State private var last: Contact.ID?
         @State private var visited: Set<PhoneTab> = []
         @State private var adding: Contact.ID?
-        @State private var isKeyboardUp = false
 
         private var isSession: Bool { opened.map(SessionRef.isSession) ?? false }
         private var drawer: OpenDrawer {
@@ -41,8 +40,9 @@
         var body: some View {
             PhoneShell(isOpen: $isDrawerOpen, opensBySwipe: opened == nil || isSession && !coversChat) {
                 PhoneDrawer(
-                    model: model, isOpen: isDrawerOpen, opened: opened, query: $query, search: search,
-                    settings: settings, open: open, openMessage: openMessage
+                    model: model, isOpen: isDrawerOpen, opened: opened, search: search,
+                    settings: settings, navigate: navigate, dismiss: { isDrawerOpen = false }, open: open,
+                    openMessage: openMessage
                 ) { gear }
             } page: {
                 NavigationStack {
@@ -66,20 +66,23 @@
                 if !Task.isCancelled { tab = SessionRef.isSession(opened) ? .home : .bots }
             }
             .onChange(of: tab, initial: true) { visited.insert(tab) }
+            // The other tabs are built while nothing moves, so the first tap on one only shows it.
+            .task(id: opened == nil && !isDrawerOpen) {
+                guard opened == nil, !isDrawerOpen else { return }
+                for place in [PhoneTab.bots, .routines] where !visited.contains(place) {
+                    try? await Task.sleep(for: .seconds(1.2))
+                    if Task.isCancelled { return }
+                    visited.insert(place)
+                }
+            }
             // Changes on the gateway are read while the sessions, or one of them, are on screen.
             .onChange(of: isDrawerOpen || isSession, initial: true) { _, shows in model.sessions.isShown = shows }
             .onDisappear { model.sessions.isShown = false }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-                withAnimation(.smooth(duration: 0.2)) { isKeyboardUp = true }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-                withAnimation(.smooth(duration: 0.25)) { isKeyboardUp = false }
-            }
         }
 
         // MARK: - The tabs
 
-        /// Mount each tab on its first visit, then keep its draft and scroll position.
+        /// Mount each tab on its first visit, or shortly after launch, then keep its draft and scroll position.
         private var tabs: some View {
             ZStack {
                 if tab == .home || visited.contains(.home), let contact = model.sessionContact(for: SessionRef.newID) {
@@ -101,7 +104,7 @@
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.pane)
-            .overlay(alignment: .bottom) { foot }
+            .overlay(alignment: .bottom) { PhoneFoot(model: model, tab: tab, go: go) }
         }
 
         private func page(_ place: PhoneTab, @ViewBuilder _ content: () -> some View) -> some View {
@@ -111,26 +114,6 @@
                 .allowsHitTesting(tab == place)
                 .accessibilityHidden(tab != place)
         }
-
-        private var foot: some View {
-            PhoneTabBar(tab: Binding(get: { tab }, set: go), waiting: waiting)
-                .padding(.bottom, PhoneTabBar.bottom)
-                .frame(maxWidth: .infinity)
-                .background(alignment: .bottom) {
-                    // Home's message box brings a haze of its own, which reaches down here.
-                    if tab != .home {
-                        PhoneHaze(edge: .bottom, tint: 0.98, reach: 0.6)
-                            .padding(.top, -52)
-                            .ignoresSafeArea(.container, edges: .bottom)
-                    }
-                }
-                .opacity(isKeyboardUp ? 0 : 1)
-                .allowsHitTesting(!isKeyboardUp)
-                // It stays put under the keys rather than riding on them.
-                .ignoresSafeArea(.keyboard, edges: .bottom)
-        }
-
-        private var waiting: Int { model.sidebarContacts.count { $0.activity == .needsYou } }
 
         private func go(to place: PhoneTab) {
             tab = place
@@ -184,6 +167,41 @@
                 .disabled(!model.link.isOnline || bot.id == session.id)
                 .accessibilityLabel(Text("Call \(bot.name)"))
             }
+        }
+    }
+
+    /// The tab bar. Its own view, as the keyboard and every chat's activity change it: read in
+    /// `PhoneFrame`, each of them ran all three tabs and the chat over them.
+    private struct PhoneFoot: View {
+        let model: AppModel
+        let tab: PhoneTab
+        let go: (PhoneTab) -> Void
+        @State private var isKeyboardUp = false
+
+        private var waiting: Int { model.sidebarContacts.count { $0.activity == .needsYou } }
+
+        var body: some View {
+            PhoneTabBar(tab: Binding(get: { tab }, set: go), waiting: waiting)
+                .padding(.bottom, PhoneTabBar.bottom)
+                .frame(maxWidth: .infinity)
+                .background(alignment: .bottom) {
+                    // Home's message box brings a haze of its own, which reaches down here.
+                    if tab != .home {
+                        PhoneHaze(edge: .bottom, tint: 0.98, reach: 0.6)
+                            .padding(.top, -52)
+                            .ignoresSafeArea(.container, edges: .bottom)
+                    }
+                }
+                .opacity(isKeyboardUp ? 0 : 1)
+                .allowsHitTesting(!isKeyboardUp)
+                // It stays put under the keys rather than riding on them.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    withAnimation(.smooth(duration: 0.2)) { isKeyboardUp = true }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                    withAnimation(.smooth(duration: 0.25)) { isKeyboardUp = false }
+                }
         }
     }
 #endif

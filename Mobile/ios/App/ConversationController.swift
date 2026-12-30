@@ -32,6 +32,16 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
                 model.requestedContactID = model.sidebarContacts.first(where: \.isMainBot)?.id
             }
             state.model = model
+            if screen == "Streaming" {
+                // AppModel.demo() owns this isolated thread. Never send on a real model.
+                Task { @MainActor in
+                    await model.sessions.refresh()
+                    guard let row = model.sessionRows.first, let contact = model.sessionContact(for: row.id) else { return }
+                    model.requestedContactID = row.id
+                    try? await Task.sleep(for: .seconds(3))
+                    model.thread(for: contact).send("إيه نتيجة التجربة؟")
+                }
+            }
         }
     #endif
 

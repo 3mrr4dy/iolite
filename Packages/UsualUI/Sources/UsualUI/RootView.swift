@@ -910,13 +910,22 @@ struct ContactsSplitView<Footer: View>: View {
         private func phoneFrame(_ model: AppModel) -> some View {
             // The request is consumed by onChange after the first body. Start on its
             // destination tab so we don't construct a throwaway Home editor on launch.
-            let initialBot = selection == nil && requested.map { id in
-                !SessionRef.isSession(id) && chatContact(currentID(id)) != nil
-            } == true
+            let initialBot =
+                selection == nil
+                && requested.map { id in
+                    !SessionRef.isSession(id) && chatContact(currentID(id)) != nil
+                } == true
             return PhoneFrame(
                 model: model, opened: selection == SessionRef.newID ? nil : selection, coversChat: showsProfile,
-                tab: Binding(get: { initialBot ? .bots : phoneTab }, set: showTab), isDrawerOpen: $showsDrawer, focusAsks: composeAsks,
-                linkNote: listLinkNote, query: $query, search: search, settings: settings, open: openFromPhone,
+                tab: Binding(get: { initialBot ? .bots : phoneTab }, set: showTab), isDrawerOpen: $showsDrawer,
+                focusAsks: composeAsks,
+                linkNote: listLinkNote, search: search, settings: settings,
+                navigate: { place in
+                    showsDrawer = false
+                    botSelection = nil
+                    sessionsSide = false
+                    showTab(place)
+                }, open: openFromPhone,
                 openMessage: { hit in
                     showsDrawer = false
                     show(hit)
@@ -1482,7 +1491,7 @@ struct ContactsSplitView<Footer: View>: View {
 
     private func sessionTitle(_ id: Contact.ID) -> String? {
         guard let sessions, SessionRef.isSession(id) else { return nil }
-        let title = sessions.sessionRows.first { $0.id == id }?.name ?? String(localized: "New Session")
+        let title = sessions.sessionRow(id)?.name ?? String(localized: "New Session")
         return TextDirection.keepingNumberSigns(title)
     }
 

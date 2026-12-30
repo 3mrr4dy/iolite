@@ -160,7 +160,9 @@ struct ReplyToolsIndex: Equatable {
             uniquingKeysWith: { first, _ in first })
         func finish(_ turn: Range<Int>) {
             var turn = turn
-            if isRunning, turn.upperBound > turnStart {
+            // A restore can place the boundary exactly after the last known
+            // tool. It is still live until a reply or a new turn follows it.
+            if isRunning, turn.upperBound > turnStart || (turn.upperBound == turnStart && turnStart == items.count) {
                 // A chat opened while its turn runs has the turn's first part from history. It's a
                 // finished turn's when it ends in words.
                 guard turn.lowerBound < turnStart else { return }

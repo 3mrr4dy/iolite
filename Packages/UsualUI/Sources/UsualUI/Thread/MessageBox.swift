@@ -1001,7 +1001,7 @@ struct MessageBox: View {
     #if os(macOS)
         private static let glass = Glass.regular.tint(Theme.window.opacity(0.65))
     #else
-        private static let glass = Glass.regular
+        private static let glass = Glass.regular.tint(Theme.pane.opacity(0.34))
     #endif
 
     /// The text the menus read. On iPhone a hardware Return can add its newline before the field

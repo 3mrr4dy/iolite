@@ -9,10 +9,19 @@ import Testing
         return GatewayEvent(type: type, sessionID: nil, seq: nil, payload: payload)
     }
 
-    @Test func aBotsReplyTellsNothing() {
+    @Test func aBotsReplyStreamsOnMobileOnly() {
         let thread = ChatThread(contactID: "scout", channel: { nil })
         thread.apply(event("message.start"))
         thread.apply(event("message.delta", "Hello there."))
+        #if os(iOS)
+            #expect(thread.streaming.wroteThisTurn)
+        #else
+            #expect(!thread.streaming.wroteThisTurn)
+        #endif
+        #expect(thread.state.draft == "Hello there.")
+        thread.apply(event("message.complete"))
+        #expect(thread.state.draft.isEmpty)
+        thread.apply(event("message.start"))
         #expect(!thread.streaming.wroteThisTurn)
     }
 

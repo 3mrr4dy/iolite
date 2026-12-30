@@ -23,7 +23,14 @@ public final class ChatThread {
     /// Set by the app on New Session.
     @ObservationIgnored var sessionStart: SessionStart?
     public let commandApproval = CommandApproval()
-    /// Says when a session's unfinished answer has more words, which `state` doesn't (`applyUnseen`).
+    /// The iOS chat and desktop sessions redraw just the unfinished answer on each batch.
+    private var streamsWords: Bool {
+        #if os(iOS)
+            true
+        #else
+            isWorkspaceSession
+        #endif
+    }
     @ObservationIgnored public let streaming = ReplyStream()
     public internal(set) var state = ThreadState() {
         didSet { summarize() }
@@ -872,10 +879,9 @@ public final class ChatThread {
         let forABot = turnIsForABot
         if event.type == "message.delta" {
             applyUnseen(event)
-            // A Bot's reply shows whole when it's done.
-            if isWorkspaceSession { streaming.wrote(event.payload["text"]?.stringValue?.utf8.count ?? 0) }
+            if streamsWords { streaming.wrote(event.payload["text"]?.stringValue?.utf8.count ?? 0) }
         } else {
-            if isWorkspaceSession, event.type == "message.start" { streaming.turnStarted() }
+            if streamsWords, event.type == "message.start" { streaming.turnStarted() }
             // A gateway that can't list helpers stops them all with the reply. Marked before the
             // reply ends, so they're kept in the chat as stopped rather than left out.
             if event.type == "message.complete", event.payload["status"] == "interrupted", !helperControls {
@@ -883,7 +889,7 @@ public final class ChatThread {
             }
             state.apply(event)
             // The words so far became a message, as when a tool starts.
-            if isWorkspaceSession, !state.showsWords { streaming.stretchEnded() }
+            if streamsWords, !state.showsWords { streaming.stretchEnded() }
         }
         if event.type == "tool.start", event.payload["name"]?.stringValue?.hasPrefix("mobile_") == true {
             phoneToolStarted?()

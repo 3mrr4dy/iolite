@@ -2,23 +2,28 @@
     import HermesKit
     import SwiftUI
 
-    /// The drawer beside iPhone's pages: a search over everything, the Bots you pinned, your sessions
-    /// by day with the archive folded at their end, and at the foot the gateway and Settings.
+    /// Keep the gateway visible and the primary actions at the bottom, within thumb reach.
     struct PhoneDrawer<Gear: View>: View {
         let model: AppModel
         let isOpen: Bool
         /// The chat or session under the drawer.
         let opened: Contact.ID?
-        @Binding var query: String
         let search: MessageSearching
         let settings: () -> Void
+        let navigate: (PhoneTab) -> Void
+        let dismiss: () -> Void
+        @State private var expandedPins = false
         let open: (Contact.ID) -> Void
         let openMessage: (MessageHit) -> Void
         @ViewBuilder let gear: Gear
 
+        /// Kept here: in `ContactsSplitView`, each letter ran the tabs and the chat under the drawer.
+        @State private var query = ""
         @State private var showsArchive = false
         @State private var renaming: SessionRow?
         @FocusState private var isSearching: Bool
+        @State private var searchPresented = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.gatewayOnline) private var isOnline
 
         private var list: SessionList { model.sessions }
@@ -27,27 +32,48 @@
         var body: some View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if words.isEmpty { everything } else { results }
+                    if searchPresented {
+                        if words.isEmpty {
+                            ContentUnavailableView(
+                                "Search", systemImage: "magnifyingglass",
+                                description: Text("Find a Bot, session or message.")
+                            ).padding(.top, 110)
+                        } else {
+                            results
+                        }
+                    } else {
+                        everything
+                    }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 18)
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await Task { @MainActor in await list.refresh() }.value }
-            .safeAreaBar(edge: .top, spacing: 0) { top }
+            .overlay(alignment: .topTrailing) {
+                if !searchPresented {
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark").font(.system(size: 16, weight: .medium))
+                            .frame(width: 44, height: 44).contentShape(Circle())
+                    }
+                    .buttonStyle(PhoneIconPress())
+                    .phoneGlass(in: Circle(), interactive: true)
+                    .accessibilityLabel("Close menu")
+                    .padding(.trailing, 16).padding(.top, 8)
+                }
+            }
             .safeAreaBar(edge: .bottom, spacing: 0) { foot }
             .softScrollEdges()
             .renamesSession($renaming, model: model)
-            // As it opens, once the gateway is back, and when its Bots change.
-            .onChange(of: readable, initial: true) { _, bots in
+            // As it opens, and while it's open once the gateway is back and when its Bots change.
+            .onChange(of: isOpen ? readable : [], initial: true) { _, bots in
                 if !bots.isEmpty { Task { await list.refresh() } }
             }
-            .onChange(of: isOpen) { _, open in
-                if open {
-                    if !readable.isEmpty { Task { await list.refresh() } }
-                } else {
-                    isSearching = false
-                }
+            .onChange(of: isOpen) { _, open in if !open { closeSearch() } }
+            .onChange(of: query) { search.lookUp(query) }
+            .onChange(of: search.status(query)) { _, status in
+                guard status != .searching else { return }
+                Trace.verbose("ui.search", "results=\(search.hits(query).count) chars=\(query.count)")
             }
         }
 
@@ -58,95 +84,99 @@
 
         // MARK: - The top and the foot
 
-        private var top: some View {
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(Theme.secondaryInk)
-                        .accessibilityHidden(true)
-                    TextField(
-                        "Search", text: $query, prompt: Text("Search").foregroundStyle(Theme.placeholderInk)
-                    )
-                    .textInputTint()
-                    .focused($isSearching)
-                    .submitLabel(.search)
-                    .autocorrectionDisabled()
-                    .foregroundStyle(Theme.ink)
-                    if !query.isEmpty || isSearching {
-                        Button {
-                            query = ""
-                            isSearching = false
-                        } label: {
-                            Image(systemName: "xmark").foregroundStyle(Theme.secondaryInk).frame(width: 30, height: 44)
-                                .contentShape(Rectangle())
+        private var destinations: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(PhoneTab.allCases) { tab in
+                    Button {
+                        navigate(tab)
+                    } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: tab.systemImage)
+                                .font(.system(size: 24, weight: .medium)).frame(width: 28)
+                            Text(tab.title).scaledFont(size: 23, weight: .medium)
+                            Spacer()
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("Close Search"))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 56)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(DrawerPress())
                 }
-                .scaledFont(size: 16)
-                .padding(.leading, 14)
-                .padding(.trailing, 8)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Capsule())
-                .onTapGesture { isSearching = true }
-                .background(Theme.ink.opacity(0.08), in: Capsule())
-                Button {
-                    open(SessionRef.newID)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.system(size: 20))
-                        .foregroundStyle(Theme.primaryInk)
-                        .frame(width: 44, height: 44)
-                        .background(Theme.primary, in: Circle())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(PhoneIconPress())
-                .accessibilityLabel(Text("New Session"))
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 6)
-            .padding(.bottom, 10)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .padding(.trailing, 50)
+            .padding(.vertical, 16)
+        }
+
+        private func closeSearch() {
+            query = ""
+            isSearching = false
+            searchPresented = false
         }
 
         private var foot: some View {
-            HStack(spacing: 12) {
-                Button(action: settings) {
-                    HStack(spacing: 10) {
-                        Image(systemName: "server.rack")
-                            .font(.system(size: 17))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 36, height: 36)
-                            .background(Theme.ink.opacity(0.08), in: Circle())
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(verbatim: gatewayName)
-                                .scaledFont(size: 15, weight: .medium)
-                                .foregroundStyle(Theme.ink)
-                            HStack(spacing: 5) {
-                                Circle().fill(model.link.dotColor).frame(width: 7, height: 7)
-                                Text(verbatim: model.link.statusText)
-                                    .scaledFont(size: 13)
-                                    .foregroundStyle(Theme.secondaryInk)
+            HStack(spacing: 10) {
+                if searchPresented {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryInk)
+                        TextField("Search", text: $query)
+                            .textInputTint()
+                            .focused($isSearching)
+                            .submitLabel(.search)
+                            .autocorrectionDisabled()
+                            .onAppear { isSearching = true }
+                        if !query.isEmpty {
+                            Button {
+                                query = ""; isSearching = true
+                            } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.secondaryInk)
+                                    .frame(width: 44, height: 46).contentShape(Rectangle())
                             }
+                            .accessibilityLabel("Clear search")
                         }
-                        .lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                    .padding(.leading, 14)
+                    .padding(.trailing, query.isEmpty ? 14 : 0)
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .phoneGlass(in: Capsule())
+                    Button(action: closeSearch) {
+                        Image(systemName: "xmark").frame(width: 46, height: 46).contentShape(Circle())
+                    }
+                    .accessibilityLabel("Close Search")
+                    .phoneGlass(in: Circle(), interactive: true)
+                } else {
+                    Button {
+                        open(SessionRef.newID)
+                    } label: {
+                        Label("New", systemImage: "square.and.pencil")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Theme.primaryInk)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 46)
+                            .background(Theme.primary, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .accessibilityLabel(Text("New Session"))
+                    Spacer(minLength: 0)
+                    HStack(spacing: 0) {
+                        Button {
+                            searchPresented = true
+                        } label: {
+                            Image(systemName: "magnifyingglass")
+                                .frame(width: 52, height: 46).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Search")
+                        gear.frame(width: 52, height: 46).contentShape(Rectangle())
+                    }
+                    .phoneGlass(in: Capsule())
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint(Text("Opens Settings"))
-                gear
-                    .buttonStyle(PhoneIconPress())
-                    .font(.system(size: 21))
-                    .foregroundStyle(Theme.ink)
-                    .frame(width: 44, height: 44)
             }
+            .buttonStyle(PhoneIconPress())
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+            .padding(.vertical, 8)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: searchPresented)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
 
@@ -158,18 +188,67 @@
         // MARK: - Everything
 
         @ViewBuilder private var everything: some View {
+            destinations
             let pinned = pinnedChats
-            if !pinned.isEmpty { PhonePinnedRow(chats: pinned, members: members, open: open) }
+            let byID = contactsByID
             let shown = model.sessionSections()
-            if let draft { draftRow(draft) }
-            if !shown.pinned.isEmpty { group("Pinned", shown.pinned) }
-            ForEach(PhoneSessionDay.group(shown.recent), id: \.day) { group in
-                self.group(group.day.title, group.rows)
+            let count = pinned.count + shown.pinned.count
+            if count > 0 {
+                heading("Pinned")
+                ForEach(pinned.prefix(expandedPins ? count : 3)) { chat in
+                    Button {
+                        open(chat.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            switch chat.kind {
+                            case .agent: AgentAvatar(contact: chat.withoutActivity, size: 23, showsStatus: false)
+                            case .room: RoomAvatar(members: ContactList.members(of: chat, in: byID), size: 23)
+                            }
+                            Text(verbatim: chat.name).scaledFont(size: 16).lineLimit(1)
+                            Spacer()
+                            if chat.activity == .needsYou {
+                                CountBadge(count: 1)
+                            } else if chat.unreadCount > 0 {
+                                Circle().fill(Theme.primary).frame(width: 8, height: 8)
+                            }
+                        }
+                        .foregroundStyle(Theme.ink).padding(.horizontal, 10)
+                        .frame(minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(DrawerPress())
+                    .accessibilityLabel(Text(verbatim: SidebarSpeech.row(chat, preview: "", stamp: nil)))
+                }
+                ForEach(shown.pinned.prefix(expandedPins ? count : max(0, 3 - pinned.count))) { row($0) }
+                if count > 3 {
+                    Button {
+                        withAnimation(reduceMotion ? nil : .smooth(duration: 0.23)) { expandedPins.toggle() }
+                    } label: {
+                        Label(
+                            expandedPins ? "Show less" : "See all",
+                            systemImage: expandedPins ? "chevron.up" : "chevron.down"
+                        )
+                        .scaledFont(size: 16).foregroundStyle(Theme.secondaryInk)
+                        .padding(.horizontal, 10).frame(minHeight: 46).contentShape(Rectangle())
+                    }
+                    .buttonStyle(DrawerPress())
+                }
             }
+            if draft != nil || !shown.recent.isEmpty { heading("Sessions") }
+            if let draft { draftRow(draft) }
+            ForEach(shown.recent) { row($0) }
             if shown.count == 0, draft == nil { empty }
             if !shown.archived.isEmpty { archive(shown.archived) }
             if !list.rows.isEmpty, let problem = list.problem { problemRow(problem) }
             if list.hasMore { loadMore }
+            Button(action: settings) {
+                HStack(spacing: 8) {
+                    Circle().fill(model.link.dotColor).frame(width: 8, height: 8)
+                    Text(verbatim: gatewayName)
+                    Text(verbatim: model.link.statusText).foregroundStyle(Theme.secondaryInk)
+                }
+                .scaledFont(size: 14).lineLimit(1).padding(.horizontal, 10).frame(minHeight: 48)
+            }
+            .buttonStyle(DrawerPress())
         }
 
         private var pinnedChats: [Contact] {
@@ -178,10 +257,9 @@
                 pinOrder: model.sections.pinOrder)
         }
 
-        private func members(_ contact: Contact) -> [Contact] {
-            let byID = Dictionary(
-                (model.contacts + model.hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            return ContactList.members(of: contact, in: byID)
+        /// Made once for a list, not for each of its rows.
+        private var contactsByID: [Contact.ID: Contact] {
+            Dictionary((model.contacts + model.hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         }
 
         private func group(_ title: LocalizedStringKey, _ rows: [SessionRow]) -> some View {
@@ -194,10 +272,10 @@
 
         private func heading(_ title: LocalizedStringKey) -> some View {
             Text(title)
-                .scaledFont(size: 13, weight: .medium)
-                .foregroundStyle(Theme.secondaryInk)
+                .scaledFont(size: 17, weight: .semibold)
+                .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 10)
-                .padding(.top, 18)
+                .padding(.top, 24)
                 .padding(.bottom, 4)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -273,6 +351,7 @@
             let found = model.sessionSections(matching: words)
             let sessions = found.pinned + found.recent + found.archived
             let hits = search.hits(query)
+            let byID = contactsByID
             let status = search.status(query)
             if !chats.isEmpty {
                 heading("Bots and rooms")
@@ -280,7 +359,7 @@
                     Button {
                         open(chat.id)
                     } label: {
-                        ContactRow(contact: chat, members: members(chat))
+                        ContactRow(contact: chat, members: ContactList.members(of: chat, in: byID))
                             .padding(.horizontal, 10)
                             .contentShape(Rectangle())
                     }
@@ -295,10 +374,12 @@
                         Button {
                             openMessage(hit)
                         } label: {
-                            MessageHitRow(hit: hit, contact: contact, members: members(contact))
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .contentShape(Rectangle())
+                            MessageHitRow(
+                                hit: hit, contact: contact, members: ContactList.members(of: contact, in: byID)
+                            )
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -306,7 +387,18 @@
             }
             MessageSearchStatusLine(status: status).padding(.horizontal, 10).padding(.top, 12)
             if chats.isEmpty, sessions.isEmpty, hits.isEmpty, status != .searching {
-                ContentUnavailableView.search(text: words).padding(.top, 60)
+                VStack(spacing: 16) {
+                    Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Theme.secondaryInk)
+                    Text("No results for “\(words)”").multilineTextAlignment(.center).lineLimit(3)
+                    Button("New Session") {
+                        closeSearch()
+                        open(SessionRef.newID)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
             }
         }
 
@@ -369,49 +461,13 @@
         }
     }
 
-    /// The pinned Bots and rooms, a row of faces with what waits on each.
-    private struct PhonePinnedRow: View {
-        let chats: [Contact]
-        let members: (Contact) -> [Contact]
-        let open: (Contact.ID) -> Void
-
-        var body: some View {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 6) {
-                    ForEach(chats) { chat in
-                        Button {
-                            open(chat.id)
-                        } label: {
-                            VStack(spacing: 6) {
-                                face(chat)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        AvatarBadge(contact: chat).offset(x: 4, y: 3)
-                                    }
-                                Text(verbatim: chat.name)
-                                    .scaledFont(size: 12)
-                                    .foregroundStyle(Theme.secondaryInk)
-                                    .lineLimit(1)
-                            }
-                            .frame(width: 68)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PhoneIconPress())
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: SidebarSpeech.row(chat, preview: "", stamp: nil)))
-                        .accessibilityAddTraits(.isButton)
-                    }
-                }
-                .padding(.horizontal, 4)
-                .padding(.vertical, 6)
-            }
-            .accessibilityLabel(Text("Pinned"))
-        }
-
-        @ViewBuilder private func face(_ chat: Contact) -> some View {
-            switch chat.kind {
-            case .agent: AgentAvatar(contact: chat.withoutActivity, size: 50, showsStatus: false)
-            case .room: RoomAvatar(members: members(chat), size: 50)
-            }
+    private struct DrawerPress: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .background(
+                    Theme.ink.opacity(configuration.isPressed ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 14)
+                )
+                .animation(.easeOut(duration: configuration.isPressed ? 0.06 : 0.16), value: configuration.isPressed)
         }
     }
 
@@ -450,7 +506,7 @@
                 .background(isOpen ? Theme.ink.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(DrawerPress())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 Text(verbatim: [row.name, state, bot?.name].compactMap(\.self).joined(separator: ", "))

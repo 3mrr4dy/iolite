@@ -41,20 +41,28 @@ extension AppModel {
 
     /// The sessions, newest first, with what their open chats say since.
     public var sessionRows: [SessionRow] {
-        sessions.rows.map { row in
-            var row = row
-            row.isPinned = sessionMarks.isPinned(row.id)
-            row.isArchived = sessionMarks.isArchived(row.id)
-            if let name = sessionMarks.name(row.id) { row.title = name }
-            guard let thread = threads[row.id] else { return row }
-            if thread.isAttached { row.isRunning = thread.sidebar.isRunning }
-            if let line = thread.sidebar.line {
-                row.preview = line.text
-                if let date = line.date, date > row.lastActive ?? .distantPast { row.lastActive = date }
-            }
-            return row
+        sessions.rows.map(asShown)
+            .sorted { ($0.lastActive ?? .distantPast, $0.id) > ($1.lastActive ?? .distantPast, $1.id) }
+    }
+
+    /// One session as `sessionRows` has it. An open chat's title hears only that session, where
+    /// the whole list heard, and sorted, every other's.
+    public func sessionRow(_ id: Contact.ID) -> SessionRow? {
+        sessions.rows.first { $0.id == id }.map(asShown)
+    }
+
+    private func asShown(_ row: SessionRow) -> SessionRow {
+        var row = row
+        row.isPinned = sessionMarks.isPinned(row.id)
+        row.isArchived = sessionMarks.isArchived(row.id)
+        if let name = sessionMarks.name(row.id) { row.title = name }
+        guard let thread = threads[row.id] else { return row }
+        if thread.isAttached { row.isRunning = thread.sidebar.isRunning }
+        if let line = thread.sidebar.line {
+            row.preview = line.text
+            if let date = line.date, date > row.lastActive ?? .distantPast { row.lastActive = date }
         }
-        .sorted { ($0.lastActive ?? .distantPast, $0.id) > ($1.lastActive ?? .distantPast, $1.id) }
+        return row
     }
 
     /// A session as a contact: its Bot, under the session's own ID. `nil` for any other chat.
@@ -83,7 +91,11 @@ extension AppModel {
     }
 
     private func bot(on profile: String) -> Contact? {
-        (contacts + hiddenBots).first { $0.kind == .agent && ($0.details?.profile ?? $0.id) == profile }
+        // Asked for each row of the sessions, so without joining the two lists.
+        func isIt(_ contact: Contact) -> Bool {
+            contact.kind == .agent && (contact.details?.profile ?? contact.id) == profile
+        }
+        return contacts.first(where: isIt) ?? hiddenBots.first(where: isIt)
     }
 
     func botChats(of profile: String) -> Set<String> {

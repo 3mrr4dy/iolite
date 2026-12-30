@@ -38,7 +38,7 @@ struct ContactList: View {
     @State private var roomEdit: RoomEdit?
     @State private var botEdit: BotEdit?
     /// Rows at least partly on screen, for the unread pill.
-    @State var visibleRows: Set<Contact.ID> = []
+    @State var visibleRows = VisibleRows()
     /// A chat swiped to snooze on iPhone, until a length is chosen.
     @State private var snoozing: Contact?
     /// The Snoozed list starts folded.
@@ -201,27 +201,15 @@ struct ContactList: View {
     @ViewBuilder private func list(
         _ blocks: [SidebarBlock], snoozed: [Contact], byID: [Contact.ID: Contact]
     ) -> some View {
-        let jump = isSearching ? nil : UnreadJump.find(rows: rows(of: blocks), visible: visibleRows)
         ScrollViewReader { proxy in
             platformList(blocks, snoozed: snoozed, byID: byID)
-                .overlay(alignment: jump?.isBelow == false ? .top : .bottom) {
-                    if let jump {
-                        UnreadPill(jump: jump, compact: compact) {
-                            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(jump.target, anchor: .center) }
+                .overlay {
+                    if !isSearching {
+                        UnreadJumpLayer(rows: rows(of: blocks), visible: visibleRows, compact: compact) { target in
+                            withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(target, anchor: .center) }
                         }
-                        #if os(macOS)
-                            .railHoverPill(compact)
-                        #endif
-                        .padding(.top, 10)
-                        #if os(macOS)
-                            // Clear of the fade over the footer.
-                            .zoomedPadding(.bottom, Self.footerFade)
-                        #else
-                            .padding(.bottom, 10)
-                        #endif
                     }
                 }
-                .animation(.smooth(duration: 0.2), value: jump)
                 .onChange(of: renaming) { _, section in
                     if let section { withAnimation { proxy.scrollTo(section) } }
                 }
@@ -368,8 +356,8 @@ struct ContactList: View {
                         hide: contact.kind == .agent && botEditing != nil && botEditing?.unavailable == nil
                             ? { botEdit = .hide(contact) } : nil)
                 )
-                .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }
-                .onDisappear { visibleRows.remove(contact.id) }
+                .onScrollVisibilityChange(threshold: 0.6) { visibleRows.set(contact.id, $0) }
+                .onDisappear { visibleRows.set(contact.id, false) }
         }
 
         /// Under the chats: each message that matches, which opens its chat at that message.
@@ -590,8 +578,8 @@ struct ContactList: View {
             )
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .contextMenu { rowMenu(contact) }
-            .onScrollVisibilityChange(threshold: 0.6) { setVisible(contact.id, $0) }
-            .onDisappear { visibleRows.remove(contact.id) }
+            .onScrollVisibilityChange(threshold: 0.6) { visibleRows.set(contact.id, $0) }
+            .onDisappear { visibleRows.set(contact.id, false) }
             .overlay {
                 // A snoozed chat stays put until it comes back.
                 if !isSearching, contact.snoozedUntil == nil {

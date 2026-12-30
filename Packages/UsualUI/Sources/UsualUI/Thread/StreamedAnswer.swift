@@ -1,6 +1,7 @@
+import HermesKit
+import SwiftUI
+
 #if os(macOS)
-    import HermesKit
-    import SwiftUI
 
     /// A session's running turn: what it's doing (`SessionProgressLine`), then its answer while it's
     /// written, each where the finished one will be. The only view that hears each lot of words
@@ -82,6 +83,42 @@
 
         func forget() { answer = nil }
     }
+#else
+    /// Keep delta observation here so the transcript and input do not relayout
+    /// on each network event. Only sanitized, displayable words reach Markdown.
+    struct PhoneLiveAnswer: View {
+        let thread: ChatThread
+        let waiting: Bool
+        @State private var parsed = StreamedBlocks()
+        @Environment(\.conversationSight) private var sight
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            let _ = sight.isShown ? thread.streaming.revision : 0
+            let blocks = parsed.blocks(of: thread.state.draft)
+            if !blocks.isEmpty {
+                let segments = ReplySegment.split(blocks)
+                VStack(alignment: .leading, spacing: SplitReply.cardGap) {
+                    ForEach(segments.indices, id: \.self) { index in
+                        switch segments[index] {
+                        case .text(let run): AgentBubble { MarkdownView(blocks: run) }
+                        case .table(let table): TableCard(table: table, found: nil, jumpsHere: false)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .transition(.identity)
+            } else if waiting {
+                Circle().fill(Theme.ink)
+                    .frame(width: 12, height: 12)
+                    .background { if !reduceMotion && sight.isShown { WorkingPulse(color: Theme.secondaryInk) } }
+                    .frame(height: 32)
+                    .padding(.leading, 4)
+                    .accessibilityLabel("Working")
+                    .transition(.opacity)
+            }
+        }
+    }
 #endif
 
 /// What of an unfinished reply can show. `ThreadState.draft` already leaves out reasoning and what
@@ -90,7 +127,10 @@ enum StreamedText {
     /// Files, pictures and widgets wait for the finished message, as they'd load or run too soon.
     /// Parsed without `MarkdownBlock.blocks`, whose memory is for messages that stay.
     static func blocks(of draft: String) -> [MarkdownBlock] {
-        let text = shown(draft)
+        parse(shown(draft))
+    }
+
+    static func parse(_ text: String) -> [MarkdownBlock] {
         guard !text.isEmpty else { return [] }
         return MarkdownBlock.parse(text).filter {
             switch $0 {

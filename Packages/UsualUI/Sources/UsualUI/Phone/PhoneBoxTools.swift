@@ -33,7 +33,8 @@
         let width: CGFloat
         @ViewBuilder let content: () -> Content
         @ViewBuilder let label: () -> Label
-        @State private var frame = CGRect.zero
+        /// Unobserved: it moves with the keyboard on every frame, and only a tap reads it.
+        @State private var frame = Unobserved(CGRect.zero)
         @Environment(\.phonePanels) private var panels
         @Environment(\.phoneBoxPlace) private var box
         @State private var opened = 0
@@ -49,7 +50,7 @@
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {
-                frame = $0
+                frame.value = $0
             }
             .sensoryFeedback(.impact(weight: .light), trigger: opened)
             #if DEBUG && targetEnvironment(simulator)
@@ -65,7 +66,7 @@
 
         private func show() {
             guard let box else { return }
-            panels?.show(from: frame, in: box, width: width, label: title, content)
+            panels?.show(from: frame.value, in: box, width: width, label: title, content)
         }
     }
 
@@ -115,7 +116,7 @@
         @Environment(\.phonePanels) private var panels
 
         var body: some View {
-            PhonePanelButton(title: "Model", width: 296) {
+            PhonePanelButton(title: "Model", width: 346) {
                 PhoneModelMenu(source: source, picking: picking, showAll: showAll) { [panels] in panels?.close() }
             } label: {
                 HStack(spacing: 6) {
@@ -187,7 +188,7 @@
                 .padding(.vertical, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: min(CGFloat(choice.bots.count) * 48 + 16, 400))
+            .frame(maxHeight: min(CGFloat(choice.bots.count) * PhonePanelMetrics.row + 16, 400))
         }
     }
 

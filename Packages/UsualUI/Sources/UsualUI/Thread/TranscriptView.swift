@@ -68,6 +68,7 @@ struct TranscriptView: View, @MainActor Equatable {
             reload: thread.transcriptLoad, arrival: { arrival }, answeredCards: answeredCardMeasure,
             quietArrival: { callLines },
             sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
+            latestQuestion: thread.state.items.last(where: \.isYours)?.id,
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,
             jumped: {
@@ -119,12 +120,14 @@ struct TranscriptView: View, @MainActor Equatable {
                     : items.filter { !$0.isHidden(showingTools: showsTools, keeping: kept, beside: tools.told) })
             // One ForEach, so an item or card keeps its view (and what you typed in a card) as the
             // cards move.
+            let lastMessage = items.lastIndex { $0.isReply || $0.isYours }
             ForEach(rows, id: \.id) { row in
                 Group {
                     switch row {
                     case .item(let index, _):
                         self.row(
-                            at: index, in: items, dates: dates, newLine: lineRow, keeping: kept, tools: tools)
+                            at: index, in: items, dates: dates, newLine: lineRow, keeping: kept, tools: tools,
+                            lastMessage: lastMessage)
                     case .exchange(let exchange, _): self.row(exchange, in: items, dates: dates, newLine: lineRow)
                     case .live: live
                     case .cards: cards
@@ -414,7 +417,7 @@ struct TranscriptView: View, @MainActor Equatable {
     /// differs.
     @ViewBuilder private func row(
         at index: Int, in items: [TranscriptItem], dates: [Int: String], newLine: Int?, keeping kept: Set<Int>,
-        tools: ReplyToolsIndex
+        tools: ReplyToolsIndex, lastMessage: Int?
     ) -> some View {
         let item = items[index]
         if item.id == newLine { NewMessagesLine() }
@@ -445,6 +448,7 @@ struct TranscriptView: View, @MainActor Equatable {
                 spokenTexts: Self.spokenTexts(of: shown, in: items, at: index),
                 working: isLast ? working : nil,
                 isWriting: isLast && thread.state.isRunning,
+                showsActions: index == lastMessage && !thread.state.isRunning,
                 used: tools.marks[item.id]
             )
             .equatable()
@@ -486,12 +490,12 @@ struct TranscriptView: View, @MainActor Equatable {
         )
     }
 
-    /// On the Mac a session's answer shows as it's written. A Bot's reply shows whole when it's done.
+    /// Mobile chats and desktop sessions show the live answer.
     private var streamsAnswer: Bool {
         #if os(macOS)
             thread.isWorkspaceSession
         #else
-            false
+            true
         #endif
     }
 
@@ -519,11 +523,13 @@ struct TranscriptView: View, @MainActor Equatable {
                         BotLiveRow(thread: thread, joinsAbove: above?.isReply == true)
                     }
                 }
+            #else
+                if thread.state.isRunning {
+                    PhoneLiveAnswer(thread: thread, waiting: working != nil && !showsTools)
+                }
             #endif
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
-            // iPhone has no working row: the line under the Bot's name says Working or Typing, and
-            // VoiceOver hears it there with the name. A row kept only for VoiceOver still took the
-            // stack's spacing, so the chat's end moved as a reply started.
+
         }
     }
 
@@ -745,6 +751,7 @@ struct ItemView: View, Equatable {
     /// The reply is still coming in. Its dates, places, numbers and paths are found once it's
     /// done, not on each word.
     var isWriting = false
+    var showsActions = false
     /// The tools behind it, for a Bot's reply.
     var used: ReplyTools? = nil
     @Environment(\.highlightedItem) private var highlighted
@@ -761,7 +768,8 @@ struct ItemView: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
             && lhs.joinsBelow == rhs.joinsBelow && lhs.spokenTexts == rhs.spokenTexts && lhs.working == rhs.working
-            && lhs.author == rhs.author && lhs.isWriting == rhs.isWriting && lhs.used == rhs.used
+            && lhs.author == rhs.author && lhs.isWriting == rhs.isWriting && lhs.showsActions == rhs.showsActions
+            && lhs.used == rhs.used
     }
 
     var body: some View {
@@ -815,7 +823,7 @@ struct ItemView: View, Equatable {
         case .assistant(let text):
             MessageRow(
                 item: item, text: text, author: agentName, agentName: agentName, isMine: false, readsAloud: true,
-                detectsText: !isWriting, isWriting: isWriting, used: used
+                detectsText: !isWriting, isWriting: isWriting, showsActions: showsActions, used: used
             ) {
                 let parts = MessageParts.stack(spacing: 8, endsWithCard: SplitReply.endsWithCard(text))
                 parts {
@@ -986,10 +994,19 @@ struct UserBubbleContent: View {
                                 let shown = DetectedText.mark(
                                     Links.detect(in: words), with: found, ink: Theme.userBubbleInk
                                 ).underliningLinks()
-                                InlineLinkReplyText(
-                                    text: shown, ink: Theme.userBubbleInk, mine: true,
-                                    highlight: foundWords.highlight
-                                )
+                                Group {
+                                    if TextDirection.hasRightToLeft(words) {
+                                        // iOS can draw custom-rendered Arabic outside a
+                                        // short, trailing bubble. Native Text honors its
+                                        // actual bounds and keeps the attributed links.
+                                        Text(foundWords.highlight?.marked(shown) ?? shown)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    } else {
+                                        InlineLinkReplyText(
+                                            text: shown, ink: Theme.userBubbleInk, mine: true,
+                                            highlight: foundWords.highlight)
+                                    }
+                                }
                                 .naturalTextDirection()
                                 .messageFont()
                                 .tint(Theme.userBubbleInk)

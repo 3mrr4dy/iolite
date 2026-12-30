@@ -13,31 +13,31 @@ public enum Theme {
     #if os(macOS)
         public static let window = DesktopTokens.window
     #else
-        public static let window = Color(light: 0xF5F5F5, dark: 0x101010)
+        public static let window = Color(light: 0xF5F5F5, dark: 0x070709)
     #endif
     /// The chat pane.
     #if os(macOS)
         public static let pane = DesktopTokens.pane
     #else
-        public static let pane = Color(light: 0xFFFFFF, dark: 0x141414)
+        public static let pane = Color(light: 0xFFFFFF, dark: 0x030305)
     #endif
     /// The agent's bubbles and the cards in a conversation.
     #if os(macOS)
         static let bubble = DesktopTokens.bubble
     #else
-        static let bubble = Color(light: 0xF0F0F0, dark: 0x202020)
+        static let bubble = Color(light: 0xF0F0F0, dark: 0x18181C)
     #endif
     /// What floats over a conversation: the message box, the name pill and their kin.
     #if os(macOS)
         static let surface = DesktopTokens.surface
     #else
-        static let surface = Color(light: 0xFFFFFF, dark: 0x1F1F1F)
+        static let surface = Color(light: 0xFFFFFF, dark: 0x151518)
     #endif
     /// What floats over a message's own words and has to hide them: a step lighter than `bubble`.
     #if os(macOS)
         static let floating = DesktopTokens.floating
     #else
-        static let floating = Color(light: 0xFFFFFF, dark: 0x2C2C2C)
+        static let floating = Color(light: 0xFFFFFF, dark: 0x202024)
     #endif
     /// Between a conversation's rows, before what a row adds of its own.
     static let rowSpacing: CGFloat = 12
@@ -115,7 +115,7 @@ public enum Theme {
     #if os(macOS)
         public static let border = DesktopTokens.border
     #else
-        public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
+        public static let border = Color(light: 0xE6E6E6, dark: 0x26262B)
     #endif
     /// The buttons at the top of a Mac profile, under the pointer.
     static let barHover = Color(light: 0xE4E4E4, dark: 0x3A3A3A)
@@ -150,7 +150,7 @@ public enum Theme {
     #if os(macOS)
         public static let secondaryInk = DesktopTokens.secondaryInk
     #else
-        public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
+        public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0xADADB5)
     #endif
     /// Quiet text in the call settings panel only. Dark `#B0B0B0` reads at 4.5:1 on the iPhone
     /// sheet's fills, where `secondaryInk`'s `#9E9E9E` does not. The rest of the app keeps
@@ -185,7 +185,7 @@ public enum Theme {
     #if os(macOS)
         /// The open chat in the sidebar, quieter in dark than `selection`: the sidebar is a shade
         /// under the chat (`sidebar.css`).
-        static let sidebarSelection = Color(light: 0xEBE7E0, dark: 0x202020)
+        static let sidebarSelection = Color(light: 0xEBE7E0, dark: 0x1D1D21)
         /// A chat's row and tile in the sidebar.
         static func sidebarRowShape(for zoom: DynamicTypeSize) -> RoundedRectangle {
             RoundedRectangle(cornerRadius: zoomed(13, for: zoom), style: .continuous)
@@ -194,7 +194,7 @@ public enum Theme {
     #if os(macOS)
         public static let selection = DesktopTokens.selection
     #else
-        public static let selection = Color(light: 0xEBEBEB, dark: 0x2A2A2A)
+        public static let selection = Color(light: 0xEBEBEB, dark: 0x222227)
     #endif
     /// Primary buttons and unread badges.
     #if os(macOS)
@@ -208,12 +208,12 @@ public enum Theme {
     #if os(macOS)
         static let bubbleTop = DesktopTokens.bubbleTop
     #else
-        static let bubbleTop = Color(light: 0xF3F3F3, dark: 0x232323)
+        static let bubbleTop = Color(light: 0xF3F3F3, dark: 0x1E1E22)
     #endif
     #if os(macOS)
         static let bubbleBottom = DesktopTokens.bubbleBottom
     #else
-        static let bubbleBottom = Color(light: 0xEDEDED, dark: 0x1C1C1C)
+        static let bubbleBottom = Color(light: 0xEDEDED, dark: 0x17171B)
     #endif
     #if os(macOS)
         static let bubbleEdge = DesktopTokens.bubbleEdge
@@ -225,7 +225,7 @@ public enum Theme {
     #if os(macOS)
         public static let userBubble = DesktopTokens.userBubble
     #else
-        public static let userBubble = Color(light: 0x1C1C1C, dark: 0x3A3A3A)
+        public static let userBubble = Color(light: 0x1C1C1C, dark: 0x26262B)
     #endif
     #if os(macOS)
         public static let userBubbleInk = DesktopTokens.userBubbleInk
@@ -274,7 +274,7 @@ public enum Theme {
     #if os(macOS)
         public static let codeFill = DesktopTokens.codeFill
     #else
-        public static let codeFill = Color(light: 0xFAFAFA, dark: 0x1A1A1A)
+        public static let codeFill = Color(light: 0xFAFAFA, dark: 0x18181C)
     #endif
     #if os(macOS)
         public static let online = DesktopTokens.online

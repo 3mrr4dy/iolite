@@ -26,132 +26,87 @@
         }
     }
 
-    /// The iPhone's frame: the drawer of sessions underneath at the leading side, and over it the
-    /// page, which slides aside to show it.
+    /// The drawer and its dimming material move independently of the page.
+    /// Keep the page in place so scroll position and a pending edit survive.
     struct PhoneShell<Drawer: View, Page: View>: View {
         @Binding var isOpen: Bool
-        /// Off in a Bot's chat, where a swipe from the edge goes back.
         let opensBySwipe: Bool
-        @ViewBuilder let drawer: () -> Drawer
-        @ViewBuilder let page: () -> Page
-
-        /// The finger's way since it came down, in the reading direction.
-        @State private var drag: CGFloat = 0
-        @State private var isDragging = false
-        @State private var hasOpened = false
+        /// Made once by the parent, not by each step of a swipe: building them here rebuilt the tabs,
+        /// the chat and every session's row for each frame of the drag.
+        @ViewBuilder let drawer: Drawer
+        @ViewBuilder let page: Page
+        /// How far the finger has pulled the drawer, positive towards open.
+        @State private var translation: CGFloat = 0
+        @State private var isMounted = false
         @Environment(\.layoutDirection) private var direction
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @Environment(\.colorScheme) private var colorScheme
-
-        static var width: CGFloat { 318 }
-
-        /// How far the page stands aside while the finger moves, `width` when the drawer is open.
-        static func offset(isOpen: Bool, drag: CGFloat) -> CGFloat {
-            min(max((isOpen ? width : 0) + drag, 0), width)
-        }
-
-        /// Whether letting go leaves the drawer open: past halfway, or flicked that way.
-        static func settles(isOpen: Bool, drag: CGFloat, predicted: CGFloat) -> Bool {
-            let end = (isOpen ? width : 0) + (abs(predicted) > abs(drag) ? predicted : drag)
-            return end > width / 2
-        }
-
-        /// Over the page while it stands aside. In the dark it's lighter than the drawer, which is as
-        /// dark as the page itself.
-        private var veil: Color { colorScheme == .dark ? .white.opacity(0.06) : .black.opacity(0.12) }
+        @Environment(\.accessibilityReduceTransparency) private var opaque
 
         private var sign: CGFloat { direction == .rightToLeft ? -1 : 1 }
 
         var body: some View {
-            let offset = Self.offset(isOpen: isOpen, drag: drag)
-            let share = offset / Self.width
             GeometryReader { space in
-                sides(offset: offset, share: share, insets: space.safeAreaInsets)
-                    .frame(width: space.size.width, height: space.size.height)
+                let width = max(space.size.width, 1)
+                let progress = min(1, max(0, (isOpen ? 1 : 0) + translation / width))
+                ZStack {
+                    page
+                        .allowsHitTesting(!isOpen)
+                        .accessibilityHidden(isOpen)
+                        // On the page itself, so what's near the edge still takes a tap.
+                        .gesture(pan(width, isOn: opensBySwipe && !isOpen))
+                    ZStack {
+                        if isMounted || isOpen || progress > 0 {
+                            ZStack {
+                                if !opaque { Rectangle().fill(.ultraThinMaterial) }
+                                LinearGradient(
+                                    colors: [
+                                        Theme.window.opacity(opaque ? 1 : 0.96), Theme.pane.opacity(opaque ? 1 : 0.79),
+                                    ],
+                                    startPoint: .leading, endPoint: .trailing)
+                            }
+                            .ignoresSafeArea()
+                            .opacity(progress)
+                            .allowsHitTesting(false)
+                            .transition(.opacity)
+                            drawer
+                                .frame(width: width, height: space.size.height)
+                                .contentShape(Rectangle())
+                                .offset(x: reduceMotion ? 0 : (progress - 1) * width * sign)
+                                .opacity(reduceMotion ? progress : min(1, progress * 3))
+                                .allowsHitTesting(isOpen)
+                                .accessibilityHidden(!isOpen)
+                                .accessibilityAction(.escape) { isOpen = false }
+                                .gesture(pan(width, isOn: isOpen))
+                                .transition(reduceMotion ? AnyTransition.opacity : .move(edge: .leading))
+                        }
+                    }
+                    // Only the drawer's: what changes in the page as it opens isn't part of the slide.
+                    .animation(translation == 0 ? .smooth(duration: reduceMotion ? 0.14 : 0.3) : nil, value: isOpen)
+                    .animation(translation == 0 ? .smooth(duration: 0.24) : nil, value: translation)
+                }
             }
-            .animation(isDragging ? nil : .smooth(duration: reduceMotion ? 0.12 : 0.34), value: isOpen)
-            .accessibilityAction(.escape) { if isOpen { set(false) } }
             .onChange(of: isOpen) { _, open in
                 if open {
-                    hasOpened = true
+                    isMounted = true
                     Self.dismissKeyboard()
                 }
             }
-        }
-
-        private func sides(offset: CGFloat, share: CGFloat, insets: EdgeInsets) -> some View {
-            ZStack(alignment: .leading) {
-                Theme.window.ignoresSafeArea()
-                // Keep the session list off the launch path, but show it from the
-                // first pixel of a swipe and preserve it on later visits.
-                if hasOpened || isOpen || offset > 0 {
-                    drawer()
-                        .frame(width: Self.width - 6)
-                        .opacity(0.4 + 0.6 * share)
-                        .accessibilityHidden(!isOpen)
-                        .allowsHitTesting(isOpen)
-                        .transition(.identity)
-                }
-                page()
-                    .allowsHitTesting(!isOpen)
-                    .accessibilityHidden(isOpen)
-                    .overlay {
-                        if offset > 0 {
-                            veil.opacity(share)
-                                .ignoresSafeArea()
-                                .contentShape(Rectangle())
-                                .onTapGesture { set(false) }
-                                .gesture(slide)
-                                .accessibilityElement()
-                                .accessibilityLabel(Text("Close Sessions"))
-                                .accessibilityAddTraits(.isButton)
-                                .accessibilityAction { set(false) }
-                        }
-                    }
-                    .clipShape(PageShape(corner: 44 * min(1, share * 3), insets: insets))
-                    .overlay {
-                        PageShape(corner: 44 * min(1, share * 3), insets: insets)
-                            .stroke(Theme.ink.opacity(0.12 * share))
-                            .allowsHitTesting(false)
-                    }
-                    .shadow(color: .black.opacity(0.22 * share), radius: 24)
-                    .offset(x: offset * sign)
-                    .overlay(alignment: .leading) {
-                        if opensBySwipe, !isOpen { edge }
-                    }
+            // Built once the first screen has settled, not in the frame that slides it in.
+            .task {
+                try? await Task.sleep(for: .seconds(0.8))
+                if !Task.isCancelled { isMounted = true }
             }
         }
 
-        /// Where a swipe opens the drawer: wide enough for a thumb, clear of the rows' own swipes.
-        private var edge: some View {
-            Color.clear
-                .frame(width: 22)
-                .contentShape(Rectangle())
-                .gesture(slide)
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
-
-        private var slide: some Gesture {
-            DragGesture(minimumDistance: 10, coordinateSpace: .global)
-                .onChanged { value in
-                    isDragging = true
-                    drag = value.translation.width * sign
-                }
-                .onEnded { value in
-                    let open = Self.settles(
-                        isOpen: isOpen, drag: value.translation.width * sign,
-                        predicted: value.predictedEndTranslation.width * sign)
-                    isDragging = false
-                    withAnimation(.smooth(duration: 0.3)) {
-                        drag = 0
-                        isOpen = open
-                    }
-                }
-        }
-
-        private func set(_ open: Bool) {
-            withAnimation(.smooth(duration: reduceMotion ? 0.12 : 0.34)) { isOpen = open }
+        private func pan(_ width: CGFloat, isOn: Bool) -> DrawerPan {
+            DrawerPan(isOn: isOn, isOpen: isOpen, rightToLeft: direction == .rightToLeft) { x in
+                translation = x * sign
+            } ended: { x, velocity in
+                let opens = DrawerSwipe.opens(
+                    isOpen: isOpen, translation: x * sign, velocity: velocity * sign, width: width)
+                translation = 0
+                if opens != isOpen { isOpen = opens }
+            }
         }
 
         static func dismissKeyboard() {
@@ -159,83 +114,108 @@
         }
     }
 
-    /// The page's rounded edge while it stands aside, reaching under the status bar and the home
-    /// indicator as the page does.
-    private struct PageShape: Shape {
-        var corner: CGFloat
-        let insets: EdgeInsets
-
-        var animatableData: CGFloat {
-            get { corner }
-            set { corner = newValue }
-        }
-
-        func path(in rect: CGRect) -> Path {
-            Path(
-                roundedRect: CGRect(
-                    x: rect.minX, y: rect.minY - insets.top, width: rect.width,
-                    height: rect.height + insets.top + insets.bottom), cornerRadius: corner, style: .continuous)
-        }
-    }
-
-    /// Three bare icons over the haze, the place you're in on a soft pill. A Bot waiting on you shows
-    /// as a count on Bots.
+    /// Only the lens moves while tracking. Changing the page on release keeps
+    /// tab construction, focus and network work out of the drag.
     struct PhoneTabBar: View {
         @Binding var tab: PhoneTab
         let waiting: Int
-        @Namespace private var pill
+        @GestureState private var touch: CGPoint?
+        @Environment(\.layoutDirection) private var direction
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.accessibilityReduceTransparency) private var opaque
+        @Environment(\.accessibilityDifferentiateWithoutColor) private var distinguish
+        @Environment(\.colorScheme) private var scheme
 
-        private static let height: CGFloat = 44
-        /// Below the icons, from the safe area's foot: 25 pt above the screen's edge over a home
-        /// indicator.
-        static var bottom: CGFloat { UIWindow.homeIndicator > 0 ? 25 - UIWindow.homeIndicator : 8 }
-        /// What a list keeps clear for the icons, over the safe area.
+        private static let height: CGFloat = 48
+        static var bottom: CGFloat { UIWindow.homeIndicator > 0 ? 21 - UIWindow.homeIndicator : 8 }
         static var room: CGFloat { height + bottom + 12 }
 
+        private var places: [PhoneTab] {
+            direction == .rightToLeft ? Array(PhoneTab.allCases.reversed()) : PhoneTab.allCases
+        }
+
         var body: some View {
-            HStack(spacing: 0) {
-                ForEach(PhoneTab.allCases) { place in
-                    Button {
-                        withAnimation(.snappy(duration: 0.28)) { tab = place }
-                    } label: {
-                        icon(place)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text(place.title))
-                    .accessibilityValue(
-                        place == .bots && waiting > 0 ? Text("\(waiting) waiting on you") : Text(verbatim: "")
-                    )
-                    .accessibilityAddTraits(tab == place ? .isSelected : [])
-                    .accessibilityShowsLargeContentViewer {
-                        Image(systemName: place.systemImage)
-                        Text(place.title)
+            GeometryReader { area in
+                let width = area.size.width
+                let step = width / CGFloat(places.count)
+                let active = CGFloat(places.firstIndex(of: tab) ?? 0)
+                let selected = active * step + step / 2
+                let point = touch.flatMap { accepts($0, width: width) ? $0 : nil }
+                let candidate = point.map { place(at: $0.x, width: width) } ?? tab
+                let lifted = point != nil && !reduceMotion
+                let center = lifted ? min(max(point?.x ?? selected, step / 2), width - step / 2) : selected
+                ZStack {
+                    lens(lifted: lifted)
+                        .frame(width: min(step - 4, lifted ? 79 : 66), height: lifted ? 51 : 41)
+                        .position(x: center, y: Self.height / 2)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.31, bounce: 0.19), value: lifted)
+                        .animation(touch == nil && !reduceMotion ? .smooth(duration: 0.25) : nil, value: tab)
+                        .allowsHitTesting(false)
+                    ForEach(places, id: \.self) { place in
+                        let x = step * (CGFloat(places.firstIndex(of: place) ?? 0) + 0.5)
+                        let proximity = max(0, 1 - abs(x - center) / (step * 0.8))
+                        icon(place, lit: place == candidate)
+                            .scaleEffect(lifted ? 1 + proximity * 0.16 : 1)
+                            .animation(reduceMotion ? nil : .smooth(duration: 0.17), value: lifted)
+                            .frame(width: step, height: Self.height)
+                            .position(x: x, y: Self.height / 2)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(place.title))
+                            .accessibilityValue(
+                                place == .bots && waiting > 0 ? Text("\(waiting) waiting on you") : Text(verbatim: "")
+                            )
+                            .accessibilityAddTraits([.isButton, tab == place ? .isSelected : []])
+                            .accessibilityAction { tab = place }
+                            .accessibilityShowsLargeContentViewer {
+                                Image(systemName: place.systemImage)
+                                Text(place.title)
+                            }
                     }
                 }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                        .updating($touch) { value, state, _ in state = value.location }
+                        .onEnded { value in
+                            guard accepts(value.location, width: width) else { return }
+                            tab = place(at: value.location.x, width: width)
+                        }
+                )
+                .sensoryFeedback(.selection, trigger: candidate)
             }
-            .frame(maxWidth: 246)
-            .sensoryFeedback(.selection, trigger: tab)
+            .frame(maxWidth: 258)
+            .frame(height: Self.height)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isTabBar)
         }
 
-        private func icon(_ place: PhoneTab) -> some View {
-            let isHere = tab == place
-            return Image(systemName: place.systemImage)
-                .font(.system(size: 23, weight: isHere ? .semibold : .regular))
-                .foregroundStyle(isHere ? Theme.ink : Theme.secondaryInk)
+        private func accepts(_ point: CGPoint, width: CGFloat) -> Bool {
+            (-24...width + 24).contains(point.x) && (-34...Self.height + 34).contains(point.y)
+        }
+
+        private func place(at x: CGFloat, width: CGFloat) -> PhoneTab {
+            let index = Int(x * CGFloat(places.count) / max(width, 1))
+            return places[min(max(index, 0), places.count - 1)]
+        }
+
+        @ViewBuilder private func lens(lifted: Bool) -> some View {
+            let shape = Capsule()
+            if opaque {
+                shape.fill(scheme == .dark ? Color(white: 0.23) : Color(white: 0.86))
+            } else {
+                shape.fill(Theme.ink.opacity(lifted ? 0.025 : 0.11))
+                    .glassEffect(lifted ? .regular.interactive() : .identity, in: shape)
+                    .overlay { shape.strokeBorder(Theme.ink.opacity(distinguish ? 0.42 : 0.055), lineWidth: 1) }
+            }
+        }
+
+        private func icon(_ place: PhoneTab, lit: Bool) -> some View {
+            Image(systemName: place.systemImage)
+                .font(.system(size: 23, weight: lit ? .semibold : .regular))
+                .foregroundStyle(lit ? Theme.ink : Theme.secondaryInk)
                 .overlay(alignment: .topTrailing) {
                     if place == .bots, waiting > 0 { CountBadge(count: waiting).offset(x: 9, y: -7) }
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: Self.height)
-                .background {
-                    if isHere {
-                        Capsule().fill(Theme.ink.opacity(0.1))
-                            .frame(width: 64, height: 40)
-                            .matchedGeometryEffect(id: "pill", in: pill)
-                    }
-                }
-                .contentShape(Rectangle())
         }
     }
 

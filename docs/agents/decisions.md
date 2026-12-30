@@ -1565,8 +1565,15 @@ read at Hermes `2bd378ed1b`.
   bar. The box's menus are our own panels (`PhonePanels`), not `Menu`: the system's drops the
   keyboard and can't hold the thinking slider. They're drawn over the page by the shell, so a
   sheet's box must clear `phonePanels` and gets the system's menu.
-- **Bubbles mean a Bot's chat.** There and in rooms replies keep them; a session's reply is plain
-  text, as on the Mac (`ReplyLook`).
+- **The tab selection follows the finger.** The glass moves during a drag. Releasing it changes the
+  page once. Keep the drawer's pan and search state separate from the open conversation. The drawer
+  fills the screen, with shortcuts above pins and sessions and New, Search and Settings at the bottom.
+- **Bot chats and sessions both stream on iPhone.** The latest question stays visible while the answer
+  grows. Keep the reply on the page with quick actions under the last finished answer. Earlier answers
+  retain the long-press menu. The Mac keeps its Bot bubbles. Rooms keep their own presentation.
+- **Arabic questions use the native attributed text renderer.** Test this with the Streaming simulator
+  scene and check both the waiting state and the completed answer. A custom renderer could give an
+  outgoing right-to-left question a background while leaving the text invisible.
 - **A session has the drawer's button where Back would be,** so a swipe from the edge opens the
   drawer there and goes back in a Bot's chat.
 

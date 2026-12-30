@@ -116,6 +116,7 @@ struct MessageRow<Content: View>: View {
     var detectsText = false
     /// A reply still coming in, which has no time yet.
     var isWriting = false
+    var showsActions = false
     /// The tools behind a Bot's reply, shown beside its time and actions.
     var used: ReplyTools? = nil
     @ViewBuilder let content: Content
@@ -266,7 +267,15 @@ struct MessageRow<Content: View>: View {
                 .alignmentGuide(.messageFoot) { $0[explicit: .messageFoot] ?? $0[VerticalAlignment.bottom] }
             if isReading { stopReadingPill.padding(.leading, bubbleInset) }
             if !item.reactions.isEmpty { reactionPills }
-            if let used, !marksInBar { toolsLine(used) }
+            #if os(iOS)
+                if showsActions && !drawsBubble && !text.isEmpty, let actions {
+                    phoneActions(actions)
+                } else if let used, !marksInBar {
+                    toolsLine(used)
+                }
+            #else
+                if let used, !marksInBar { toolsLine(used) }
+            #endif
         }
         // On each part of the message, so VoiceOver offers them wherever it lands.
         .accessibilityActions {
@@ -703,6 +712,59 @@ struct MessageRow<Content: View>: View {
     #endif
 
     #if os(iOS)
+        /// Keep common actions next to the last answer. Earlier messages
+        /// keep their long-press menu without a toolbar after every paragraph.
+        private func phoneActions(_ actions: MessageActions) -> some View {
+            HStack(spacing: 0) {
+                Button {
+                    copy()
+                    copied = true
+                    AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel(copied ? Text("Copied") : Text("Copy"))
+                .sensoryFeedback(.success, trigger: copied) { _, value in value }
+                .task(id: copied) {
+                    guard copied else { return }
+                    try? await Task.sleep(for: .seconds(1.5))
+                    if !Task.isCancelled { copied = false }
+                }
+                if canRead {
+                    Button(action: readAloud) {
+                        Image(systemName: isReading ? "stop.circle" : "speaker.wave.2")
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(verbatim: readLabel))
+                }
+                Menu {
+                    if actions.canRetry(item) {
+                        Button("Try Again", systemImage: "arrow.clockwise") { actions.retry(item) }
+                            .disabled(actions.rewindUnavailable(item) != nil)
+                    }
+                    if let selectText {
+                        Button("Select Text", systemImage: "selection.pin.in.out") {
+                            selectText(SelectableText.plain(text)) { actions.quote(item, $0, $1) }
+                        }
+                    }
+                    Button("More Actions", systemImage: "ellipsis.circle") {
+                        heldTable = nil
+                        menuShown = true
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Reply actions")
+                if let used { ReplyToolsMark(tools: used) }
+            }
+            .font(.system(size: 16, weight: .medium))
+            .foregroundStyle(Theme.secondaryInk)
+            .buttonStyle(PhoneIconPress())
+            .frame(maxWidth: .infinity, alignment: startsAtRight ? .trailing : .leading)
+        }
+
         /// The touch-and-hold menu: reactions, then Reply and Mark as Unread, as Grok groups them;
         /// Copy, Select Text and Read Aloud; then Edit, Try Again and Undo.
         private func menuSheet(_ actions: MessageActions) -> some View {

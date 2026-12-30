@@ -16,6 +16,8 @@ struct ConversationScroll<Content: View>: View {
     var quietArrival: () -> Int = { 0 }
     /// Your messages: one more brings the end back into view.
     var sent = MessageCount()
+    /// A one-to-one chat can reserve the rest of the screen for this answer.
+    var latestQuestion: Int? = nil
     /// Others' messages, counted on the way back while you read further up.
     var received = MessageCount()
     var jump: MessageJump? = nil
@@ -80,6 +82,9 @@ struct ConversationScroll<Content: View>: View {
     #endif
     #if os(iOS)
         @State private var position = ScrollPosition()
+        @State private var question: Int?
+        @State private var questionTop: CGFloat?
+        @State private var availableHeight: CGFloat = 0
         /// A message's words, shown to select part of.
         @State private var selecting: SelectingText?
         /// A fold you opened, to bring into sight.
@@ -240,6 +245,17 @@ struct ConversationScroll<Content: View>: View {
             following(
                 ScrollView {
                     messages
+                        // Reserve space below the request. The answer replaces that space
+                        // as it grows without moving the first lines out of sight.
+                        .frame(minHeight: questionTop.map { $0 + availableHeight }, alignment: .top)
+                        .environment(
+                            \.questionHold,
+                            EarlierHold(row: question) { y in
+                                guard question != nil, y.isFinite else { return }
+                                let top = max(0, y - 16).rounded()
+                                if questionTop != top { questionTop = top }
+                            }
+                        )
                         .environment(\.loadVisiblePicturesOnly, true)
                         .coordinateSpace(.named(FoldReveal.space))
                         .environment(\.foldReveal, foldReveal)
@@ -255,6 +271,7 @@ struct ConversationScroll<Content: View>: View {
                         contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
                         offset: geometry.contentOffset.y + geometry.contentInsets.top)
                 } action: { _, viewport in
+                    if availableHeight != viewport.height { availableHeight = viewport.height }
                     MotionWatch.offset(viewport.offset, scrolling: scroll.isScrollingByHand)
                     viewportChanged(viewport) { scrollTo($0, with: proxy) }
                 }
@@ -316,6 +333,10 @@ struct ConversationScroll<Content: View>: View {
     private func following(_ scrollView: some View, reach: @escaping (Int) -> Bool) -> some View {
         scrollView
             .onChange(of: reload) {
+                #if os(iOS)
+                    question = nil
+                    questionTop = nil
+                #endif
                 settledReload = reload
                 #if os(macOS)
                     // Rows are numbered afresh: a hold kept by number would be another message's.
@@ -362,6 +383,10 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: jump, initial: true) { _, jump in
                 guard let jump else { return }
+                #if os(iOS)
+                    question = nil
+                    questionTop = nil
+                #endif
                 stopFill()
                 jumped()
                 apply {
@@ -407,7 +432,13 @@ struct ConversationScroll<Content: View>: View {
                     return nil
                 }
             }
-            .onChange(of: sent, initial: true) {
+            .onChange(of: sent, initial: true) { previous, current in
+                #if os(iOS)
+                    if previous.load == current.load && previous.count != current.count {
+                        questionTop = nil
+                        question = current.count > previous.count ? latestQuestion : nil
+                    }
+                #endif
                 apply { $0.sent(sent) }
             }
             #if os(macOS)
@@ -477,6 +508,11 @@ struct ConversationScroll<Content: View>: View {
                     boxLanding?.atOnce = false
                     $0.boxResizesAtOnce()
                 }
+                if let questionTop, $0.followsEnd, !$0.isScrollingByHand,
+                    viewport.end > questionTop + 1, viewport.offset >= questionTop - 2
+                {
+                    $0.leaveEnd(atReload: reload)
+                }
                 let move = $0.update(viewport)
                 $0.heldLineReport()
                 return $0.phoneOpening(spot: opening) ?? move
@@ -515,7 +551,14 @@ struct ConversationScroll<Content: View>: View {
         // takes the place of a window short of those messages, or of a far jump's window that
         // scrolling down has already built to them. The chat goes to its end once it's laid
         // out, as after a reload.
-        if tracker.state.takeNewestPageAsk(), needsNewestPage() {
+        let wantsNewest = tracker.state.takeNewestPageAsk()
+        #if os(iOS)
+            if wantsNewest && questionTop != nil {
+                question = nil
+                questionTop = nil
+            }
+        #endif
+        if wantsNewest, needsNewestPage() {
             showLatest()
         } else if tracker.state.followsEnd, !tracker.state.endIsBuilt {
             showLatest()

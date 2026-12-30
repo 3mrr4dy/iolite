@@ -2,7 +2,7 @@
     import SwiftUI
     import UIKit
 
-    /// The message box's menus on iPhone: panels of soft glass over a blurred page, growing from the
+    /// The message box's menus on iPhone: panels of soft glass over the conversation, growing from the
     /// button that opened them. Drawn by the shell, over the navigation bar, and in the app's own
     /// window, so the keyboard stays where it is while one shows.
     @MainActor @Observable final class PhonePanels {
@@ -24,7 +24,9 @@
             @ViewBuilder _ content: () -> some View
         ) {
             let panel = Panel(anchor: anchor, box: box, width: width, label: label, content: AnyView(content()))
-            withAnimation(.spring(duration: 0.3, bounce: 0.18)) { shown = panel }
+            withAnimation(
+                UIAccessibility.isReduceMotionEnabled ? .easeOut(duration: 0.12) : .spring(duration: 0.32, bounce: 0.12)
+            ) { shown = panel }
         }
 
         func close() {
@@ -49,7 +51,18 @@
     extension View {
         /// Draws the panels of the message boxes inside, over all of this.
         func phonePanelHost(_ panels: PhonePanels) -> some View {
-            environment(\.phonePanels, panels)
+            modifier(PhonePanelHosting(panels: panels))
+        }
+    }
+
+    /// Reads whether a panel is open in its own body: read by the window's, a menu opening or
+    /// closing ran every tab and the chat in the frame it starts to move.
+    private struct PhonePanelHosting: ViewModifier {
+        let panels: PhonePanels
+
+        func body(content: Content) -> some View {
+            content
+                .environment(\.phonePanels, panels)
                 .accessibilityHidden(panels.shown != nil)
                 .overlay { PhonePanelHost(panels: panels) }
         }
@@ -70,25 +83,33 @@
                 ZStack(alignment: .topLeading) {
                     if let panel = panels.shown {
                         let box = panel.box.frame
-                        scrim(around: box.offsetBy(dx: -frame.minX, dy: -frame.minY), radius: panel.box.cornerRadius)
+                        scrim
                         let width = min(panel.width, frame.width - Self.margin * 2)
                         let x = Self.x(of: panel.anchor, box: box, width: width, in: frame)
                         let foot = box.minY - frame.minY - Self.gap
-                        panel.content
-                            .environment(\.layoutDirection, direction)
-                            .frame(width: width)
-                            .frame(maxHeight: max(160, foot - 56), alignment: .bottom)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .phoneGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                            .shadow(color: .black.opacity(0.16), radius: 28, y: 10)
-                            .accessibilityElement(children: .contain)
-                            .accessibilityLabel(Text(panel.label))
-                            .accessibilityAddTraits(.isModal)
-                            .accessibilityAction(.escape) { panels.close() }
-                            .frame(width: frame.width, height: max(0, foot), alignment: .bottomLeading)
-                            .offset(x: x)
-                            .transition(grow(from: panel.anchor, x: x, width: width, screen: frame.width))
-                            .id(panel.id)
+                        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        ViewThatFits(in: .vertical) {
+                            panel.content
+                                .frame(width: width)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .phoneGlass(in: shape)
+                            ScrollView { panel.content.frame(width: width) }
+                                .scrollBounceBehavior(.basedOnSize)
+                                .clipShape(shape)
+                                .phoneGlass(in: shape)
+                        }
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: width)
+                        .frame(maxHeight: max(56, foot - 56), alignment: .bottom)
+                        .shadow(color: .black.opacity(0.16), radius: 28, y: 10)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text(panel.label))
+                        .accessibilityAddTraits(.isModal)
+                        .accessibilityAction(.escape) { panels.close() }
+                        .frame(width: frame.width, height: max(0, foot), alignment: .bottomLeading)
+                        .offset(x: x)
+                        .transition(grow(from: panel.anchor, x: x, width: width, screen: frame.width))
+                        .id(panel.id)
                     }
                 }
             }
@@ -106,22 +127,9 @@
             return min(max(wanted, margin), max(margin, screen.width - margin - width))
         }
 
-        /// The page blurred and dimmed, but for the box the panel belongs to.
-        private func scrim(around box: CGRect, radius: CGFloat) -> some View {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Theme.pane.opacity(0.5))
-                .opacity(0.92)
-                .mask {
-                    Rectangle()
-                        .overlay(alignment: .topLeading) {
-                            RoundedRectangle(cornerRadius: radius)
-                                .frame(width: box.width, height: box.height)
-                                .offset(x: box.minX, y: box.minY)
-                                .blendMode(.destinationOut)
-                        }
-                        .compositingGroup()
-                }
+        /// Dismiss outside the menu without obscuring the conversation or the keyboard.
+        private var scrim: some View {
+            Color.black.opacity(0.13)
                 .contentShape(Rectangle())
                 .onTapGesture { panels.close() }
                 .accessibilityHidden(true)
@@ -132,8 +140,13 @@
             if reduceMotion { return .opacity }
             // The frame is the screen's width, so the point is measured across it.
             let point = UnitPoint(x: (anchor.midX - x) / max(screen, 1), y: 1)
-            return .scale(scale: 0.86, anchor: point).combined(with: .opacity)
+            return .scale(scale: 0.78, anchor: point).combined(with: .opacity)
         }
+    }
+
+    enum PhonePanelMetrics {
+        /// The least height of a row, which a menu that scrolls counts its own height in.
+        static let row: CGFloat = 56
     }
 
     /// A row in a panel: an icon or a picture, its words, and what's at its end.
@@ -148,9 +161,12 @@
         var body: some View {
             Button(action: action) {
                 HStack(spacing: 14) {
-                    icon.frame(width: 26, height: 26)
+                    icon.frame(width: detail == nil ? 38 : 28, height: 38)
                     VStack(alignment: .leading, spacing: 1) {
-                        title.scaledFont(size: 17).foregroundStyle(Theme.ink).lineLimit(1, accessibility: 2)
+                        title.scaledFont(size: 17).foregroundStyle(Theme.ink)
+                            .lineLimit(2, accessibility: 3)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let detail {
                             Text(verbatim: detail).scaledFont(size: 13).foregroundStyle(Theme.secondaryInk).lineLimit(1)
                         }
@@ -159,7 +175,7 @@
                     trailing
                 }
                 .padding(.horizontal, 18)
-                .frame(minHeight: 48)
+                .frame(minHeight: PhonePanelMetrics.row)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PhonePanelPress())
@@ -182,7 +198,12 @@
         let systemImage: String
 
         var body: some View {
-            Image(systemName: systemImage).font(.system(size: 20)).foregroundStyle(Theme.ink).accessibilityHidden(true)
+            Image(systemName: systemImage)
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 38, height: 38)
+                .background(Theme.ink.opacity(0.08), in: Circle())
+                .accessibilityHidden(true)
         }
     }
 
@@ -198,7 +219,8 @@
     private struct PhonePanelPress: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .background(Theme.ink.opacity(configuration.isPressed ? 0.08 : 0), in: Capsule().inset(by: 4))
+                .background(Theme.ink.opacity(configuration.isPressed ? 0.1 : 0), in: Capsule().inset(by: 4))
+                .animation(.easeOut(duration: configuration.isPressed ? 0.06 : 0.14), value: configuration.isPressed)
         }
     }
 
