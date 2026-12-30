@@ -85,7 +85,7 @@ struct PreviewHost: View {
             ScrollView {
                 destinations
                 Divider().padding(.vertical, 12)
-                Text(tab == .home ? "Today" : tab.name).font(.headline)
+                Text(verbatim: tab == .home ? "Today" : tab.name).font(.headline)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12)
                 ForEach(rows.indices.filter { query.isEmpty || rows[$0].localizedCaseInsensitiveContains(query) }, id: \.self) { i in
                     PhoneSessionLine(

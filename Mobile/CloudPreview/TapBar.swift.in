@@ -1,0 +1,16 @@
+// The WebAssembly viewer uses taps and a static selection highlight.
+HStack(spacing: 0) {
+    ForEach(places) { place in
+        Button { choose(place) } label: {
+            item(place, isLit: tab == place)
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height - 2 * Self.inset)
+                .background(Theme.ink.opacity(tab == place ? 0.13 : 0), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+.padding(Self.inset)
+.glassEffect(.regular, in: Capsule())
+.accessibilityElement(children: .contain)

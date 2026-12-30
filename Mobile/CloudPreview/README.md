@@ -5,8 +5,9 @@ Run `python3 Mobile/CloudPreview/prepare.py` from the repository. It writes one 
 press style, badge and session row. The host supplies sample records, text avatars and a
 small theme. The exported file contains no accounts, gateway addresses, chat history or signing files.
 
-In Codex, select Cloud and open a private iPhone preview of the exported file. Try a tap and
-a drag across the bottom bar, select a session, and filter by Arabic text. Apply any accepted
+In Codex, select Cloud and open a private iPhone preview of the exported file. Tap a bottom tab,
+select a session, and filter by Arabic text. Verify tab dragging on the phone. The WebAssembly
+version uses tap buttons, simpler icons and a static highlight. Apply any accepted
 UI edits to the corresponding components under `Packages/UsualUI/Sources/UsualUI/Phone`
 and regenerate. The export never modifies the app.
 
