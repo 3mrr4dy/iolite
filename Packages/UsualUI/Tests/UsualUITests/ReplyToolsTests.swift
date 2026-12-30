@@ -189,4 +189,99 @@ struct ReplyToolsTests {
         #expect(
             tools.entries.map(\.id) == ["thought-t0", "step-\(read.id)", "thought-t1", "step-\(run.id)", "progress-1"])
     }
+
+    // MARK: iPhone's list
+
+    private func tools(_ steps: [ToolStep], time: ReplyTime? = nil, live: LiveActivity? = nil) throws -> ReplyTools {
+        try #require(ReplyTools(items(.activity(steps)), time: time, showsTools: false, live: live))
+    }
+
+    private func timed(_ name: String, _ seconds: TimeInterval, _ state: ToolStep.State = .done) -> ToolStep {
+        var step = step(name, state)
+        step.duration = seconds
+        return step
+    }
+
+    @Test func aRunningKindSaysWhatItsDoingAndKeepsItsRowAsItEnds() throws {
+        let before = try tools([timed("terminal", 3), step("terminal", .running)]).used[0]
+        #expect(before.state == .running)
+        #expect(before.doing == "Running a command")
+        #expect(before.seconds == 3)
+
+        let after = try tools([timed("terminal", 3, .failed), timed("terminal", 4, .failed)]).used[0]
+        #expect(after.label == "Couldn’t run commands")
+        #expect(after.id == before.id)
+        #expect(after.seconds == 7)
+    }
+
+    @Test(arguments: [("mcp__harbor__search", "Using Harbor"), ("mac_window", "Working in a Mac window")])
+    func aRunningToolIsNamedAsItWillBe(tool: String, words: String) throws {
+        #expect(try tools([step(tool, .running)]).used[0].doing == words)
+    }
+
+    @Test func eachKindSaysHowItWent() throws {
+        let used = try tools([
+            timed("read_file", 1), timed("patch", 1, .failed), timed("terminal", 1), timed("terminal", 1, .failed),
+            timed("web_search", 1), step("web_search"),
+        ]).used
+        // One search has no time, so it came from history and may have failed.
+        #expect(used.map(\.state) == [.done, .failed, .mixed, .ended])
+        #expect(used.map(\.detail) == [nil, nil, "1 of 2 didn’t work", "2 times"])
+        #expect(used[3].seconds == nil)
+    }
+
+    @Test func whatThisDeviceWatchedFillsInWhatHistoryLeavesOut() throws {
+        let run = step("terminal")
+        let watched = ReplyTime.Step(
+            id: run.id, kind: .tool(name: run.name, context: "SECRET"), seconds: 8, failed: true)
+        let used = try tools([run], time: ReplyTime(steps: [watched], seconds: 20)).used[0]
+        #expect(used.state == .failed)
+        #expect(used.seconds == 8)
+    }
+
+    @Test(arguments: [("40%", "40%"), ("Reading /etc/passwd", nil), ("/tmp/100%", nil), ("%", nil)])
+    func onlyABarePercentageShowsAsProgress(said: String, shown: String?) throws {
+        var running = step("image_generate", .running)
+        running.progress = said
+        #expect(try tools([running]).used[0].progress == shown)
+    }
+
+    @Test func aToDoListSaysHowFarItHasGotAndNotWhatIsOnIt() throws {
+        var live = LiveActivity()
+        live.restoreTodos([
+            "todos": [
+                ["id": "1", "content": "SECRET", "status": "completed"],
+                ["id": "2", "content": "SECRET", "status": "in_progress"],
+            ]
+        ])
+        let list = try tools([step("todo"), step("todo", .running)], live: live)
+        #expect(list.used[0].detail == "1 of 2 done")
+        #expect(!"\(list.used)".contains("SECRET"))
+    }
+
+    @Test func theLineNamesTheFirstTwoKindsAndCountsTheRest() throws {
+        let one = try tools([step("terminal"), step("terminal")]).summary
+        #expect(one.title == "Ran commands")
+        #expect(one.note == "2 times")
+        let many = try tools([step("terminal"), step("web_search"), step("patch", .failed), step("memory")]).summary
+        #expect(many.title == "Ran commands, searched the web +2")
+        #expect(many.note == "1 call didn’t work")
+    }
+
+    @Test func aListYouOpenedWhileItRanIsTheOneUnderTheReply() throws {
+        let turn = items(Self.user, .activity([step("terminal")]), .assistant("Looking"), used("patch"))
+        let live = try #require(ReplyTools(Array(turn[1...]), time: nil, showsTools: false))
+        let done = turn + [TranscriptItem(id: 9, content: .assistant("Done"))]
+        #expect(index(done).marks[9]?.id == live.id)
+        #expect(index(done, isSession: true).works[9]?.tools?.id == live.id)
+    }
+
+    @Test func listsStartClosedAndOnlyATapChangesOne() {
+        let lists = OpenToolLists()
+        #expect(!lists.isOpen("a"))
+        lists.toggle("a")
+        #expect(lists.isOpen("a") && !lists.isOpen("b"))
+        lists.toggle("a")
+        #expect(!lists.isOpen("a"))
+    }
 }

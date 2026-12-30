@@ -43,7 +43,8 @@ enum ReplyTimeWords {
 }
 
 /// A finished turn in a session of its own, just before its answer: "Worked for 2m 14s". Opened, what
-/// it did on the way. A Bot's chat has `ReplyToolsMark` instead, and never says how long.
+/// it did on the way. A Bot's chat has `ReplyToolsMark` or, on iPhone, `ToolDisclosure`, and never says how
+/// long the whole of it took.
 struct SessionWorkLine: View, Equatable {
     let work: SessionWork
     #if os(macOS)
@@ -54,6 +55,19 @@ struct SessionWorkLine: View, Equatable {
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.work == rhs.work }
 
     var body: some View {
+        #if os(macOS)
+            foldedRow
+        #else
+            if let tools = work.tools {
+                ToolDisclosure(tools: tools, words: (work.title, work.note), spoken: work.spoken)
+                    .testFrame("sessionWork")
+            } else {
+                foldedRow
+            }
+        #endif
+    }
+
+    private var foldedRow: some View {
         FoldedRow(opens: work.tools != nil) {
             HStack(spacing: 4) {
                 Text(verbatim: work.title).lineLimit(1)

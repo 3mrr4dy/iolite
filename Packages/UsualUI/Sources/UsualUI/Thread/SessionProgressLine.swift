@@ -13,6 +13,9 @@ struct SessionProgress: Hashable {
     /// Nothing more comes for now, so nothing moves.
     var isStill = false
 
+    /// The words without their "…", where three moving dots stand for it.
+    var stem: String { text.hasSuffix("…") ? String(text.dropLast()) : text }
+
     static var thinking: Self { Self(text: String(localized: "Thinking…")) }
 
     static func now(in state: ThreadState, isWriting: Bool, isStopping: Bool, isOffline: Bool) -> Self {

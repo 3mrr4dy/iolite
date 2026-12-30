@@ -423,7 +423,11 @@ private struct QuickAnswer: View {
                 if let failure = thread.state.failure, failure.noticeID == items[index].id {
                     TurnFailureCard(thread: thread, failure: failure, agentName: contact.name)
                 } else if tools.standing.contains(items[index].id), let used = tools.marks[items[index].id] {
-                    ReplyToolsMark(tools: used)
+                    #if os(macOS)
+                        ReplyToolsMark(tools: used)
+                    #else
+                        ToolDisclosure(tools: used)
+                    #endif
                 } else if tools.standing.contains(items[index].id), let work = tools.works[items[index].id] {
                     SessionWorkLine(work: work)
                 } else {

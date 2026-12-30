@@ -151,19 +151,24 @@ struct FoldedRow<Label: View, Rows: View>: View {
     }
 }
 
-/// Shows `progress` of its child's height from the top. Laid out again on each frame of the
-/// fold's animation, so the rows below follow the close instead of jumping when the child goes.
-private struct FoldedHeight: ViewModifier {
+/// Shows `progress` of its child's height from the top, and with `opensWidth` of its width too. Laid
+/// out again on each frame of the fold's animation, so the rows below follow the close instead of
+/// jumping when the child goes.
+struct FoldedHeight: ViewModifier {
     var progress: CGFloat
+    var opensWidth = false
 
     func body(content: Content) -> some View {
-        FoldedHeightLayout(progress: progress) { content }
+        FoldedHeightLayout(progress: progress, opensWidth: opensWidth) { content }
             .clipped()
     }
 }
 
 private struct FoldedHeightLayout: Layout {
     var progress: CGFloat
+    /// Closed, it takes no width, so what it opens in can be as narrow as its line. Its child is laid
+    /// out at the whole width all along: words that wrapped again on each frame would jump about.
+    var opensWidth: Bool
 
     var animatableData: CGFloat {
         get { progress }
@@ -173,15 +178,20 @@ private struct FoldedHeightLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width
         let size = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
-        return CGSize(width: width ?? size.width, height: size.height * progress)
+        let full = width ?? size.width
+        guard opensWidth else { return CGSize(width: full, height: size.height * progress) }
+        // An endless width times 0 isn't a number.
+        return progress > 0 ? CGSize(width: full * progress, height: size.height * progress) : .zero
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let subview = subviews.first else { return }
-        let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let width = opensWidth ? offered ?? bounds.width : bounds.width
+        let height = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         subview.place(
             at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
-            proposal: ProposedViewSize(width: bounds.width, height: height))
+            proposal: ProposedViewSize(width: width, height: height))
     }
 }
 

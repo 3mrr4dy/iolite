@@ -27,8 +27,36 @@ struct UsedTool: Equatable, Identifiable {
     let actions: [Action]
     let count: Int
     let failed: Int
+    /// The same however its calls go, while `label` changes when none of them worked.
+    let id: String
+    /// What it's doing, while a call runs: "Searching the web".
+    var doing: String? = nil
+    /// Its calls together. `nil` when nobody timed one of them.
+    var seconds: TimeInterval? = nil
+    /// How far it has got, when it counts: "2 of 5 done", or "40%".
+    var progress: String? = nil
 
-    var id: String { label }
+    enum State: Equatable {
+        case running, done, failed
+        /// Some calls worked.
+        case mixed
+        /// It ended, and nothing here says how: history leaves out which calls failed.
+        case ended
+    }
+
+    var state: State {
+        if doing != nil { return .running }
+        if failed > 0 { return failed == count ? .failed : .mixed }
+        return seconds == nil ? .ended : .done
+    }
+
+    /// Quieter, after its name: how far it has got, or how often it was used and what didn't work.
+    /// What a service was asked to do says how each went.
+    var detail: String? {
+        let often = actions.isEmpty ? Self.note(count: count, failed: failed) : nil
+        guard let progress else { return often }
+        return failed > 0 ? [often, progress].compactMap(\.self).joined(separator: " · ") : progress
+    }
 
     /// After a label that says "Couldn’t …" itself when no call worked.
     static func note(count: Int, failed: Int) -> String? {
@@ -39,22 +67,36 @@ struct UsedTool: Equatable, Identifiable {
     }
 
     /// Each kind once, in the order they were first used. Without reasoning that comes as a tool
-    /// call, and without the search for a tool once one was used.
-    static func all(in steps: [ToolStep]) -> [UsedTool] {
+    /// call, and without the search for a tool once one was used. `watched` is what this device saw
+    /// of the turn, which history loaded since doesn't say.
+    static func all(
+        in steps: [ToolStep], watched: [ReplyTime.Step] = [], todos: ToolCount? = nil, helpers: ToolCount? = nil
+    ) -> [UsedTool] {
+        let seen = Dictionary(watched.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         struct Calls {
             let name: Name
             var actions: [Action] = []
             var count = 0
             var failed = 0
+            var running: ToolStep?
+            var seconds: TimeInterval? = 0
         }
-        let named = steps.filter { !isReasoning($0.name) }.map { (name: Name($0.name), failed: $0.state == .failed) }
+        let named = steps.filter { !isReasoning($0.name) }.map { (name: Name($0.name), step: $0) }
         let used = named.filter { !$0.name.isDiscovery }
         var kinds: [Calls] = []
-        for (name, failed) in (used.isEmpty ? named : used) {
+        for (name, step) in (used.isEmpty ? named : used) {
+            let failed = step.state == .failed || (step.state == .done && seen[step.id]?.failed == true)
             let index = kinds.firstIndex { $0.name.did == name.did } ?? kinds.endIndex
             if index == kinds.endIndex { kinds.append(Calls(name: name)) }
             kinds[index].count += 1
             if failed { kinds[index].failed += 1 }
+            if step.state == .running {
+                kinds[index].running = step
+            } else if let seconds = step.duration ?? seen[step.id]?.seconds {
+                kinds[index].seconds? += seconds
+            } else {
+                kinds[index].seconds = nil
+            }
             guard let action = name.action else { continue }
             let asked = kinds[index].actions.firstIndex { $0.label == action } ?? kinds[index].actions.endIndex
             if asked == kinds[index].actions.endIndex { kinds[index].actions.append(Action(label: action)) }
@@ -67,13 +109,40 @@ struct UsedTool: Equatable, Identifiable {
             let once = kind.name.isDiscovery
             return UsedTool(
                 label: none && kind.actions.isEmpty ? kind.name.couldNot : kind.name.did, symbol: kind.name.symbol,
-                actions: kind.actions, count: once ? 1 : kind.count, failed: once ? (none ? 1 : 0) : kind.failed)
+                actions: kind.actions, count: once ? 1 : kind.count, failed: once ? (none ? 1 : 0) : kind.failed,
+                id: kind.name.did, doing: kind.running.map { kind.name.doing ?? wordsWhileRunning($0.name) },
+                seconds: kind.seconds,
+                progress: kind.name.counts(todos: todos, helpers: helpers) ?? kind.running.flatMap { percent(of: $0) })
         }
+    }
+
+    private static func wordsWhileRunning(_ tool: String) -> String {
+        SessionProgress(text: SessionProgress.words(for: tool)).stem
+    }
+
+    /// A tool can say anything as its progress. Only a bare percentage is sure to give nothing away.
+    private static func percent(of step: ToolStep) -> String? {
+        guard let progress = step.progress, progress.hasSuffix("%") else { return nil }
+        let digits = progress.dropLast()
+        return (1...3).contains(digits.count) && digits.allSatisfy { "0"..."9" ~= $0 } ? progress : nil
     }
 
     private static func isReasoning(_ tool: String) -> Bool {
         ["think", "thinking", "reason", "reasoning", "sequentialthinking", "sequential_thinking"]
             .contains(tool.lowercased())
+    }
+}
+
+/// How many of a turn's to-dos or helpers are done.
+struct ToolCount: Equatable {
+    let done: Int
+    let total: Int
+
+    /// `nil` with none to count.
+    init?(done: Int, total: Int) {
+        guard total > 0 else { return nil }
+        self.done = done
+        self.total = total
     }
 }
 
@@ -86,8 +155,21 @@ private struct Name {
     let symbol: String
     var action: String? = nil
     var isDiscovery = false
+    /// While it runs. `nil` for the common kinds, which `SessionProgress.words` names.
+    var doing: String? = nil
+    private let tool: String
+
+    /// Only the numbers: what's on the list and what a helper was asked stay in the Advanced view.
+    func counts(todos: ToolCount?, helpers: ToolCount?) -> String? {
+        switch tool {
+        case "todo", "todo_list": todos.map { String(localized: "\($0.done) of \($0.total) done") }
+        case "delegate_task": helpers.map { String(localized: "\($0.done) of \($0.total) finished") }
+        default: nil
+        }
+    }
 
     init(_ tool: String) {
+        self.tool = tool
         if let known = Self.known(tool) {
             (did, couldNot, symbol) = known
             isDiscovery = tool == "tool_search" || tool == "tool_describe"
@@ -111,6 +193,7 @@ private struct Name {
                     let asked = does.joined(separator: " ")
                     did = String(localized: "Used \(title)")
                     couldNot = String(localized: "Couldn’t use \(title)")
+                    doing = String(localized: "Using \(title)")
                     symbol = Self.plug
                     action = asked.isEmpty ? nil : Self.capitalized(asked)
                     return
@@ -123,9 +206,11 @@ private struct Name {
         if does.isEmpty {
             did = String(localized: "Used another tool")
             couldNot = String(localized: "Couldn’t use another tool")
+            doing = String(localized: "Using another tool")
         } else {
             did = String(localized: "Used \(does)")
             couldNot = String(localized: "Couldn’t use \(does)")
+            doing = String(localized: "Using \(does)")
         }
     }
 

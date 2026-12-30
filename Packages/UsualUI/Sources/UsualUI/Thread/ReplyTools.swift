@@ -1,7 +1,8 @@
 import Foundation
 import HermesKit
 
-/// What a Bot did for one reply, which `ReplyToolsMark` shows beside it.
+/// What a turn did: behind a mark beside a Bot's reply on the Mac (`ReplyToolsMark`), and in a list
+/// that opens in place on iPhone (`ToolDisclosure`).
 struct ReplyTools: Equatable {
     /// The Advanced view's: every step, in order.
     enum Entry: Equatable, Identifiable {
@@ -18,16 +19,31 @@ struct ReplyTools: Equatable {
         }
     }
 
+    /// The turn's first step, so a list you opened while it ran is still open once it's done
+    /// (`OpenToolLists`). With its item: some models number their calls afresh each turn.
+    let id: String
     let used: [UsedTool]
     /// Empty in the Simple view, which has `used`.
     let entries: [Entry]
 
     /// `nil` when there's nothing to tell: the turn only talked, or in Simple only reasoned.
-    init?(_ items: [TranscriptItem], time: ReplyTime?, showsTools: Bool) {
+    /// `live` is the running turn's, whose to-dos and helpers aren't among its items yet.
+    init?(_ items: [TranscriptItem], time: ReplyTime?, showsTools: Bool, live: LiveActivity? = nil) {
+        let steps = items.flatMap { item -> [ToolStep] in
+            if case .activity(let steps) = item.content { steps } else { [] }
+        }
+        var todos = live?.countedTodos ?? []
+        var helpers = live?.helpers ?? []
+        for case .progress(let listed, let asked) in items.map(\.content) {
+            todos = listed
+            helpers = asked
+        }
+        let first = items.first { $0.isStep } ?? items.first
+        id = "\(first?.id ?? -1)-\(steps.first?.id ?? "")"
         used = UsedTool.all(
-            in: items.flatMap { item -> [ToolStep] in
-                if case .activity(let steps) = item.content { steps } else { [] }
-            })
+            in: steps, watched: time?.steps ?? [],
+            todos: ToolCount(done: todos.count(where: { $0.status == .done }), total: todos.count),
+            helpers: ToolCount(done: helpers.count(where: { !$0.isRunning }), total: helpers.count))
         entries = showsTools ? Self.entries(items, time: time) : []
         if used.isEmpty, entries.isEmpty { return nil }
     }
@@ -54,6 +70,15 @@ struct ReplyTools: Equatable {
             ? UsedTool.note(count: first.count, failed: first.failed)
             : UsedTool.Action(label: "", count: first.count, failed: first.failed).note
         return (first.label, note)
+    }
+
+    /// The line iPhone's list opens from: "Ran commands, searched the web +2", and what didn't work.
+    var summary: (title: String, note: String?) {
+        guard used.count > 1 else { return headline }
+        let second = used[1].label
+        var title = "\(used[0].label), \(second.prefix(1).lowercased())\(second.dropFirst())"
+        if used.count > 2 { title += " +\(used.count - 2)" }
+        return (title, Self.failedNote(failed))
     }
 
     /// For VoiceOver and the tooltip: the mark has no words.

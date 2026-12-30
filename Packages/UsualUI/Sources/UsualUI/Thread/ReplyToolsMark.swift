@@ -1,39 +1,28 @@
 import HermesKit
 import SwiftUI
 
-/// The tools behind a Bot's reply, as a tiny stack of their icons beside its actions and time. A click
-/// or a tap opens what they were. It says nothing by itself: a chat with a Bot reads as messages, not
-/// as a log.
-struct ReplyToolsMark: View {
-    let tools: ReplyTools
-    @State private var isOpen = false
-    @State private var isHovering = false
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.bubblesOnGlass) private var onGlass
-    @Zoomed private var overlap: CGFloat = 6
+#if os(macOS)
+    /// The tools behind a Bot's reply, as a tiny stack of their icons beside its actions and time. A click
+    /// or a tap opens what they were. It says nothing by itself: a chat with a Bot reads as messages, not
+    /// as a log. iPhone has a line that opens in place instead (`ToolDisclosure`).
+    struct ReplyToolsMark: View {
+        let tools: ReplyTools
+        @State private var isOpen = false
+        @State private var isHovering = false
+        @Environment(\.colorSchemeContrast) private var contrast
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.bubblesOnGlass) private var onGlass
+        @Zoomed private var overlap: CGFloat = 6
 
-    /// How wide the mark is at actual size, for the room kept beside a bubble.
-    static func width(of tools: ReplyTools) -> CGFloat {
-        CGFloat(tools.symbols.count) * 13 + 6 + (tools.failed > 0 ? 18 : 0)
-    }
+        /// How wide the mark is at actual size, for the room kept beside a bubble.
+        static func width(of tools: ReplyTools) -> CGFloat {
+            CGFloat(tools.symbols.count) * 13 + 6 + (tools.failed > 0 ? 18 : 0)
+        }
 
-    var body: some View {
-        Button {
-            isOpen = true
-        } label: {
-            #if os(iOS)
-                HStack(spacing: 6) {
-                    Image(systemName: tools.failed > 0 ? "exclamationmark.circle" : "wrench.and.screwdriver")
-                        .foregroundStyle(tools.failed > 0 ? Theme.danger : Theme.secondaryInk)
-                    Text("Tools")
-                    Image(systemName: "chevron.forward").font(.caption2.weight(.semibold))
-                }
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.secondaryInk)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            #else
+        var body: some View {
+            Button {
+                isOpen = true
+            } label: {
                 HStack(spacing: -overlap) {
                     ForEach(tools.symbols, id: \.self) { icon($0) }
                     if tools.failed > 0 {
@@ -46,61 +35,56 @@ struct ReplyToolsMark: View {
                 .opacity(isQuiet ? 0.6 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isQuiet)
                 .contentShape(Rectangle())
-            #endif
+            }
+            .buttonStyle(.clickable)
+            .onPointer { isHovering = $0 }
+            .tip(tools.label, hint: false)
+            .accessibilityLabel(Text(verbatim: tools.label))
+            .accessibilityHint(Text("Shows the tools used"))
+            .clientPopover(isPresented: $isOpen, arrowEdge: .bottom) {
+                ReplyToolsList(tools: tools)
+            }
+            .testFrame("replyTools")
         }
-        .buttonStyle(.clickable)
-        .onPointer { isHovering = $0 }
-        .tip(tools.label, hint: false)
-        .accessibilityLabel(Text(verbatim: tools.label))
-        .accessibilityHint(Text("Shows the tools used"))
-        .clientPopover(isPresented: $isOpen, arrowEdge: .bottom) {
-            ReplyToolsList(tools: tools)
-                .presentationCompactAdaptation(.popover)
+
+        /// Something that didn't work shouldn't fade into the background.
+        private var isQuiet: Bool { !isHovering && !isOpen && tools.failed == 0 && contrast == .standard }
+
+        private func icon(_ symbol: String) -> some View {
+            Image(systemName: symbol)
+                .scaledFont(size: 8, weight: .medium)
+                .foregroundStyle(Theme.secondaryInk)
+                .zoomedFrame(width: 16, height: 16)
+                .background(onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.selection), in: Circle())
+                // Cut out of the one before it.
+                .padding(1.5)
+                .background(onGlass ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Theme.pane), in: Circle())
         }
-        .testFrame("replyTools")
     }
 
-    /// Something that didn't work shouldn't fade into the background.
-    private var isQuiet: Bool { !isHovering && !isOpen && tools.failed == 0 && contrast == .standard }
+    /// What the mark opens.
+    private struct ReplyToolsList: View {
+        let tools: ReplyTools
 
-    private func icon(_ symbol: String) -> some View {
-        Image(systemName: symbol)
-            .scaledFont(size: 8, weight: .medium)
-            .foregroundStyle(Theme.secondaryInk)
-            .zoomedFrame(width: 16, height: 16)
-            .background(onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.selection), in: Circle())
-            // Cut out of the one before it.
-            .padding(1.5)
-            .background(onGlass ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Theme.pane), in: Circle())
-    }
-}
-
-/// What the mark opens.
-private struct ReplyToolsList: View {
-    let tools: ReplyTools
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) { ReplyToolsRows(tools: tools) }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        var body: some View {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) { ReplyToolsRows(tools: tools) }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .zoomedFrame(width: tools.entries.isEmpty ? 240 : Self.stepsWidth)
+            .frame(maxHeight: 360)
+            .fixedSize(horizontal: false, vertical: true)
+            // A list that opens in here doesn't scroll the conversation behind it.
+            .environment(\.foldReveal, nil)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Tools used for this reply"))
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .zoomedFrame(width: tools.entries.isEmpty ? 240 : Self.stepsWidth)
-        .frame(maxHeight: 360)
-        .fixedSize(horizontal: false, vertical: true)
-        // A list that opens in here doesn't scroll the conversation behind it.
-        .environment(\.foldReveal, nil)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Tools used for this reply"))
-    }
 
-    #if os(macOS)
         private static var stepsWidth: CGFloat { 400 }
-    #else
-        private static var stepsWidth: CGFloat { 320 }
-    #endif
-}
+    }
+#endif
 
 /// What a turn did. Simple names each tool and how often it was used, never what it was given or gave
 /// back; Advanced lists every step.

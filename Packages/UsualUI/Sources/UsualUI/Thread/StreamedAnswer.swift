@@ -93,34 +93,40 @@ import SwiftUI
         /// The Advanced view lists the steps itself.
         let showsTools: Bool
         @State private var parsed = StreamedBlocks()
-        /// Whether the capsule's tools are open, for the rest of the turn.
-        @State private var opensTools = false
         @Environment(\.chatContact) private var contact
         @Environment(\.linkStatus) private var linkStatus
         @Environment(\.conversationSight) private var sight
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             let _ = sight.isShown ? thread.streaming.revision : 0
             let blocks = parsed.blocks(of: thread.state.draft)
+            let tools = self.tools
             if thread.isWorkspaceSession {
-                if !blocks.isEmpty {
-                    answer(blocks)
-                } else if waiting, !showsTools {
-                    sessionDot
+                if !blocks.isEmpty || tools != nil || (waiting && !showsTools) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        // Over the answer, where "Worked for…" stands once it's done.
+                        if let tools {
+                            ToolDisclosure(tools: tools, isWorking: waiting)
+                        } else if blocks.isEmpty, waiting {
+                            WorkingDot().transition(.opacity)
+                        }
+                        if !blocks.isEmpty { answer(blocks) }
+                    }
                 }
             } else {
                 let progress = doing(besideAnswer: !blocks.isEmpty)
-                if !blocks.isEmpty || progress != nil {
+                if !blocks.isEmpty || progress != nil || tools != nil {
                     VStack(alignment: .leading, spacing: 8) {
                         if !blocks.isEmpty { answer(blocks) }
                         if let progress, let contact {
                             BotActivityCapsule(
-                                contact: contact, progress: progress, since: thread.state.replyBegan, tools: tools,
-                                isOpen: $opensTools
+                                contact: contact, progress: progress, since: thread.state.replyBegan, tools: tools
                             )
                             // The words take its place at once: fading, the two would be there together.
                             .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                        } else if let tools {
+                            // While it writes, or waits for you: where the finished reply has its line.
+                            ToolDisclosure(tools: tools).padding(.leading, 8).transition(.identity)
                         }
                     }
                 }
@@ -138,7 +144,8 @@ import SwiftUI
             guard !showsTools else { return nil }
             let state = thread.state
             return ReplyTools(
-                Array(state.items[min(state.turnStart, state.items.count)...]), time: nil, showsTools: false)
+                Array(state.items[min(state.turnStart, state.items.count)...]), time: nil, showsTools: false,
+                live: state.live)
         }
 
         private func answer(_ blocks: [MarkdownBlock]) -> some View {
@@ -154,16 +161,20 @@ import SwiftUI
             .frame(maxWidth: .infinity, alignment: .leading)
             .transition(.identity)
         }
+    }
 
-        /// A session has no face, and its title says it's working.
-        private var sessionDot: some View {
+    /// A running session's: it has no face, and its title says it's working.
+    struct WorkingDot: View {
+        @Environment(\.conversationSight) private var sight
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
             Circle().fill(Theme.ink)
                 .frame(width: 12, height: 12)
                 .background { if !reduceMotion && sight.isShown { WorkingPulse(color: Theme.secondaryInk) } }
                 .frame(height: 32)
                 .padding(.leading, 4)
                 .accessibilityLabel("Working")
-                .transition(.opacity)
         }
     }
 #endif
