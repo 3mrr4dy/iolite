@@ -1,0 +1,107 @@
+import SwiftUI
+import Foundation
+
+// Offline fixtures and adapters for the application-specific types.
+// COMPONENTS
+
+enum UIWindow { static let homeIndicator: CGFloat = 0 }
+enum Theme {
+    static let ink = Color.white
+    static let secondaryInk = Color.white.opacity(0.65)
+    static let findCurrentInk = Color.black
+    static let updateDot = Color.orange
+}
+extension View {
+    func scaledFont(size: CGFloat, weight: Font.Weight = .regular) -> some View {
+        font(.system(size: size, weight: weight))
+    }
+    func naturalTextDirection() -> some View { self }
+    func lineLimit(_ n: Int, accessibility: Int) -> some View { lineLimit(n) }
+}
+struct Contact {
+    enum Activity { case idle, working, needsYou }
+    let name: String
+    let activity: Activity
+    let unreadCount: Int
+    var withoutActivity: Contact { self }
+}
+struct SessionRow {
+    let name: String
+    var isRunning = false
+    var lastActive: String? = nil
+}
+enum TextDirection { static func keepingNumberSigns(_ text: String) -> String { text } }
+enum ContactRow { static func stamp(for date: String) -> String { date } }
+struct AgentAvatar: View {
+    let contact: Contact
+    let size: CGFloat
+    let showsStatus: Bool
+    var body: some View {
+        Text(String(contact.name.prefix(1))).font(.headline).foregroundStyle(Color.black)
+            .frame(width: size, height: size)
+            .background(Color(red: 0.72, green: 0.66, blue: 1), in: Circle())
+    }
+}
+struct NeedsYouDot: View {
+    let size: CGFloat
+    var body: some View { Circle().fill(Color.orange).frame(width: size, height: size) }
+}
+struct ContactIndicator: View {
+    let needsYou: Bool
+    let unreadCount: Int
+    var body: some View { CountBadge(count: unreadCount) }
+}
+
+@main
+struct IolitePreview: App {
+    var body: some Scene { WindowGroup { PreviewHost() } }
+}
+
+struct PreviewHost: View {
+    @State private var opened: String?
+    @State private var tab = PhoneTab.home
+    @State private var query = ""
+    private let waiting = 2
+    private let rows = ["مراجعة تصميم صفحة البداية", "Planning the next release", "ملخص الأسبوع", "Notes for tomorrow"]
+
+    private func navigate(_ next: PhoneTab) {
+        tab = next
+        opened = nil
+        query = ""
+    }
+
+    // DESTINATIONS
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("iolite").font(.title2).bold()
+                Spacer()
+                Button("New") { navigate(.home) }
+            }
+            .padding(.horizontal, 12)
+            TextField("Search", text: $query).padding(12)
+                .background(Color.white.opacity(0.08), in: Capsule())
+            ScrollView {
+                destinations
+                Divider().padding(.vertical, 12)
+                Text(tab == .home ? "Today" : tab.name).font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12)
+                ForEach(rows.indices.filter { query.isEmpty || rows[$0].localizedCaseInsensitiveContains(query) }, id: \.self) { i in
+                    PhoneSessionLine(
+                        row: SessionRow(name: rows[i], isRunning: i == 2),
+                        bot: Contact(name: i == 1 ? "Atlas" : "iolite", activity: .idle, unreadCount: i == 0 ? 2 : 0),
+                        isOpen: opened == rows[i], hasDraft: i == 3
+                    ) { opened = rows[i] }
+                }
+            }
+            PhoneTabBar(tab: tab, waiting: waiting, choose: navigate)
+                .frame(maxWidth: 340).frame(maxWidth: .infinity)
+        }
+        .padding(16)
+        .foregroundStyle(Color.white)
+        .tint(Color(red: 0.72, green: 0.66, blue: 1))
+        .background(Color(white: 0.035).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+}
