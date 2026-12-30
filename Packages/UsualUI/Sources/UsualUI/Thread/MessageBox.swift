@@ -181,6 +181,7 @@ struct MessageBox: View {
         @State private var showsPrompts = false
         @Environment(\.savedPrompts) private var savedPrompts
         @Environment(\.phonePanels) private var panels
+        @State private var place = PhoneBoxPlace()
         private static let fontSize: CGFloat = 18
         private static let fieldPadding: CGFloat = 6
     #else
@@ -889,6 +890,13 @@ struct MessageBox: View {
                 }
             #else
                 .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+                .environment(\.phoneBoxPlace, place)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    place.frame = $0
+                    place.cornerRadius = cornerRadius
+                }
             #endif
             #if os(macOS)
                 // The tray grows out of the box as the chat moves up for it; under Reduce Motion

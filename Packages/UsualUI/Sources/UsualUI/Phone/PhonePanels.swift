@@ -10,6 +10,8 @@
             let id = UUID()
             /// The button, in the window.
             let anchor: CGRect
+            /// The message box the button is in, which stays clear.
+            let box: PhoneBoxPlace
             let width: CGFloat
             let label: LocalizedStringKey
             let content: AnyView
@@ -18,9 +20,10 @@
         private(set) var shown: Panel?
 
         func show(
-            from anchor: CGRect, width: CGFloat, label: LocalizedStringKey, @ViewBuilder _ content: () -> some View
+            from anchor: CGRect, in box: PhoneBoxPlace, width: CGFloat, label: LocalizedStringKey,
+            @ViewBuilder _ content: () -> some View
         ) {
-            let panel = Panel(anchor: anchor, width: width, label: label, content: AnyView(content()))
+            let panel = Panel(anchor: anchor, box: box, width: width, label: label, content: AnyView(content()))
             withAnimation(.spring(duration: 0.3, bounce: 0.18)) { shown = panel }
         }
 
@@ -30,7 +33,15 @@
         }
     }
 
+    /// Where a message box is in the window, for the panels its buttons open.
+    @MainActor @Observable final class PhoneBoxPlace {
+        var frame = CGRect.zero
+        var cornerRadius: CGFloat = 0
+    }
+
     extension EnvironmentValues {
+        /// The message box this is in.
+        @Entry var phoneBoxPlace: PhoneBoxPlace? = nil
         /// Where the message box shows its menus; `nil` where nothing draws them.
         @Entry var phonePanels: PhonePanels? = nil
     }
@@ -49,20 +60,20 @@
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.layoutDirection) private var direction
 
-        /// From the screen's sides, and from the box to the panel's foot: the button's own room in
-        /// the box, then the gap.
-        private static let margin: CGFloat = 12
-        private static let lift: CGFloat = 18
+        /// The least from the screen's sides, and from the box to the panel's foot.
+        private static let margin: CGFloat = 8
+        private static let gap: CGFloat = 10
 
         var body: some View {
             GeometryReader { space in
                 let frame = space.frame(in: .global)
                 ZStack(alignment: .topLeading) {
                     if let panel = panels.shown {
-                        scrim
+                        let box = panel.box.frame
+                        scrim(around: box.offsetBy(dx: -frame.minX, dy: -frame.minY), radius: panel.box.cornerRadius)
                         let width = min(panel.width, frame.width - Self.margin * 2)
-                        let x = Self.x(of: panel.anchor, width: width, in: frame)
-                        let foot = panel.anchor.minY - frame.minY - Self.lift
+                        let x = Self.x(of: panel.anchor, box: box, width: width, in: frame)
+                        let foot = box.minY - frame.minY - Self.gap
                         panel.content
                             .environment(\.layoutDirection, direction)
                             .frame(width: width)
@@ -86,20 +97,31 @@
             .ignoresSafeArea()
         }
 
-        /// Beside the button: from its left edge in the screen's left half, else ending at its
-        /// right edge, and inside the margins either way.
-        static func x(of anchor: CGRect, width: CGFloat, in screen: CGRect) -> CGFloat {
-            let leading = anchor.minX - screen.minX - 4
-            let trailing = anchor.maxX - screen.minX + 4 - width
+        /// On the button's side: level with the box's left end for one in the screen's left half,
+        /// else with its right end, and inside the margins either way.
+        static func x(of anchor: CGRect, box: CGRect, width: CGFloat, in screen: CGRect) -> CGFloat {
+            let leading = box.minX - screen.minX
+            let trailing = box.maxX - screen.minX - width
             let wanted = anchor.midX < screen.midX ? leading : trailing
             return min(max(wanted, margin), max(margin, screen.width - margin - width))
         }
 
-        private var scrim: some View {
+        /// The page blurred and dimmed, but for the box the panel belongs to.
+        private func scrim(around box: CGRect, radius: CGFloat) -> some View {
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay(Theme.pane.opacity(0.5))
                 .opacity(0.92)
+                .mask {
+                    Rectangle()
+                        .overlay(alignment: .topLeading) {
+                            RoundedRectangle(cornerRadius: radius)
+                                .frame(width: box.width, height: box.height)
+                                .offset(x: box.minX, y: box.minY)
+                                .blendMode(.destinationOut)
+                        }
+                        .compositingGroup()
+                }
                 .contentShape(Rectangle())
                 .onTapGesture { panels.close() }
                 .accessibilityHidden(true)

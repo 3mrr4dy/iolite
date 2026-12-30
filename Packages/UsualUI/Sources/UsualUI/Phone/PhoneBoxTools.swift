@@ -35,12 +35,13 @@
         @ViewBuilder let label: () -> Label
         @State private var frame = CGRect.zero
         @Environment(\.phonePanels) private var panels
+        @Environment(\.phoneBoxPlace) private var box
         @State private var opened = 0
 
         var body: some View {
             Button {
                 opened += 1
-                panels?.show(from: frame, width: width, label: title, content)
+                show()
             } label: {
                 label().contentShape(Rectangle())
             }
@@ -57,9 +58,14 @@
                     guard ProcessInfo.processInfo.environment["USUALBOT_DEMO"] == "ModelMenu", title == "Model"
                     else { return }
                     try? await Task.sleep(for: .seconds(1.5))
-                    if !Task.isCancelled { panels?.show(from: frame, width: width, label: title, content) }
+                    if !Task.isCancelled { show() }
                 }
             #endif
+        }
+
+        private func show() {
+            guard let box else { return }
+            panels?.show(from: frame, in: box, width: width, label: title, content)
         }
     }
 
