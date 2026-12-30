@@ -50,7 +50,9 @@ public final class CommandApproval {
             mode = nil
             uncertain = false
             subject = identity
-        } else if busy { return }
+        } else if busy {
+            return
+        }
         revision += 1
         let own = revision
         busy = true
@@ -65,7 +67,7 @@ public final class CommandApproval {
             return
         }
         var params: [String: JSONValue] = [
-            "profile": .string(profile), "key": .string(chat ? "yolo" : "approvals.mode")
+            "profile": .string(profile), "key": .string(chat ? "yolo" : "approvals.mode"),
         ]
         if let session { params["session_id"] = .string(session) }
         do {

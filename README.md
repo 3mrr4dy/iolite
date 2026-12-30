@@ -16,7 +16,8 @@
 </p>
 
 <p align="center">
-  <sub><a href="LICENSE">Apache 2.0</a> · An independent project unaffiliated with Nous Research.</sub>
+  <sub><a href="LICENSE">Apache 2.0</a> · Based on <a href="https://github.com/usual-labs/usual-bot">Usual Bot by Usual Labs</a> · Artwork in <a href="https://github.com/3mrr4dy/iolite-brand">iolite-brand</a><br>
+  An independent project unaffiliated with Usual Labs or Nous Research.</sub>
 </p>
 
 Usual Bot connects to the Hermes gateway you already run and works with Hermes
@@ -51,8 +52,8 @@ and prebuilt Docker images follow the upstream project’s release cycle.
 **Try it in a minute, without a gateway.** You need a Mac with Xcode 27 or newer.
 
 ```sh
-git clone https://github.com/3mrr4dy/usual-bot.git
-cd usual-bot
+git clone https://github.com/3mrr4dy/iolite.git
+cd iolite
 xcodebuild -project UsualBot.xcodeproj -scheme UsualBot -destination 'platform=macOS' \
   -derivedDataPath build build
 USUALBOT_DEMO=1 build/Build/Products/Debug/UsualBot.app/Contents/MacOS/UsualBot

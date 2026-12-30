@@ -40,9 +40,13 @@
             .overlay { if shown.count == 0, draft == nil || !query.isEmpty { empty } }
             // In a task of its own: leaving the list would cancel the read halfway.
             .refreshable { await Task { @MainActor in await list.refresh() }.value }
-            .phoneInboxBar(search: $search, prompt: "Search Sessions") { settings } new: { newSession }
+            .phoneInboxBar(search: $search, prompt: "Search Sessions") {
+                settings
+            } new: {
+                newSession
+            }
             .alert("Rename Session", isPresented: isRenaming, presenting: renaming) { row in
-                TextField("Session name", text: $newName)
+                TextField("Session name", text: $newName).textInputTint()
                 Button("Cancel", role: .cancel) {}
                 Button("Rename") {
                     // Left as it was isn't a name of yours: Hermes may still give it a better one.
@@ -201,9 +205,10 @@
             if !query.isEmpty {
                 ContentUnavailableView(
                     "No Matching Sessions", systemImage: "magnifyingglass",
-                    description: list.hasMore ? Text("Only the sessions loaded so far were searched.") : nil)
-                    // Load Older Sessions stays in reach under it.
-                    .allowsHitTesting(false)
+                    description: list.hasMore ? Text("Only the sessions loaded so far were searched.") : nil
+                )
+                // Load Older Sessions stays in reach under it.
+                .allowsHitTesting(false)
             } else if let problem = list.problem {
                 ContentUnavailableView {
                     Text("Couldn't Load Sessions")
@@ -342,6 +347,7 @@
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)
                 TextField(prompt, text: $search)
+                    .textInputTint()
                     .focused($isFocused)
                     .submitLabel(.search)
                     .autocorrectionDisabled()

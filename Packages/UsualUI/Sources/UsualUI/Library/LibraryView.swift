@@ -77,7 +77,8 @@ struct LibraryReading {
 
         /// A cell's side: the columns share the width in whole points, so every tile is one size.
         private var cell: CGFloat {
-            return max(2 * tileEdge + 1, ((gridRoom - gridGap * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down))
+            return max(
+                2 * tileEdge + 1, ((gridRoom - gridGap * CGFloat(columns - 1)) / CGFloat(columns)).rounded(.down))
         }
 
         var body: some View {
@@ -379,8 +380,9 @@ struct LibraryReading {
             .tip("Sort and filter", hint: false)
             .accessibilityLabel(Text("Sort and filter"))
             .accessibilityValue(
-                Text(verbatim: [Self.name(of: order.sort), orderName, Self.name(of: order.period)]
-                    .formatted(.list(type: .and, width: .narrow))))
+                Text(
+                    verbatim: [Self.name(of: order.sort), orderName, Self.name(of: order.period)]
+                        .formatted(.list(type: .and, width: .narrow))))
         }
 
         private func orderEntries() -> [DesktopMenuEntry] {

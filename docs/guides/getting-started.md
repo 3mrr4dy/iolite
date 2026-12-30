@@ -42,8 +42,8 @@ To change the code, build it yourself as below.
 You need a Mac with **Xcode 27 or newer**. The app runs on macOS 26 and iOS 26 or later.
 
 ```sh
-git clone https://github.com/3mrr4dy/usual-bot.git
-cd usual-bot
+git clone https://github.com/3mrr4dy/iolite.git
+cd iolite
 open UsualBot.xcodeproj
 ```
 

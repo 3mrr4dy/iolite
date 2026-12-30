@@ -22,7 +22,8 @@ import SwiftUI
             ApprovalPicker(
                 title: "All Chats on This Profile", setting: list.commandApproval,
                 choices: [.manual, .smart, .never],
-                note: "Saved rules and individual chat overrides still apply. Connecting an account can require separate permission."
+                note:
+                    "Saved rules and individual chat overrides still apply. Connecting an account can require separate permission."
             ) { await list.profileApproval($0) }
             .id(list.profile)
         }
@@ -125,8 +126,10 @@ import SwiftUI
 
         var warning: LocalizedStringKey {
             switch self {
-            case .smart: "Hermes may send risky commands to a model and let it approve them for any chat on this profile."
-            case .bypass: "This chat could change or delete files without asking you. Use Ask as usual to follow the profile again."
+            case .smart:
+                "Hermes may send risky commands to a model and let it approve them for any chat on this profile."
+            case .bypass:
+                "This chat could change or delete files without asking you. Use Ask as usual to follow the profile again."
             default: "Every chat on this profile could change or delete files without asking you."
             }
         }

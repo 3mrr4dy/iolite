@@ -23,7 +23,11 @@ public struct SettingsPicker<Value: Hashable, Options: View, Name: View>: View {
                 name
             }
         #else
-            Picker(selection: $selection) { options } label: { name }
+            Picker(selection: $selection) {
+                options
+            } label: {
+                name
+            }
         #endif
     }
 }

@@ -25,7 +25,11 @@ struct ThemedSlider: View {
     }
 
     private var system: some View {
-        Slider(value: $value, in: range, step: step) { Text(title) } onEditingChanged: { onEditingChanged($0) }
+        Slider(value: $value, in: range, step: step) {
+            Text(title)
+        } onEditingChanged: {
+            onEditingChanged($0)
+        }
     }
 }
 

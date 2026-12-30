@@ -349,7 +349,10 @@ struct MessageBox: View {
         #endif
     }
 
-    var body: some View {
+    // The body in four parts: as one expression it is too long for Swift 6.2 to type-check.
+
+    /// The box, its keyboard and its paste.
+    private var typingBox: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack.testFrame("messageBox") }
             #if os(macOS)
@@ -459,6 +462,11 @@ struct MessageBox: View {
                     withAnimation(.smooth(duration: 0.25)) { open = true }
                 }
             #endif
+    }
+
+    /// The box through a take: dictation, its bar and its words.
+    private var listeningBox: some View {
+        typingBox
             .onDisappear {
                 talking = false
                 pendingTake = DictationBar.Pending()
@@ -551,6 +559,11 @@ struct MessageBox: View {
             .onChange(of: transcribing) { _, transcribing in
                 if transcribing { AccessibilityNotification.Announcement(String(localized: "Transcribing")).post() }
             }
+    }
+
+    /// The box as you switch chats, and its menus.
+    private var conversationBox: some View {
+        listeningBox
             // The next conversation gets its own text, and none of what was open over the last one.
             .onChange(of: conversation) {
                 talking = false
@@ -594,6 +607,10 @@ struct MessageBox: View {
                 self.unsent?.wrappedValue = nil
                 focused = true
             }
+    }
+
+    var body: some View {
+        conversationBox
             // Replying, or adding words you selected, is for typing on: also a message already
             // quoted, which adds no chip (`QuoteAsk`).
             .onChange(of: quotes?.wrappedValue.count ?? 0) { old, new in

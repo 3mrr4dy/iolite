@@ -160,8 +160,10 @@
         @Environment(\.accessibilityReduceMotion) private var reduce
         var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: symbol).scaledFont(size: 14).foregroundStyle(isProblem ? Theme.danger : Theme.secondaryInk)
-                    .accessibilityHidden(true)
+                Image(systemName: symbol).scaledFont(size: 14).foregroundStyle(
+                    isProblem ? Theme.danger : Theme.secondaryInk
+                )
+                .accessibilityHidden(true)
                 text.desktopType(.body).naturalTextDirection().textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)

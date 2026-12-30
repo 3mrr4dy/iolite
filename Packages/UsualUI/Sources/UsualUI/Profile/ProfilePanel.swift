@@ -536,7 +536,9 @@ struct ProfileFailure: View {
 
     var body: some View {
         #if os(macOS)
-            DesktopState(symbol: "arrow.clockwise", title: Text("Couldn’t load this page"), detail: Text(verbatim: message)) {
+            DesktopState(
+                symbol: "arrow.clockwise", title: Text("Couldn’t load this page"), detail: Text(verbatim: message)
+            ) {
                 Task { await retry() }
             }
         #else

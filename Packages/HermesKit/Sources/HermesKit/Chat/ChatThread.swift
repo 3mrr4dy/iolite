@@ -903,7 +903,8 @@ public final class ChatThread {
         // A queued message taken back sends one too, with no status: no turn ended.
         if event.type == "message.complete", event.payload["status"] != nil || event.payload["outcome"] != "cancelled" {
             widgetTurnRunning = false
-            let confirmed = wasRunning && stoppingTurn != turnsEnded && !forABot
+            let confirmed =
+                wasRunning && stoppingTurn != turnsEnded && !forABot
                 && event.payload["status"] == "complete" && event.payload["outcome"] != "cancelled"
                 && state.failure == nil && !state.isRunning
             turnsEnded += 1
@@ -1354,7 +1355,9 @@ public final class ChatThread {
                 try await Task.sleep(for: .seconds(12))
                 guard stoppingTurn == ending, turnsEnded == ending, self.sessionID == sessionID else { return }
                 stoppingTurn = nil
-                if state.isRunning { stopFailure = String(localized: "Hermes hasn’t confirmed that the reply stopped.") }
+                if state.isRunning {
+                    stopFailure = String(localized: "Hermes hasn’t confirmed that the reply stopped.")
+                }
             } catch {
                 // Still running: the bar over the message box says so, with Retry.
                 guard stoppingTurn == ending, turnsEnded == ending, self.sessionID == sessionID else { return }

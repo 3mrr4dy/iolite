@@ -117,7 +117,8 @@ public struct BranchContext: Equatable, Sendable {
             text
             .replacing(
                 pattern: #"-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|\z)"#,
-                with: hidden)
+                with: hidden
+            )
             .replacing(pattern: #"(?i)\b([a-z][a-z\d+.-]*://)[^\s/@]+@"#, with: "$1\(hidden)@")
             .replacing(pattern: #"(?i)\b(bearer|basic)\s+[\w.~+/=-]{8,}"#, with: "$1 \(hidden)")
             .replacing(pattern: #"\beyJ[\w-]+\.[\w-]+\.[\w-]*"#, with: hidden)

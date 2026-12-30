@@ -273,7 +273,7 @@
                     Text(verbatim: UnreadMarks.shown(count))
                         .scaledFont(size: 10, weight: .semibold)
                         .monospacedDigit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.newPillInk)
                         .zoomedPadding(.horizontal, 4)
                         .zoomedFrame(minWidth: 15, minHeight: 15)
                         .background(Capsule().fill(Theme.newPill))

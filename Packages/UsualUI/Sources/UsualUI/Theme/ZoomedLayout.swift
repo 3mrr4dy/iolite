@@ -1,3 +1,5 @@
+import SwiftUI
+
 #if os(macOS)
     import SwiftUI
 
@@ -138,8 +140,6 @@
         }
     }
 #endif
-
-import SwiftUI
 
 extension View {
     /// Padding by a constant at the default size, grown by the Mac's zoom. iPhone keeps it.

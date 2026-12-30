@@ -152,7 +152,9 @@
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .center
             paragraph.baseWritingDirection = .leftToRight
-            attributedTitle = NSAttributedString(string: title, attributes: [
+            attributedTitle = NSAttributedString(
+                string: title,
+                attributes: [
                     .paragraphStyle: paragraph, .font: NSFont.systemFont(ofSize: 13, weight: .medium),
                     .foregroundColor: recording ? NSColor.secondaryLabelColor : NSColor.labelColor,
                 ])

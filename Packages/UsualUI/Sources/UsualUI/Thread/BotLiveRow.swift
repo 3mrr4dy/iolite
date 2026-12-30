@@ -35,7 +35,8 @@
                 .padding(.trailing, 14)
                 .zoomedFrame(minHeight: 38)
                 .background {
-                    BotBubble(shape: BotBubble.corners(isMine: false, joinsAbove: joinsAbove, joinsBelow: false, zoom: zoom))
+                    BotBubble(
+                        shape: BotBubble.corners(isMine: false, joinsAbove: joinsAbove, joinsBelow: false, zoom: zoom))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: "\(contact.name), \(progress.text)"))

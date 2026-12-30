@@ -465,11 +465,13 @@ struct ThreadPane: View {
                 editing = nil
                 Task { await thread.undo() }
             },
-            markUnread: thread.isWorkspaceSession ? nil : readMarking.map { marking in { marking.markUnread(contact, $0) } },
+            markUnread: thread.isWorkspaceSession
+                ? nil : readMarking.map { marking in { marking.markUnread(contact, $0) } },
             pins: MessagePins.kept(in: drafts, chat: contact.id) {
                 $0.isYours ? String(localized: "You") : contact.name
             },
-            copyLink: thread.isWorkspaceSession ? nil : linking.map { linking in { linking.copy(contact.id, message: $0) } })
+            copyLink: thread.isWorkspaceSession
+                ? nil : linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
     /// What a running reply is doing, for the line under the name in iPhone's pill. On the Mac the
@@ -976,8 +978,7 @@ struct NamePill: View {
                     case nil:
                         // On iPhone the line is always there for a Bot, so its name doesn't move as a
                         // reply starts or ends. The Mac's name stands alone at rest.
-                        if metrics.onPhone, let idle = title == nil ? Self.idleWords(contact.kind) : contact.name
-                        {
+                        if metrics.onPhone, let idle = title == nil ? Self.idleWords(contact.kind) : contact.name {
                             IdleNameLine(
                                 words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
                         }

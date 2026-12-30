@@ -569,9 +569,10 @@ struct TranscriptView: View, @MainActor Equatable {
             ApprovalCard(
                 approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id,
                 settings: approvalControls.map { controls in { controls.showsAllowed = true } },
-                declineAndStop: thread.state.isRunning ? {
-                    if thread.answer(approval, with: .deny) != nil { thread.stop() }
-                } : nil
+                declineAndStop: thread.state.isRunning
+                    ? {
+                        if thread.answer(approval, with: .deny) != nil { thread.stop() }
+                    } : nil
             ) { thread.answer(approval, with: $0) }
             .transition(.settle)
             #if os(macOS)
@@ -934,7 +935,8 @@ struct UserBubbleContent: View {
     /// Your message's dates, places, numbers and paths (`MessageRow`).
     @Environment(\.detectedText) private var detectedText
     #if os(iOS)
-        private var foundWords = FoundWords()
+        // Not private: before Swift 6.4 that makes the memberwise initializer private too.
+        var foundWords = FoundWords()
     #endif
 
     var body: some View {

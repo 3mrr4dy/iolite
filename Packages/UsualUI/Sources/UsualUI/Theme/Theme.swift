@@ -249,19 +249,20 @@ public enum Theme {
     #else
         static let updateDot = Color(light: 0xE09B00, dark: 0xF5C36B)
     #endif
-    /// The NEW line above unread replies, the one colour in a transcript of greys: blue on the Mac,
-    /// as in Grok, and the app's own on iPhone.
+    /// The NEW line above unread replies, the one colour in a transcript of greys: the app's own.
     #if os(macOS)
         static let newLine = DesktopTokens.newLine
     #else
         static let newLine = primary
     #endif
-    /// The pill counting new messages below, in the NEW line's colour: deep enough in dark mode
-    /// for white text at 4.5:1.
+    /// The pill counting new messages below, in the NEW line's colour, and its words: ink on the
+    /// Mac's lilac in dark mode, where white would be too faint.
     #if os(macOS)
         static let newPill = DesktopTokens.newPill
+        static let newPillInk = DesktopTokens.primaryForeground
     #else
         static let newPill = Color(hex: Brand.deep)
+        static let newPillInk = Color.white
     #endif
     #if os(macOS)
         public static let danger = DesktopTokens.danger

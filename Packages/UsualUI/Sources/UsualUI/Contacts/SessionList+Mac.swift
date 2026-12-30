@@ -222,7 +222,9 @@
 
         var body: some View {
             HStack(spacing: 0) {
-                if let showsSessions { SidebarModeSwitch(showsSessions: showsSessions, compact: fit.isTight, scale: fit.scale) }
+                if let showsSessions {
+                    SidebarModeSwitch(showsSessions: showsSessions, compact: fit.isTight, scale: fit.scale)
+                }
                 Spacer(minLength: 0)
                 actions
                     .labelStyle(.iconOnly)
@@ -373,9 +375,10 @@
                 self = .older
                 return
             }
-            let days = calendar.dateComponents(
-                [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)
-            ).day ?? 0
+            let days =
+                calendar.dateComponents(
+                    [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)
+                ).day ?? 0
             self = days <= 0 ? .today : days == 1 ? .yesterday : days <= 7 ? .week : days <= 30 ? .month : .older
         }
 

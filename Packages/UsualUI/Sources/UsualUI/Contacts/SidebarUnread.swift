@@ -53,7 +53,7 @@ struct UnreadPill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.clickable)
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.newPillInk)
         .background(Theme.newPill, in: Capsule())
         .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
         .accessibilityLabel(spoken)

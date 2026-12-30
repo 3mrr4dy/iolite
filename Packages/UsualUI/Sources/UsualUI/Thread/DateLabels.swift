@@ -76,22 +76,22 @@ struct NewMessagesLine: View {
 
     var body: some View {
         label
-        .padding(.top, 8)
-        .background {
-            // Measured afresh for each load that leaves a line, even where it was before.
-            if let report {
-                Color.clear
-                    .id(report.generation)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .named(FoldReveal.space)).minY
-                    } action: {
-                        report.laidOut($0)
-                    }
+            .padding(.top, 8)
+            .background {
+                // Measured afresh for each load that leaves a line, even where it was before.
+                if let report {
+                    Color.clear
+                        .id(report.generation)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.frame(in: .named(FoldReveal.space)).minY
+                        } action: {
+                            report.laidOut($0)
+                        }
+                }
             }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("New messages"))
-        .accessibilityAddTraits(.isHeader)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("New messages"))
+            .accessibilityAddTraits(.isHeader)
     }
 
     #if os(macOS)

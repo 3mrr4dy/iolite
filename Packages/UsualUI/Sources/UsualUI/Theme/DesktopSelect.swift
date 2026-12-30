@@ -1,3 +1,5 @@
+import SwiftUI
+
 #if os(macOS)
     import SwiftUI
 
@@ -50,7 +52,11 @@
                 DesktopSelectList(selection: $selection, options: options, width: width) { isOpen = false }
             }
             .accessibilityRepresentation {
-                Picker(selection: $selection) { options } label: { name }.pickerStyle(.menu)
+                Picker(selection: $selection) {
+                    options
+                } label: {
+                    name
+                }.pickerStyle(.menu)
             }
         }
 
@@ -97,13 +103,16 @@
                 Group {
                     if all.count > Self.shown {
                         ScrollViewReader { scroller in
-                            ScrollView { LazyVStack(spacing: 0) { rows(all) }.zoomedPadding(.all, DesktopFloat.padding) }
-                                .thinScroller()
-                                .frame(
-                                    width: max(width, Theme.zoomed(280, for: zoom)),
-                                    height: Theme.zoomed((CGFloat(Self.shown) + 0.5) * 34, for: zoom))
-                                .onAppear { scroller.scrollTo(selection, anchor: .center) }
-                                .onChange(of: highlighted) { if let highlighted { scroller.scrollTo(highlighted) } }
+                            ScrollView {
+                                LazyVStack(spacing: 0) { rows(all) }.zoomedPadding(.all, DesktopFloat.padding)
+                            }
+                            .thinScroller()
+                            .frame(
+                                width: max(width, Theme.zoomed(280, for: zoom)),
+                                height: Theme.zoomed((CGFloat(Self.shown) + 0.5) * 34, for: zoom)
+                            )
+                            .onAppear { scroller.scrollTo(selection, anchor: .center) }
+                            .onChange(of: highlighted) { if let highlighted { scroller.scrollTo(highlighted) } }
                         }
                     } else {
                         VStack(spacing: 0) { rows(all) }
@@ -256,8 +265,6 @@
         }
     }
 #endif
-
-import SwiftUI
 
 extension View {
     /// An option that shows but can't be chosen now.

@@ -198,7 +198,7 @@ enum MathText {
     /// the words between the formulas (`words(paragraph:)`) with `style` on each `<mark>`.
     static func html(paragraph markdown: String, find: (query: String, style: String)? = nil) -> String {
         let (parsed, spans) = parsed(paragraph: markdown)
-        let marks = find.map { marks(of: $0.query, in: parsed) } ?? []
+        let marks = find.map { Self.marks(of: $0.query, in: parsed) } ?? []
         let open = find.map { "<mark style=\"\(escaped($0.style))\">" } ?? ""
         var html = ""
         var offset = 0

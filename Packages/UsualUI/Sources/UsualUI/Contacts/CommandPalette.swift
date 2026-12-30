@@ -221,7 +221,9 @@
             }
             let matchingActions = actions.filter { action in
                 term.isEmpty || action.title.localizedCaseInsensitiveContains(term)
-                    || WorkspacePage.allCases.contains { action.id == "workspace-" + $0.id && $0.keywords.localizedCaseInsensitiveContains(term) }
+                    || WorkspacePage.allCases.contains {
+                        action.id == "workspace-" + $0.id && $0.keywords.localizedCaseInsensitiveContains(term)
+                    }
             }
             // After the few actions, so a long list of messages doesn't push them out of sight.
             return chats + matchingActions + messages
@@ -276,8 +278,11 @@
                     id: "settings", title: String(localized: "Settings"), detail: "", look: .icon("gearshape"),
                     run: settings))
             for page in WorkspacePage.allCases {
-                list.append(Entry(id: "workspace-" + page.id, title: page.title, detail: String(localized: "Workspace"),
-                    look: .icon(page.icon)) { DesktopWorkspace.shared.show(page, using: openWindow) })
+                list.append(
+                    Entry(
+                        id: "workspace-" + page.id, title: page.title, detail: String(localized: "Workspace"),
+                        look: .icon(page.icon)
+                    ) { DesktopWorkspace.shared.show(page, using: openWindow) })
             }
             list.append(theme("system", String(localized: "Theme: System"), icon: "circle.lefthalf.filled"))
             list.append(theme("light", String(localized: "Theme: Light"), icon: "sun.max"))

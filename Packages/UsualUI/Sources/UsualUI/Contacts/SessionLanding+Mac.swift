@@ -268,17 +268,18 @@
         }
 
         private func entries(_ bots: [Contact], chosen: String) -> [DesktopMenuEntry] {
-            (hold.map { [.note($0)] } ?? []) + bots.map { bot in
-                let isChosen = Self.profile(bot) == chosen
-                // Each Bot keeps its own unsent words and files.
-                let waits = !isChosen && model.hasNewSessionDraft(with: bot)
-                return .action(
-                    bot.name, detail: waits ? String(localized: "Draft") : nil, isChecked: isChosen,
-                    isDisabled: hold != nil && !isChosen
-                ) {
-                    if !isChosen { model.chooseSessionBot(bot) }
+            (hold.map { [.note($0)] } ?? [])
+                + bots.map { bot in
+                    let isChosen = Self.profile(bot) == chosen
+                    // Each Bot keeps its own unsent words and files.
+                    let waits = !isChosen && model.hasNewSessionDraft(with: bot)
+                    return .action(
+                        bot.name, detail: waits ? String(localized: "Draft") : nil, isChecked: isChosen,
+                        isDisabled: hold != nil && !isChosen
+                    ) {
+                        if !isChosen { model.chooseSessionBot(bot) }
+                    }
                 }
-            }
         }
 
         private static func profile(_ bot: Contact) -> String { bot.details?.profile ?? bot.id }

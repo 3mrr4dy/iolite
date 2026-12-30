@@ -87,7 +87,7 @@ public struct MemoryPage: Sendable {
 
     private func encode(_ value: String) throws -> String {
         guard !value.isEmpty, value != ".", value != "..",
-              let escaped = value.addingPercentEncoding(withAllowedCharacters: .urlUnreservedCharacters)
+            let escaped = value.addingPercentEncoding(withAllowedCharacters: .urlUnreservedCharacters)
         else { throw GatewayError.invalidResponse }
         return escaped
     }
@@ -122,7 +122,8 @@ public struct MemoryPage: Sendable {
         let item = try await auth.json(Detail.self, path: url)
         try check()
         guard item.kind == "memory", let text = item.content,
-            text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(entry.text.trimmingCharacters(in: .whitespacesAndNewlines))
+            text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix(
+                entry.text.trimmingCharacters(in: .whitespacesAndNewlines))
         else { throw Problem.changed }
         return text
     }
@@ -131,9 +132,11 @@ public struct MemoryPage: Sendable {
         if let replacement, !BotMemory.valid(replacement) { throw Problem.invalid }
         guard try await read(entry) == seen else { throw Problem.changed }
         try check()
-        let reply = try await auth.json(Reply.self, path: path("/api/learning/node"),
+        let reply = try await auth.json(
+            Reply.self, path: path("/api/learning/node"),
             method: replacement == nil ? "DELETE" : "PUT",
-            body: Edit(id: entry.id, profile: profile, content: replacement?.trimmingCharacters(in: .whitespacesAndNewlines)))
+            body: Edit(
+                id: entry.id, profile: profile, content: replacement?.trimmingCharacters(in: .whitespacesAndNewlines)))
         try check()
         if reply.ok == false { throw Problem.refused }
     }
@@ -156,7 +159,9 @@ extension AppModel {
         let profile = contact.details?.profile ?? contact.id
         return MemoryAccess(profile: profile, auth: auth) { [weak self, weak auth] in
             guard let self, let auth, self.auth === auth, link.isOnline else { return false }
-            return contacts.contains { $0.kind == .agent && $0.id == contact.id && ($0.details?.profile ?? $0.id) == profile }
+            return contacts.contains {
+                $0.kind == .agent && $0.id == contact.id && ($0.details?.profile ?? $0.id) == profile
+            }
         }
     }
 }

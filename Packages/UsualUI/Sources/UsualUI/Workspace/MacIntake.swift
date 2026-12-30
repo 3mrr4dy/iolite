@@ -15,8 +15,10 @@
             NSApp.servicesProvider = self
         }
 
-        @objc public func addToUsualBot(_ board: NSPasteboard, userData: String?,
-            error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        @objc public func addToUsualBot(
+            _ board: NSPasteboard, userData: String?,
+            error: AutoreleasingUnsafeMutablePointer<NSString?>
+        ) {
             guard let model, let open, model.activeGateway != nil, model.isSignedIn, !model.lock.isLocked else {
                 error.pointee = "Open and unlock Usual Bot, then try again."
                 return
@@ -50,10 +52,14 @@
         @discardableResult func read(_ board: NSPasteboard) -> Bool {
             guard !busy else { issue = "Wait for your files to finish loading."; return false }
             if board.types?.contains(.fileURL) == true {
-                let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+                let urls =
+                    board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+                    ?? []
                 return add(urls)
             }
-            if let string = board.string(forType: .string), !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let string = board.string(forType: .string),
+                !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
                 let combined = text.isEmpty ? string : text + "\n\n" + string
                 guard combined.utf8.count <= Self.maxBytes else { issue = "Choose a shorter selection."; return false }
                 text = combined
@@ -115,7 +121,9 @@
                 guard url.isFileURL else { throw FileProblem.unsupported }
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey, .fileSizeKey])
+                let values = try url.resourceValues(forKeys: [
+                    .isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey, .fileSizeKey,
+                ])
                 guard values.isRegularFile == true, values.isSymbolicLink != true, values.isAliasFile != true
                 else { throw FileProblem.unsupported }
                 guard let count = values.fileSize, count <= bytes else { throw FileProblem.tooLarge }
@@ -141,8 +149,10 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 15) {
                 Text("From My Mac").desktopType(.title)
-                Text("Bring a selection, screenshot or file into a conversation. Nothing is sent until you press Send in the chat.")
-                    .desktopType(.body).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Bring a selection, screenshot or file into a conversation. Nothing is sent until you press Send in the chat."
+                )
+                .desktopType(.body).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button("Choose Files", systemImage: "folder") { pick() }
                     Button("Paste", systemImage: "doc.on.clipboard") { intake.read(.general) }
@@ -167,26 +177,38 @@
                                 Image(systemName: file.kind == .image ? "photo" : "doc")
                                 Text(verbatim: file.name).lineLimit(1).truncationMode(.middle)
                                 Spacer()
-                                Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(file.data.count), countStyle: .file))
-                                    .desktopType(.caption)
-                                Button("Remove \(file.name)", systemImage: "xmark") { intake.files.removeAll { $0.id == file.id } }
-                                    .labelStyle(.iconOnly).buttonStyle(DesktopIconButtonStyle(side: 25))
+                                Text(
+                                    verbatim: ByteCountFormatter.string(
+                                        fromByteCount: Int64(file.data.count), countStyle: .file)
+                                )
+                                .desktopType(.caption)
+                                Button("Remove \(file.name)", systemImage: "xmark") {
+                                    intake.files.removeAll { $0.id == file.id }
+                                }
+                                .labelStyle(.iconOnly).buttonStyle(DesktopIconButtonStyle(side: 25))
                             }
                         }
                         if let issue = intake.issue { DesktopNotice(text: Text(verbatim: issue)) }
-                        Text("In Finder or another app, select files or text and choose Services → Add to Usual Bot Draft.")
-                            .desktopType(.caption).foregroundStyle(Theme.secondaryInk)
+                        Text(
+                            "In Finder or another app, select files or text and choose Services → Add to Usual Bot Draft."
+                        )
+                        .desktopType(.caption).foregroundStyle(Theme.secondaryInk)
                     }.padding(2).frame(maxWidth: .infinity, alignment: .leading)
                 }.thinScroller()
                 Divider()
                 HStack {
                     destination
                     Spacer()
-                    Button("Clear") { intake.clear(); screen.clear() }.buttonStyle(DesktopPillStyle())
+                    Button("Clear") {
+                        intake.clear(); screen.clear()
+                    }.buttonStyle(DesktopPillStyle())
                     Button("Add to Draft") { insert() }
                         .buttonStyle(DesktopFilledButtonStyle(tone: .primary))
-                        .disabled(target.isEmpty || intake.busy || screen.status == .grabbing
-                            || (intake.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && intake.files.isEmpty && screen.clips.isEmpty))
+                        .disabled(
+                            target.isEmpty || intake.busy || screen.status == .grabbing
+                                || (intake.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                    && intake.files.isEmpty && screen.clips.isEmpty)
+                        )
                 }
             }
             .padding(24)
@@ -218,13 +240,18 @@
             panel.canChooseDirectories = false
             panel.allowsMultipleSelection = true
             panel.resolvesAliases = false
-            if panel.runModal() == .OK, model.activeGateway?.id == gateway, model.isSignedIn, !model.lock.isLocked { intake.add(panel.urls) }
+            if panel.runModal() == .OK, model.activeGateway?.id == gateway, model.isSignedIn, !model.lock.isLocked {
+                intake.add(panel.urls)
+            }
         }
 
         private func insert() {
             let content = ScreenContext.message(intake.text, clips: screen.clips)
             guard content.text.utf8.count <= MacIntake.maxBytes else { intake.issue = "Shorten your note."; return }
-            guard model.addMacDraft(text: content.text, files: intake.files + content.pictures, to: target, gateway: gateway) else {
+            guard
+                model.addMacDraft(
+                    text: content.text, files: intake.files + content.pictures, to: target, gateway: gateway)
+            else {
                 intake.issue = "Check your destination and file sizes. You can add up to eight files, 50 MB in total."
                 return
             }

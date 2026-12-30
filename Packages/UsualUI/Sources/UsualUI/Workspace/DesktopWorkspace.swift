@@ -74,9 +74,11 @@
                             .id(gateway)
                     }
                 } else {
-                    DesktopState(symbol: "lock", title: Text("Open Usual Bot"),
-                        detail: Text("Unlock the app and connect to a gateway to use this workspace."))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    DesktopState(
+                        symbol: "lock", title: Text("Open Usual Bot"),
+                        detail: Text("Unlock the app and connect to a gateway to use this workspace.")
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .frame(minWidth: 810, minHeight: 540)
@@ -113,7 +115,9 @@
             case .memory: MemoryBrowser(model: model)
             case .history: BotHistoryPage(model: model, showMain: showMain)
             case .activity: WorkspaceActivity(model: model, showMain: showMain)
-            case .mac: MacIntakeView(model: model, gateway: gateway, intake: workspace.intake, screen: screen, showMain: showMain)
+            case .mac:
+                MacIntakeView(
+                    model: model, gateway: gateway, intake: workspace.intake, screen: screen, showMain: showMain)
             }
         }
     }
@@ -132,7 +136,9 @@
                 HStack {
                     Text("Activity").desktopType(.title)
                     Spacer()
-                    Button("Inbox", systemImage: "tray") { model.requestedInbox = true; showMain() }
+                    Button("Inbox", systemImage: "tray") {
+                        model.requestedInbox = true; showMain()
+                    }
                     Button("Routines", systemImage: "clock") { openWindow(id: RoutinesWindow.id) }
                 }.buttonStyle(DesktopPillStyle(tone: .soft))
                 ScrollView {
@@ -140,7 +146,9 @@
                         if !waiting.isEmpty {
                             Text("Needs your attention").desktopType(.heading)
                             ForEach(waiting) { item in
-                                WaitingRow(row: item) { id in model.requestedContactID = id; showMain() }
+                                WaitingRow(row: item) { id in
+                                    model.requestedContactID = id; showMain()
+                                }
                             }
                         }
                         if !bots.isEmpty || !sessions.isEmpty {
@@ -177,7 +185,9 @@
         @State private var loading = false
 
         @ViewBuilder private func schedule(_ groups: [RoutineGroup]) -> some View {
-            let pending = groups.contains { if case .failed = $0.list.phase { return true }; return false }
+            let pending = groups.contains {
+                if case .failed = $0.list.phase { return true }; return false
+            }
             let rows = groups.flatMap { group in
                 group.ordered.filter { $0.isRunningNow || ($0.isOn && !$0.isFinished && $0.nextRun != nil) }
                     .map { Scheduled(bot: group.contact, job: $0) }
@@ -198,7 +208,9 @@
                 }
             }
             ForEach(rows.prefix(10)) { item in
-                Button { openWindow(id: RoutinesWindow.id) } label: {
+                Button {
+                    openWindow(id: RoutinesWindow.id)
+                } label: {
                     HStack(spacing: 12) {
                         AgentAvatar(contact: item.bot, size: 30, showsStatus: false)
                         VStack(alignment: .leading, spacing: 3) {
@@ -227,7 +239,9 @@
         }
 
         private func row(_ name: String, _ kind: LocalizedStringKey, _ id: Contact.ID) -> some View {
-            Button { model.requestedContactID = id; showMain() } label: {
+            Button {
+                model.requestedContactID = id; showMain()
+            } label: {
                 HStack(spacing: 12) {
                     ProgressView().controlSize(.small)
                     Text(verbatim: name).lineLimit(1).naturalTextDirection()

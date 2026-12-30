@@ -124,7 +124,9 @@ struct TimeField: View {
             } label: {
                 HStack(spacing: 10) {
                     Circle()
-                        .strokeBorder(isOn ? DesktopFormControls.switchOn : Theme.secondaryInk.opacity(0.6), lineWidth: 1)
+                        .strokeBorder(
+                            isOn ? DesktopFormControls.switchOn : Theme.secondaryInk.opacity(0.6), lineWidth: 1
+                        )
                         .overlay {
                             if isOn { Circle().fill(DesktopFormControls.switchOn).padding(4) }
                         }

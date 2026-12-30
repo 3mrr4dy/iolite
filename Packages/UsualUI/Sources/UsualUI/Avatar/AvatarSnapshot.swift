@@ -68,9 +68,9 @@ public enum AvatarSnapshot {
             .environment(\.colorScheme, dark ? .dark : .light)
             // At actual size, whatever the Mac's zoom or the text size.
             .environment(\.dynamicTypeSize, .large)
-        #if os(macOS)
-            .environment(\.drawsStillGlyphs, true)
-        #endif
+            #if os(macOS)
+                .environment(\.drawsStillGlyphs, true)
+            #endif
         let renderer = ImageRenderer(content: view)
         renderer.scale = 3
         guard let image = renderer.cgImage else { return nil }

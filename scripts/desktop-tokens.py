@@ -16,7 +16,15 @@ def match(pattern, text):
     return found.group(1)
 
 
-def color(value):
+def color(value, scope):
+    value = re.sub(r"var\(--([\w-]+)\)", lambda m: scope[m[1]], value)
+    if "var(" in value:
+        return color(value, scope)
+    mix = re.fullmatch(r"color-mix\(in srgb, (#[\da-fA-F]{6}) (\d+)%, (#[\da-fA-F]{6})\)", value)
+    if mix:
+        share = int(mix[2]) / 100
+        a, b = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (mix[1], mix[3]))
+        value = "#" + "".join(f"{round(x * share + y * (1 - share)):02x}" for x, y in zip(a, b))
     if re.fullmatch(r"#[\da-fA-F]{6}", value):
         return "0x" + value[1:].upper(), "1"
     rgba = re.fullmatch(r"rgb\((\d+) (\d+) (\d+) / ([0-9.]+)\)", value)
@@ -52,8 +60,8 @@ def render():
                  "user-bubble-ink needs-you-fill needs-you-ink new-line new-pill danger "
                  "online update-dot found-fill found-border segment field input switch-on switch-off "
                  "primary primary-foreground danger-fill scrim").split():
-        a, alpha = color(light[name])
-        b, beta = color(dark[name])
+        a, alpha = color(light[name], light)
+        b, beta = color(dark[name], dark)
         opacity = "" if alpha == beta == "1" else f", lightOpacity: {alpha}, darkOpacity: {beta}"
         key = "bubbleEdge" if name == "bubble-stroke" else camel(name)
         add(f"{key} = Color(light: {a}, dark: {b}{opacity})")
@@ -81,8 +89,8 @@ def render():
     for scope, source in (("popover", overlay), ("dialog", dialog)):
         for name in ("floating", "surface", "bubble", "selection", "border", "ui-edge"):
             key = scope + ("Edge" if name == "ui-edge" else name.title())
-            a, op = color((base if name == "ui-edge" else light)[name])
-            b, dp = color(source[name])
+            a, op = color((base if name == "ui-edge" else light)[name], light)
+            b, dp = color(source[name], dark)
             extra = "" if op == dp == "1" else f", lightOpacity: {op}, darkOpacity: {dp}"
             add(f"{key} = Color(light: {a}, dark: {b}{extra})")
     for name in ("pop", "dialog"):

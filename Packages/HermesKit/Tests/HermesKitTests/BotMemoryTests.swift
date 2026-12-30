@@ -10,7 +10,8 @@ struct BotMemoryTests {
             accessToken: "test", refreshToken: "test", expiresAt: .now.addingTimeInterval(3600),
             provider: "test", userID: "test")
         return MemoryAccess(
-            profile: "team+one", auth: AuthSession(
+            profile: "team+one",
+            auth: AuthSession(
                 gateway: testGateway, tokens: tokens, store: MemoryTokenStore(), http: transport),
             active: active)
     }
@@ -19,7 +20,9 @@ struct BotMemoryTests {
         let http = ScriptedHTTP { request in
             switch request.url?.path {
             case "/api/learning/graph":
-                return (200, #"{"nodes":[{"kind":"memory","id":"a"}],"memory":[{"source":"user","body":"تجديد الموقع"}]}"#)
+                return (
+                    200, #"{"nodes":[{"kind":"memory","id":"a"}],"memory":[{"source":"user","body":"تجديد الموقع"}]}"#
+                )
             case "/api/memory/pending": return (404, "{}")
             default: return (200, #"{"active":"local"}"#)
             }
@@ -37,8 +40,7 @@ struct BotMemoryTests {
         let memory = access(http)
         let item = BotMemory(id: "note", text: "old words", aboutUser: true)
         var refused = false
-        do { try await memory.save(item, seen: "old words", replacement: "new words") }
-        catch { refused = true }
+        do { try await memory.save(item, seen: "old words", replacement: "new words") } catch { refused = true }
         #expect(refused)
         #expect(http.requests.map(\.httpMethod) == ["GET"])
         #expect(!BotMemory.valid("abc\n  §\ndef"))

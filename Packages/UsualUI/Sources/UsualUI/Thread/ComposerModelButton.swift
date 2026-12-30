@@ -42,11 +42,13 @@
             .disabled(unavailable != nil)
             .onHover { isHovered = $0 }
             .modelListPopover(
-                isPresented: $isOpen, thread: thread, agentName: agentName, edge: .top, alignment: .trailing)
+                isPresented: $isOpen, thread: thread, agentName: agentName, edge: .top, alignment: .trailing
+            )
             .tip(unavailable ?? String(localized: "Model for this chat"), hint: false)
             .accessibilityLabel(Text("Model: \(name)"))
             .accessibilityHint(
-                unavailable.map { Text(verbatim: $0) } ?? Text("Shows the models you can switch this chat to"))
+                unavailable.map { Text(verbatim: $0) } ?? Text("Shows the models you can switch this chat to")
+            )
             .testFrame("model")
         }
     }

@@ -868,7 +868,9 @@ struct ContactsSplitView<Footer: View>: View {
             Group {
                 if let sessions {
                     TabView(selection: $sessionsSide) {
-                        Tab("Bots", systemImage: "bubble.left.and.bubble.right", value: false) { phoneBots.tint(Theme.ink) }
+                        Tab("Bots", systemImage: "bubble.left.and.bubble.right", value: false) {
+                            phoneBots.tint(Theme.ink)
+                        }
                         Tab("Sessions", systemImage: "square.stack", value: true) {
                             phoneSessions(sessions).tint(Theme.ink)
                         }
@@ -889,7 +891,11 @@ struct ContactsSplitView<Footer: View>: View {
             NavigationSplitView {
                 sidebar(compact: false)
                     .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
-                    .phoneInboxBar(search: $query, prompt: "Search") { footer(false) } new: { newButton }
+                    .phoneInboxBar(search: $query, prompt: "Search") {
+                        footer(false)
+                    } new: {
+                        newButton
+                    }
                     .navigationTitle("Bots")
                     .navigationBarTitleDisplayMode(.large)
                     .toolbar {
@@ -953,7 +959,9 @@ struct ContactsSplitView<Footer: View>: View {
             if showsSessions, let sessions {
                 SessionListView(
                     model: sessions, compact: compact, selection: picking,
-                    openTab: { id in sessionTabs.add(id); selection = id },
+                    openTab: { id in
+                        sessionTabs.add(id); selection = id
+                    },
                     showMessage: { show($0) })
             } else {
                 botList(compact: compact)
@@ -966,27 +974,28 @@ struct ContactsSplitView<Footer: View>: View {
     /// The list, or in the rail (`compact`) avatars only.
     private func sidebar(compact: Bool) -> some View {
         chatList(compact: compact)
-        #if os(macOS)
-            // The list scrolls under the window buttons and the toolbar, on the chat header's glass,
-            // and fades out over the footer.
-            .safeAreaBar(edge: .top, spacing: 0) {
-                // The wide list's is in the toolbar (`SidebarBar`).
-                if sessions != nil, compact {
-                    SidebarModeSwitch(
-                        showsSessions: $sessionsSide, compact: true, scale: SidebarBarFit.scale(at: dynamicTypeSize))
+            #if os(macOS)
+                // The list scrolls under the window buttons and the toolbar, on the chat header's glass,
+                // and fades out over the footer.
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    // The wide list's is in the toolbar (`SidebarBar`).
+                    if sessions != nil, compact {
+                        SidebarModeSwitch(
+                            showsSessions: $sessionsSide, compact: true, scale: SidebarBarFit.scale(at: dynamicTypeSize)
+                        )
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)
+                    }
                 }
-            }
-            .overlay(alignment: .top) { HeaderGlass(ground: Theme.window).frame(height: 0) }
-            .safeAreaBar(edge: .bottom, spacing: 0) { sidebarFooter(compact: compact) }
-            .scrollEdgeEffectStyle(.soft, for: .top)
-            .background(Theme.window)
-        #else
-            .safeAreaInset(edge: .bottom) {
-                if let update { UpdateBanner(update: update).padding(.horizontal, 16).padding(.bottom, 8) }
-            }
-        #endif
+                .overlay(alignment: .top) { HeaderGlass(ground: Theme.window).frame(height: 0) }
+                .safeAreaBar(edge: .bottom, spacing: 0) { sidebarFooter(compact: compact) }
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                .background(Theme.window)
+            #else
+                .safeAreaInset(edge: .bottom) {
+                    if let update { UpdateBanner(update: update).padding(.horizontal, 16).padding(.bottom, 8) }
+                }
+            #endif
     }
 
     private func botList(compact: Bool) -> some View {

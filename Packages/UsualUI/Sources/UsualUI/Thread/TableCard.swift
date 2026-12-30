@@ -308,7 +308,8 @@ struct TableCard: View {
         MarkdownTableView(
             table: shown, sort: sort, styled: styled,
             fit: tableFit,
-            inset: inset, gap: columnGap, cellPadding: cellPadding, onSort: { sort = TableSort.next(after: sort, column: $0) }
+            inset: inset, gap: columnGap, cellPadding: cellPadding,
+            onSort: { sort = TableSort.next(after: sort, column: $0) }
         )
         .padding(.top, top)
         .padding(.bottom, framed ? bottom : 0)

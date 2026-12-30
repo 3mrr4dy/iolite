@@ -248,7 +248,7 @@ struct InboxBadge: View {
             Text(count > 99 ? "99+" : "\(count)")
                 .scaledFont(size: 10, weight: .semibold)
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.newPillInk)
                 .padding(.horizontal, 4)
                 .zoomedFrame(minWidth: 15, minHeight: 15)
                 .background(Theme.newPill, in: Capsule())

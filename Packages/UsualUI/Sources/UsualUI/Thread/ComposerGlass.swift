@@ -59,7 +59,8 @@ struct ComposerGlass: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
             let main = contact?.accent ?? Theme.primary
-            content.buttonStyle(BareButtonStyle(inset: Self.inset, filled: !bare, fill: prominent ? fill ?? main : fill))
+            content.buttonStyle(
+                BareButtonStyle(inset: Self.inset, filled: !bare, fill: prominent ? fill ?? main : fill))
         #else
             if prominent {
                 content.buttonStyle(.clickable(.glassProminent)).tint(contact?.accent ?? Theme.primary)

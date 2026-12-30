@@ -300,7 +300,8 @@ extension AppModel {
     private static func newChatError(_ error: any Error) -> any Error {
         guard case GatewayError.http(let status, let message) = error else { return error }
         switch status {
-        case 404 where message?.lowercased().contains("not_found") == true
+        case 404
+        where message?.lowercased().contains("not_found") == true
             || message?.lowercased().contains("session not found") == true:
             return said(String(localized: "The gateway no longer has this chat. Reconnect, then try again."))
         case 400, 404, 405, 422: return said(newChatUnsupported)

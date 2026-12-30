@@ -187,7 +187,9 @@ public final class BotConnections: Identifiable {
 
     public func offers(matching query: String, keywords: (String) -> String = { _ in "" }) -> [AppOffer] {
         let words = Self.words(query)
-        return offers.filter { Self.holds("\($0.title) \(keywords($0.title)) \($0.summary ?? "") \($0.category ?? "")", words) }
+        return offers.filter {
+            Self.holds("\($0.title) \(keywords($0.title)) \($0.summary ?? "") \($0.category ?? "")", words)
+        }
     }
 
     public nonisolated static func groups(_ offers: [AppOffer]) -> [AppOfferGroup] { AppOfferGroup.groups(offers) }

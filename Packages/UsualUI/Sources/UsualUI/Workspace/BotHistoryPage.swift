@@ -52,7 +52,11 @@
                 }
             }
             .padding(22)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = $0
+            }
             .confirmationDialog(
                 "Start a new chat with \(ask?.bot.name ?? "")?", isPresented: $isAsking, titleVisibility: .visible,
                 presenting: ask
@@ -315,9 +319,9 @@
                                 } label: {
                                     if isReading { Text("Loading…") } else { Text("Load Older Messages") }
                                 }
-                                    .buttonStyle(DesktopPillStyle(tone: .soft))
-                                    .disabled(isReading)
-                                    .frame(maxWidth: .infinity)
+                                .buttonStyle(DesktopPillStyle(tone: .soft))
+                                .disabled(isReading)
+                                .frame(maxWidth: .infinity)
                             } else if transcript.isCut {
                                 Text("Older messages can’t be read from this gateway.").desktopType(.caption)
                                     .frame(maxWidth: .infinity)
@@ -422,14 +426,16 @@
                     }
                     Spacer(minLength: 8)
                     Button("Copy", systemImage: isCopied ? "checkmark" : "square.on.square", action: copy)
-                    .buttonStyle(DesktopIconButtonStyle(side: 26))
-                    .tip("Copy", hint: false)
-                    .opacity(isHovered || isCopied ? 1 : 0)
-                    .disabled(message.text.isEmpty)
+                        .buttonStyle(DesktopIconButtonStyle(side: 26))
+                        .tip("Copy", hint: false)
+                        .opacity(isHovered || isCopied ? 1 : 0)
+                        .disabled(message.text.isEmpty)
                 }
                 if !message.text.isEmpty { BotHistoryWords(text: message.text) }
                 ForEach(Array(message.files.enumerated()), id: \.offset) { _, file in
-                    Label { Text(verbatim: file).lineLimit(1).truncationMode(.middle) } icon: {
+                    Label {
+                        Text(verbatim: file).lineLimit(1).truncationMode(.middle)
+                    } icon: {
                         Image(systemName: "doc")
                     }
                     .desktopType(.detail)

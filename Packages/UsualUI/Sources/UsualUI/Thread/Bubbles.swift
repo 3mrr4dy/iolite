@@ -86,7 +86,8 @@ struct AgentBubble<Content: View>: View {
 
     @ViewBuilder private var fill: some View {
         if withBots {
-            BotBubble(shape: BotBubble.corners(
+            BotBubble(
+                shape: BotBubble.corners(
                     isMine: false, joinsAbove: joinsAbove, joinsBelow: joinsBelow, zoom: zoom))
         } else {
             UnevenRoundedRectangle(

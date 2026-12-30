@@ -9,7 +9,8 @@ struct CodeBlock: View {
     @Environment(\.messageTextSize) private var messageSize
     @State private var showsTree = false
     #if os(iOS)
-        private var foundWords = FoundWords()
+        // Not private: before Swift 6.4 that makes the memberwise initializer private too.
+        var foundWords = FoundWords()
     #endif
 
     var body: some View {

@@ -47,6 +47,8 @@ rows=[(tuple(map(int,runtime.split("iOS-")[1].split("-"))), device["udid"],devic
       for device in devices if device["name"].startswith("iPhone") and device.get("isAvailable")
       and int(runtime.split("iOS-")[1].split("-")[0]) >= 26]
 if not rows: raise SystemExit("No iPhone Simulator with iOS 26 or later installed")
+# The screenshots are reviewed at the size of an ordinary iPhone, not a folding one.
+rows=[row for row in rows if "Duo" not in row[2]] or rows
 version,udid,name=max(rows)
 print(name,version,file=sys.stderr)
 print(udid)')

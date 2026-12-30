@@ -8,7 +8,10 @@
                 (
                     "forge", "demo-release", "Plan the 1.0 release", 25,
                     [
-                        ("What's left before we can ship 1.0?", "Three things: the changelog, signing and one flaky test."),
+                        (
+                            "What's left before we can ship 1.0?",
+                            "Three things: the changelog, signing and one flaky test."
+                        ),
                         ("Which first?", "The flaky test. The other two take minutes once it's green."),
                     ]
                 ),

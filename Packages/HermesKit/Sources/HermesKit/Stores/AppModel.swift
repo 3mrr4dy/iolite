@@ -1269,7 +1269,9 @@ public final class AppModel {
     func saveCache(for gateway: GatewayAddress, later: Bool = false) {
         let built = Trace.begin("cache.save")
         let snapshot = OfflineCache.Snapshot(
-            contacts: contacts, threads: threads.filter { $0.value.phase == .ready && !$0.value.isWorkspaceSession }.mapValues(\.cacheEntry),
+            contacts: contacts,
+            threads: threads.filter { $0.value.phase == .ready && !$0.value.isWorkspaceSession }.mapValues(
+                \.cacheEntry),
             pictures: pictures.stored)
         guard snapshot != lastSaved else { return built.end(logging: false) }
         // On the main actor, every few seconds while something changes: worth seeing when it's slow.

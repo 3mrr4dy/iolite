@@ -174,7 +174,8 @@
                 .disabled(app.pausingUnavailable != nil)
                 .macTip(app.pausingUnavailable ?? "", hint: false)
                 .accessibilityLabel(
-                    isRetry ? Text("Try pausing \(contact.name) again") : Text("Resume \(contact.name)"))
+                    isRetry ? Text("Try pausing \(contact.name) again") : Text("Resume \(contact.name)")
+                )
                 .accessibilityHint(Text(verbatim: app.pausingUnavailable ?? ""))
             } else {
                 Button {

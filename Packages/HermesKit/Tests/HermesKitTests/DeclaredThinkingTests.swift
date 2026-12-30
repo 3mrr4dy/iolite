@@ -36,8 +36,9 @@ struct DeclaredThinkingTests {
 
     @Test func theMacsLadderHasNeitherNewLevel() throws {
         let go = try #require(ModelProvider(row: Self.row))
-        #expect(ReasoningLevel.allCases.map(\.rawValue)
-            == ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"])
+        #expect(
+            ReasoningLevel.allCases.map(\.rawValue)
+                == ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"])
         #expect(go.levels(for: "toggle") == ReasoningLevel.allCases)
         #expect(go.levels(for: "lasting") == [.high])
     }

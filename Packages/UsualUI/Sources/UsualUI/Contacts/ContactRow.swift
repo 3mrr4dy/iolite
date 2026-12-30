@@ -47,7 +47,8 @@ struct ContactRow: View {
                 let nameLine =
                     dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.lineGap))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.zoomed(8, for: dynamicTypeSize)))
+                    : AnyLayout(
+                        HStackLayout(alignment: .firstTextBaseline, spacing: Theme.zoomed(8, for: dynamicTypeSize)))
                 nameLine {
                     name
                     #if os(iOS)

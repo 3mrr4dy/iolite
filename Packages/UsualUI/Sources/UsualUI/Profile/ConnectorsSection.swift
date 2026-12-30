@@ -98,7 +98,9 @@ struct ServiceTile: View {
                 if let image = ServiceMarks.image(name, dark: scheme == .dark) {
                     Image(nsImage: image).resizable().scaledToFit()
                         .zoomedFrame(width: side * 0.55, height: side * 0.55)
-                } else { fallback }
+                } else {
+                    fallback
+                }
             #else
                 fallback
             #endif

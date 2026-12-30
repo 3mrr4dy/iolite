@@ -58,20 +58,22 @@ struct AllRoutinesView: View {
                         case .inbox:
                             if let count = shownInbox?.inbox.unreadCount, count > 0 {
                                 Text("Inbox (\(count))")
-                            } else { Text("Inbox") }
+                            } else {
+                                Text("Inbox")
+                            }
                         }
                     }
                 #else
-                Picker("Show", selection: $mode) {
-                    Text("List").tag(Mode.list)
-                    Text("Week").tag(Mode.week)
-                    if let inbox = shownInbox {
-                        let unread = inbox.inbox.unreadCount
-                        (unread > 0 ? Text("Inbox (\(unread))") : Text("Inbox")).tag(Mode.inbox)
+                    Picker("Show", selection: $mode) {
+                        Text("List").tag(Mode.list)
+                        Text("Week").tag(Mode.week)
+                        if let inbox = shownInbox {
+                            let unread = inbox.inbox.unreadCount
+                            (unread > 0 ? Text("Inbox (\(unread))") : Text("Inbox")).tag(Mode.inbox)
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                 #endif
                 if !isOnline {
                     Label(

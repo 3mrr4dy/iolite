@@ -449,8 +449,8 @@ device sees them.
 ## Build it yourself
 
 ```sh
-git clone https://github.com/3mrr4dy/usual-bot.git
-cd usual-bot
+git clone https://github.com/3mrr4dy/iolite.git
+cd iolite
 docker build -f Web/Dockerfile -t usual-bot-web .
 ```
 
