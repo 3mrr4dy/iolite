@@ -5,18 +5,19 @@ import Foundation
 public struct AnsweredApproval: Equatable, Sendable, Codable {
     /// What the card asked about. A plain value, so the transcript cache can keep it.
     public enum Subject: String, Equatable, Sendable, Codable {
-        case command, folder, site
+        case command, folder, site, app
 
         init(_ kind: ApprovalPrompt.Kind) {
             switch kind {
             case .command: self = .command
             case .folder: self = .folder
             case .site: self = .site
+            case .app: self = .app
             }
         }
     }
 
-    /// Shortened as the card showed it: a command, or a folder's path or a site's host.
+    /// Shortened as the card showed it: a command, or a folder's path, a site's host or an app's name.
     public let command: String
     public let choice: ApprovalPrompt.Choice
     /// Rooms only: the member that asked, by name as the room showed it then.
@@ -36,7 +37,7 @@ public struct AnsweredApproval: Equatable, Sendable, Codable {
     }
 
     /// The folded line: "Allowed 3 commands · Denied 1", or bare counts ("Allowed 3 · Denied 1")
-    /// once a folder or site is among them.
+    /// once a folder, site or app is among them.
     public static func summary(of answers: [AnsweredApproval]) -> String {
         let allowed = answers.filter { $0.choice != .deny }.count
         let denied = answers.count - allowed
@@ -62,12 +63,13 @@ public struct AnsweredApproval: Equatable, Sendable, Codable {
         return parts.joined(separator: " · ")
     }
 
-    /// A folder or site says which it is above its path or host; a command needs no label.
+    /// A folder, site or app says which it is above its path, host or name; a command needs no label.
     public var subjectLabel: String? {
         switch subject {
         case .command: nil
         case .folder: String(localized: "Folder")
         case .site: String(localized: "Site")
+        case .app: String(localized: "App to the front")
         }
     }
 
@@ -75,7 +77,8 @@ public struct AnsweredApproval: Equatable, Sendable, Codable {
     public var answer: String {
         switch choice {
         case .once: String(localized: "Allowed once")
-        case .session: String(localized: "Allowed in this chat")
+        case .session:
+            subject == .app ? String(localized: "Allowed for the task") : String(localized: "Allowed in this chat")
         case .always: String(localized: "Always allowed")
         case .deny: String(localized: "Denied")
         }

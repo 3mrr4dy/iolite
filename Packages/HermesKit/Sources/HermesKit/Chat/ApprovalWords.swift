@@ -17,22 +17,29 @@ extension ApprovalPrompt {
         case .command: String(localized: "Wants to run a command")
         case .folder: String(localized: "Wants to open a folder")
         case .site: String(localized: "Wants to reach a site")
+        case .app: String(localized: "Wants to bring an app to the front")
         }
     }
 
     /// A chat's notification for it: the command in the Advanced view, only what kind of request
     /// in the Simple one.
     public func waitingAsk(advanced: Bool) -> String {
-        advanced ? String(localized: "Wants to run “\(shortCommand)”") : plainAsk
+        guard advanced else { return plainAsk }
+        if case .app = kind { return String(localized: "Wants to bring “\(shortCommand)” to the front") }
+        return String(localized: "Wants to run “\(shortCommand)”")
     }
 
     /// A room's notification for it, which names the Bot asking.
     public func waitingAsk(by name: String, advanced: Bool) -> String {
+        if advanced, case .app = kind {
+            return String(localized: "\(name) wants to bring “\(shortCommand)” to the front")
+        }
         if advanced { return String(localized: "\(name) wants to run “\(shortCommand)”") }
         return switch kind {
         case .command: String(localized: "\(name) wants to run a command")
         case .folder: String(localized: "\(name) wants to open a folder")
         case .site: String(localized: "\(name) wants to reach a site")
+        case .app: String(localized: "\(name) wants to bring an app to the front")
         }
     }
 

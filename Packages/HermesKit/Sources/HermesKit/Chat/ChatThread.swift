@@ -1386,7 +1386,8 @@ public final class ChatThread {
         approvals.remove(at: index)
         state.addAnswered(
             AnsweredApproval(command: approval.shortCommand, choice: choice, subject: .init(approval.kind)))
-        if choice == .session, !allowedInChat.contains(approval.shortCommand) {
+        // An app's allows live on the Mac: for one task, or in its Mac Access settings.
+        if choice == .session, !approval.isApp, !allowedInChat.contains(approval.shortCommand) {
             allowedInChat.append(approval.shortCommand)
             hidesAllowedLine = false
         }
