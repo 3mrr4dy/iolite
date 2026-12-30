@@ -69,6 +69,24 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
+# Follows a process's memory until its screen is ready, and looks at what holds it once it swells.
+watch() {
+  local pid=$1 name=$2 ready=$3 began=$SECONDS sizes="" looked=0 size
+  while (( SECONDS - began < 90 )) && ! [[ -e "$ready" ]] && kill -0 "$pid" 2> /dev/null; do
+    size=$(($(ps -o rss= -p "$pid" || echo 0) / 1024))
+    sizes+=" $size"
+    if (( size > 800 && looked == 0 )); then
+      looked=1
+      kill -STOP "$pid"
+      vmmap -summary "$pid" > "$out/$name-regions.txt" 2>&1 || true
+      heap -s "$pid" 2>&1 | head -150 > "$out/$name-heap.txt" || true
+      kill -CONT "$pid"
+      sample "$pid" 2 -file "$out/$name-swelling.txt" > /dev/null || true
+    fi
+    sleep 0.4
+  done
+  echo "$name memory over $((SECONDS - began))s, MB:$sizes"
+}
 for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight AssistantLight; do
   xcrun simctl terminate "$udid" "$bundle"
   case "$screen" in
@@ -79,13 +97,10 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
   rm -f "$ready"
   launched=$(SIMCTL_CHILD_USUALBOT_DEMO="${screen%Light}" xcrun simctl launch "$udid" "$bundle")
   pid=${launched##* }
+  watch "$pid" "$screen" "$ready" &
   # Hosted simulators can take a minute to draw the first screen, so wait for it, not for a time.
   for (( second = 0; second < 90; second++ )); do
     if [[ -e "$ready" ]] || ! kill -0 "$pid"; then break; fi
-    # What it's busy with while it's still busy.
-    if (( second == 15 || second == 40 )); then
-      sample "$pid" 2 -file "$out/$screen-slow-$second.txt" > /dev/null || true
-    fi
     sleep 1
   done
   echo "$screen: ${second}s, $(($(ps -o rss= -p "$pid" || echo 0) / 1024)) MB"
@@ -99,36 +114,16 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"
 done
-# A chat sometimes takes gigabytes as it opens (docs/agents/known-issues.md): open two of them again
-# and again, and keep what holds the memory the first times it happens.
-swollen=0
-for round in 1 2 3 4 5 6; do
+# Each chat again on a fresh install, as its first opening is the one that sometimes swells.
+for round in 1 2 3 4 5 6 7; do
   for screen in Conversation Assistant; do
-    xcrun simctl terminate "$udid" "$bundle"
+    if (( SECONDS > 1500 )); then break; fi
+    xcrun simctl terminate "$udid" "$bundle" || true
+    xcrun simctl uninstall "$udid" "$bundle"
+    xcrun simctl install "$udid" "$app"
     ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
-    rm -f "$ready"
-    launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" SIMCTL_CHILD_MallocStackLogging=lite \
-      xcrun simctl launch "$udid" "$bundle")
-    pid=${launched##* }
-    began=$SECONDS
-    sizes=""
-    looked=0
-    while (( SECONDS - began < 60 )) && ! [[ -e "$ready" ]]; do
-      size=$(($(ps -o rss= -p "$pid" || echo 0) / 1024))
-      sizes+=" $size"
-      if (( size > 900 && looked == 0 && swollen < 3 )); then
-        looked=1
-        swollen=$((swollen + 1))
-        name="$out/$screen-$round"
-        kill -STOP "$pid"
-        vmmap -summary "$pid" > "$name-regions.txt" 2>&1 || true
-        heap -s "$pid" 2>&1 | head -80 > "$name-heap.txt" || true
-        malloc_history "$pid" -allBySize 2>&1 | head -c 400000 > "$name-stacks.txt" || true
-        kill -CONT "$pid"
-      fi
-      sleep 0.5
-    done
-    echo "$screen $round: $((SECONDS - began))s, MB:$sizes"
+    launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
+    watch "${launched##* }" "$screen-$round" "$ready"
   done
 done
 ditto -c -k --keepParent "$app" "$out/UsualBot-Simulator.zip"
