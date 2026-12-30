@@ -115,14 +115,14 @@ struct NotificationPicturesTests {
     }
 
     @Test func thisBuildsPluginIsTheOneThatSealsTheSpeaker() throws {
-        #expect(UsualPlugin.version == "0.23.0")
+        #expect(UsualPlugin.version == "0.23.1")
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let yaml = try String(contentsOf: root.appending(path: "Integrations/usual-bot/plugin.yaml"), encoding: .utf8)
         #expect(yaml.contains("version: \"\(UsualPlugin.version)\""))
         #expect(UsualPlugin.isOlder("0.22.0"))
-        #expect(!UsualPlugin.isOlder("0.23.0"))
+        #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 
     @Test func signingOutDeletesTheGatewaysNotificationGroup() throws {

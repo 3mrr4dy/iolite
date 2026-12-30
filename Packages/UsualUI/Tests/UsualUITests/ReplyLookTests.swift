@@ -1,5 +1,5 @@
 #if os(macOS)
-    import HermesKit
+    @testable import HermesKit
     import SwiftUI
     import Testing
 

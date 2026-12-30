@@ -41,11 +41,14 @@ fi
 
 # Pick an available iPhone from the installed runtimes, without relying on a device name.
 udid=$(xcrun simctl list devices available -j | python3 -c '
-import json,sys
-rows=[(tuple(map(int,runtime.split("iOS-")[1].split("-"))), device["udid"],device["name"])
-      for runtime,devices in json.load(sys.stdin)["devices"].items() if ".iOS-" in runtime
-      for device in devices if device["name"].startswith("iPhone") and device.get("isAvailable")
-      and int(runtime.split("iOS-")[1].split("-")[0]) >= 26]
+import json,re,sys
+rows=[]
+# A runtime can carry a model after its version, as iOS-27-1-iPhone19-4 does.
+for runtime,devices in json.load(sys.stdin)["devices"].items():
+    found=re.search(r"\.iOS-(\d+)-(\d+)",runtime)
+    if not found or int(found[1])<26: continue
+    rows+=[((int(found[1]),int(found[2])),device["udid"],device["name"]) for device in devices
+           if device["name"].startswith("iPhone") and device.get("isAvailable")]
 if not rows: raise SystemExit("No iPhone Simulator with iOS 26 or later installed")
 # The screenshots are reviewed at the size of an ordinary iPhone, not a folding one.
 rows=[row for row in rows if "Duo" not in row[2]] or rows
