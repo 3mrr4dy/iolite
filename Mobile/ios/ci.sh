@@ -3,18 +3,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 case "${1:-}" in
-  device) sdk=iphoneos; config=Release; destination="generic/platform=iOS" ;;
+  device|device-local) sdk=iphoneos; config=Release; destination="generic/platform=iOS" ;;
   simulator) sdk=iphonesimulator; config=Debug; destination="generic/platform=iOS Simulator" ;;
-  *) echo "Expected device or simulator" >&2; exit 2 ;;
+  *) echo "Expected device, device-local or simulator" >&2; exit 2 ;;
 esac
 out="$PWD/build/ios-$1"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
-xcodebuild -quiet -project Mobile/ios/UsualBotMobile.xcodeproj -scheme UsualBotMobile \
-  -sdk "$sdk" -configuration "$config" -destination "$destination" -derivedDataPath "$work/derived" \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$((100 + ${GITHUB_RUN_NUMBER:-1}))" build
-app="$work/derived/Build/Products/$config-$sdk/UsualBotMobile.app"
+derived="$work/derived"
+build_number=$((100 + ${GITHUB_RUN_NUMBER:-1}))
+builder=(xcodebuild)
+if [[ $1 == device-local ]]; then
+  # The private Cloud preview covers layout. Use a single native worker for packaging.
+  derived="$PWD/build/LocalPhone"
+  build_number=$(date +%Y%m%d%H%M)
+  builder=(nice -n 12 taskpolicy -c utility xcodebuild -jobs 1 SWIFT_OPTIMIZATION_LEVEL=-O
+    SWIFT_COMPILATION_MODE=incremental ENABLE_DEBUG_DYLIB=NO DEBUG_INFORMATION_FORMAT=dwarf
+    GCC_GENERATE_DEBUGGING_SYMBOLS=NO)
+fi
+"${builder[@]}" -quiet -project Mobile/ios/UsualBotMobile.xcodeproj -scheme UsualBotMobile \
+  -sdk "$sdk" -configuration "$config" -destination "$destination" -derivedDataPath "$derived" \
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$build_number" build
+app="$derived/Build/Products/$config-$sdk/UsualBotMobile.app"
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
 test "$bundle" = dev.usualbot.local.UsualBotMobile
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = "$([ "$sdk" = iphoneos ] && echo iPhoneOS || echo iPhoneSimulator)"

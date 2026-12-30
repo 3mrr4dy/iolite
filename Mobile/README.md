@@ -29,6 +29,11 @@ Sign-in happens in the server page. The web view keeps cookies for that server. 
 
 ## Build for iPhone
 
+For navigation changes, [prepare the private Cloud preview](CloudPreview/README.md). To package
+the current checkout for a device without starting a simulator, run `bash Mobile/ios/ci.sh device-local`
+on macOS. It reuses `build/LocalPhone`, runs at utility priority with one build job, and writes
+`build/ios-device-local/UsualBot-unsigned.ipa`. Sign it before installation.
+
 Use Xcode 26 or later and an iPhone running iOS 26 or later. For a device, create `ios/Signing.local.xcconfig` as [Signing.xcconfig](ios/Signing.xcconfig) describes. From the repository root:
 
 ```sh
