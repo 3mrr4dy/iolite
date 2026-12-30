@@ -58,14 +58,14 @@
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
             }
-            // AppKit buttons wait for mouseUp inside sendEvent(mouseDown:).
-            // SwiftUI gestures can instead return before the release is consumed.
-            let up = event(.leftMouseUp)
-            NSApplication.shared.postEvent(up, atStart: true)
-            window.sendEvent(event(.leftMouseDown))
-            if window.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: false) === up {
-                _ = window.nextEvent(matching: .leftMouseUp, until: .distantPast, inMode: .default, dequeue: true)
-                window.sendEvent(up)
+            // NSButton waits for a physical mouse-up inside sendEvent. Use
+            // the actual hit-tested control's click and dispatch both events
+            // directly for SwiftUI gesture regions.
+            if let button = host.hitTest(host.convert(point, from: nil)) as? NSButton {
+                button.performClick(nil)
+            } else {
+                window.sendEvent(event(.leftMouseDown))
+                window.sendEvent(event(.leftMouseUp))
             }
         }
 

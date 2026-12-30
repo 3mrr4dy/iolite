@@ -925,4 +925,4 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 
 PhoneFrame retains visited tabs. An incoming Bot request can select its tab before the first Home editor is constructed. PhoneShell keeps the drawer after the first opening. The transcript uses a non-lazy stack, so mounting a picture row does not imply it is visible. In the iOS transcript only, start the picture task on first visibility. A text-only chat switch can call MediaPlayback.stop(in:) before any playback, so leave AVPlayer creation lazy. Samples on iOS 27.3 showed both older image decodes and initial audio setup during chat launch. Debug startup still varies under load. The workspace readiness marker precedes some demo transitions.
 
-In AppKit interaction tests, queue the mouse-up event before dispatching mouse-down to a tracking NSButton. Its nested event loop can otherwise block the test process inside NSControlTrackMouse.
+In AppKit interaction tests, use performClick on the hit-tested NSButton and send mouse events directly to SwiftUI gesture regions. Its nested event loop can otherwise block the test process inside NSControlTrackMouse.
