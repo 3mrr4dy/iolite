@@ -12,12 +12,12 @@
   <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
   <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
   <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
-  <line id="left-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1453.66" x2="1453.66" y1="600.785" y2="720.121"/>
-  <line id="right-margin-Regular-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1546.34" x2="1546.34" y1="600.785" y2="720.121"/>
+  <line id="left-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1440.68" x2="1440.68" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1559.32" x2="1559.32" y1="1030.79" y2="1150.12"/>
  </g>
  <g id="Symbols">
-  <g id="Regular-S" transform="matrix(1 0 0 1 1500 696)">
-   <path d="M-34.76 -51.34L34.76 -51.34Q37.84 -51.34 37.84 -48.26Q37.84 -45.19 34.76 -45.19L-34.76 -45.19Q-37.84 -45.19 -37.84 -48.26Q-37.84 -51.34 -34.76 -51.34ZM-34.76 -25.27L8.69 -25.27Q11.77 -25.27 11.77 -22.19Q11.77 -19.12 8.69 -19.12L-34.76 -19.12Q-37.84 -19.12 -37.84 -22.19Q-37.84 -25.27 -34.76 -25.27Z"/>
+  <g id="Regular-M" transform="matrix(1 0 0 1 1500 1126)">
+   <path d="M-44.49 -55.85L44.49 -55.85Q48.44 -55.85 48.44 -51.91Q48.44 -47.98 44.49 -47.98L-44.49 -47.98Q-48.44 -47.98 -48.44 -51.91Q-48.44 -55.85 -44.49 -55.85ZM-44.49 -22.48L11.12 -22.48Q15.07 -22.48 15.07 -18.54Q15.07 -14.61 11.12 -14.61L-44.49 -14.61Q-48.44 -14.61 -48.44 -18.54Q-48.44 -22.48 -44.49 -22.48Z"/>
   </g>
  </g>
 </svg>
