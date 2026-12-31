@@ -49,7 +49,7 @@ import { StreamingReply } from '@/features/thread/StreamingReply'
 import { ReplyTools } from '@/features/thread/ReplyTools'
 import { replyTools, ReplyToolsContext } from '@/features/thread/replyToolsModel'
 import { TurnWorkLine } from '@/features/thread/TurnWorkLine'
-import { finishedWork, runNames, stepsOf } from '@/features/thread/turnWork'
+import { finishedWork, panelRow, stepsOf, workEntries } from '@/features/thread/turnWork'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
@@ -202,14 +202,32 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const datedItems = useMemo(() => (showsTools && works.length === 0 ? items : items.filter((item, at) => worksAt.has(at) || (!folded.has(at) && (showsTools || !isToolActivity(item))))), [items, showsTools, works, folded, worksAt])
   // Simple's list of a turn's tools floats beside the conversation where there's room. Advanced has every step in the conversation itself.
   const roomy = useRoomForPanel(content)
-  const [panelName, setPanelName] = useState<string | null>(null)
-  const panel = useMemo<WorkPanelControl | null>(() => (roomy && !showsTools ? { shown: panelName, show: setPanelName } : null), [roomy, showsTools, panelName])
+  const [shownRow, showRow] = useState<number | null>(null)
+  const liveAt = useMemo(() => simpleRun ? items.findIndex(({ content }, at) =>
+    at >= turnStart && content.kind === 'activity' && content.steps[0] === simpleRun[0]) : -1, [simpleRun, items, turnStart])
+  const liveRow = items[liveAt]?.id ?? null
+  const panel = useMemo<WorkPanelControl | null>(() => (roomy && !showsTools ? { shown: shownRow, live: liveRow, show: showRow } : null), [roomy, showsTools, shownRow, liveRow])
+  // A reloaded transcript may reuse local row numbers for unrelated turns.
+  useEffect(() => { showRow(null) }, [load, contact.id])
+  // A deliberate jump to text folded into a session should reveal that text once.
+  // Opening the last unread item or remounting a virtual row must never open the panel.
+  useEffect(() => {
+    if (!roomy || showsTools || !session || target === null || target === returnJump) return
+    const match = works.find((work) => work.folded.some((at) => items[at].id === target && items[at].content.kind === 'assistant'))
+    if (match) showRow(panelRow(match, items))
+  }, [roomy, showsTools, session, target, returnJump, works, items])
   const panelTurn = useMemo<PanelTurn | null>(() => {
-    if (!panel || panelName === null) return null
-    if (simpleRun?.[0]?.id === panelName) return { key: panelName, asked: askedBefore(items, items.findIndex(({ content }) => content.kind === 'activity' && content.steps[0]?.id === panelName)), steps: simpleRun, running: true, seconds: null }
-    const work = works.find((one) => runNames(one, items).includes(panelName))
-    return work ? { key: panelName, asked: askedBefore(items, work.at), steps: stepsOf(work, items), running: false, seconds: work.time?.seconds ?? null } : null
-  }, [panel, panelName, simpleRun, works, items])
+    if (!panel || shownRow === null) return null
+    const key = String(shownRow)
+    if (simpleRun && panel.live === shownRow) return { key, asked: askedBefore(items, liveAt), steps: simpleRun, running: true, seconds: null }
+    const work = works.find(one => panelRow(one, items) === shownRow)
+    if (!work) return null
+    // Keep interim session messages in their original order. A tools-only turn uses the
+    // exact same StoryList as the live panel so expansion and scroll position survive.
+    const entries = session && work.folded.some((at) => items[at].content.kind === 'assistant')
+      ? workEntries(work, items, false) : undefined
+    return { key, asked: askedBefore(items, work.at), steps: stepsOf(work, items), running: false, seconds: work.time?.seconds ?? null, entries, reveals: jumpedTo }
+  }, [panel, shownRow, simpleRun, liveAt, works, items, session, jumpedTo])
   /** The turn that ran here just ended: its work was on screen, and folds from there. */
   const [turn, setTurn] = useState({ running, load, ended: false })
   if (turn.running !== running || turn.load !== load) setTurn({ running, load, ended: turn.running && !running && turn.load === load })
@@ -430,7 +448,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     header={header}
                     label={session ? 'Session messages' : `Conversation with ${agentName}`}
                   />
-                  <WorkPanel turn={panelTurn} onClose={() => setPanelName(null)} />
+                  <WorkPanel turn={panelTurn} onClose={() => showRow(null)} />
                 </div>
                 {pictures.viewer}
               </WaitingAsksContext.Provider>

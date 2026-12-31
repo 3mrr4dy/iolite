@@ -219,7 +219,7 @@ const openerReach = "after:absolute after:inset-y-0 after:left-full after:w-[22p
  */
 export function WorkingLine({ words, steps, simple = false, agentName, still, onFolded }: { words: WorkingWords; steps: readonly ToolStep[] | null; simple?: boolean; agentName: string; still: boolean; onFolded?: () => void }) {
   const [opened, setOpened] = useOpenedRun(steps)
-  const panel = useWorkPanel(simple && steps?.[0] ? [steps[0].id] : [])
+  const panel = useWorkPanel(simple && steps?.length ? 'live' : null)
   const open = panel ? panel.open : opened && steps !== null
   const count = !steps ? 0 : simple ? toldSteps(steps).length : steps.length
   const listId = useId()

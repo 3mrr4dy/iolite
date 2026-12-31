@@ -42,6 +42,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.work-panel-list > [data-work-item] {
+  margin: 8px 20px;
+  overflow-wrap: anywhere;
+}
 .work-panel-time {
   flex-shrink: 0;
   color: var(--secondary-ink);

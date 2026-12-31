@@ -6,20 +6,23 @@
 import { createContext, useContext, useLayoutEffect, useState, type RefObject } from 'react'
 
 export interface WorkPanelControl {
-  /** The turn shown, by any of its names (`OpenedRunsContext`). */
-  shown: string | null
-  show: (name: string | null) => void
+  /** Transcript row IDs are local to the chat. Tool call IDs can recur across turns. */
+  shown: number | null
+  live: number | null
+  show: (row: number | null) => void
 }
 
 export const WorkPanelContext = createContext<WorkPanelControl | null>(null)
 export const workPanelId = 'work-panel'
 
-/** For the line of the turn with these names; `null` where its list opens in place. */
-export function useWorkPanel(names: readonly string[]): { open: boolean; toggle: () => void } | null {
+/** Use the first activity row during a turn and after it has finished. */
+export function useWorkPanel(target: number | 'live' | null): { open: boolean; toggle: () => void } | null {
   const panel = useContext(WorkPanelContext)
-  if (!panel || names.length === 0) return null
-  const open = panel.shown !== null && names.includes(panel.shown)
-  return { open, toggle: () => panel.show(open ? null : names[0]) }
+  if (!panel) return null
+  const row = target === 'live' ? panel.live : target
+  if (row === null) return null
+  const open = panel.shown === row
+  return { open, toggle: () => panel.show(open ? null : row) }
 }
 
 /** The least a conversation needs to have the panel beside it. */

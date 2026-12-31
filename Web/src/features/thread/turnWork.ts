@@ -144,6 +144,15 @@ export const stepsOf = ({ folded }: TurnWork, items: readonly TranscriptItem[]) 
     return content.kind === 'activity' ? content.steps : []
   })
 
+/** A turn can begin with commentary. The first activity row also identifies its live panel. */
+export function panelRow(work: TurnWork, items: readonly TranscriptItem[]): number {
+  const at = work.folded.find(index => {
+    const { content } = items[index]
+    return content.kind === 'activity' && content.steps.length > 0
+  })
+  return at === undefined ? work.id : items[at].id
+}
+
 /** Each run of steps it folds, by its first step: what a run you opened is remembered by. */
 export const runNames = ({ folded }: TurnWork, items: readonly TranscriptItem[]) =>
   folded.flatMap((at) => {
@@ -181,6 +190,12 @@ export function workLine(work: TurnWork, items: readonly TranscriptItem[]): Work
     const note = failedNote(tools.reduce((sum, tool) => sum + tool.failed, 0))
     const spoken = `Worked for ${spokenSeconds(work.time.seconds)}`
     return { title: `Worked for ${shownSeconds(work.time.seconds)}`, note, spoken: note ? `${spoken}, ${note}` : spoken }
+  }
+  // Tool kinds collapse repeated calls. Count the actual steps the user can review.
+  if (tools.length > 2) {
+    const title = `${tools.reduce((sum, tool) => sum + tool.count, 0)} steps`
+    const note = failedNote(tools.reduce((sum, tool) => sum + tool.failed, 0))
+    return { title, note, spoken: note ? `${title}, ${note}` : title }
   }
   const { title, note } = tools.length > 0 ? receiptLine(tools, true) : { title: 'Worked on it', note: null }
   return { title, note, spoken: note ? `${title}, ${note}` : title }

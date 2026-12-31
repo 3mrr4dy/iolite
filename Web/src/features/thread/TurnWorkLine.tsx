@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils'
 import { prefersStillness } from '@/lib/motion'
 import { OpenedRunsContext } from '@/features/thread/StepLines'
 import { HoldPlaceContext } from '@/features/thread/transcriptContext'
-import { runNames, type TurnWork, workEntries, workLine } from '@/features/thread/turnWork'
+import { panelRow, runNames, type TurnWork, workEntries, workLine } from '@/features/thread/turnWork'
+import { useWorkPanel, workPanelId } from '@/features/thread/workPanelModel'
 import { Entry } from '@/features/thread/WorkEntries'
 import { WorkFold, workCard, workRows } from '@/features/thread/WorkFold'
 import '@/features/thread/turnWork.css'
@@ -35,8 +36,10 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
   const id = useId()
   /** Steps you opened while the turn ran keep it open. */
   const names = [name, ...runNames(work, items)]
-  const [open, setOpen] = useState(() => names.some((one) => runs?.has(one)))
-  const [pressed, setPressed] = useState(open)
+  const panel = useWorkPanel(showsTools ? null : panelRow(work, items))
+  const [inline, setOpen] = useState(() => names.some((one) => runs?.has(one)))
+  const open = panel ? panel.open : inline
+  const [pressed, setPressed] = useState(inline)
   const change = (next: boolean) => {
     for (const one of names) runs?.delete(one)
     if (next) runs?.add(name)
@@ -44,7 +47,7 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
     setPressed(true)
   }
   const revealed = useRef<{ id: number } | null>(null)
-  if (reveals && revealed.current !== reveals) {
+  if (!panel && reveals && revealed.current !== reveals) {
     revealed.current = reveals
     if (!open) setOpen(true)
     if (!pressed) setPressed(true)
@@ -66,9 +69,11 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
         <button
           type="button"
           aria-expanded={open}
-          aria-controls={open ? id : undefined}
+          aria-controls={open ? (panel ? workPanelId : id) : undefined}
           aria-label={spoken}
+          onMouseDown={(event) => { if (panel) event.preventDefault() }}
           onClick={() => {
+            if (panel) return panel.toggle()
             if (!open) holdPlace(true)
             change(!open)
           }}
@@ -78,7 +83,7 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
           <ChevronRight aria-hidden="true" className="turn-work-chevron size-3 shrink-0 opacity-70" />
         </button>
       )}
-      {entries.length > 0 && (
+      {!panel && entries.length > 0 && (
         <WorkFold id={id} open={open} starts={startsOpen} onClosed={() => holdPlace(false)} label="Work before the answer" className={cn(showsTools ? workRows : workCard, 'gap-3')}>
           {/* Folding by itself, it has only what was on screen: the tools show when you open it. */}
           {entries.filter(({ kind }) => pressed || kind === 'words').map((entry) => (

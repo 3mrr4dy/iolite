@@ -26,7 +26,7 @@ const noNames: readonly string[] = []
 export function useReplyTools(used: ReplyToolsUsed | null): ReplyToolsOpening {
   const id = useId()
   const [open, setOpen] = useOpened(used?.names ?? noNames)
-  const panel = useWorkPanel(used && !used.entries ? used.names : noNames)
+  const panel = useWorkPanel(used && !used.entries ? used.panelRow : null)
   return panel ? { id: workPanelId, beside: true, ...panel } : { id, open, beside: false, toggle: () => setOpen(!open) }
 }
 

@@ -194,20 +194,19 @@ it to read the whole passage or remove it. Add your own words and send.
 The full passage goes with them. **Reply** still quotes the whole message
 above the box. Quotes in drafts stay in this browser.
 
-In a Bot chat, click the small tool icons beside the reply to open the same list
-under it. A warning marks a failed call. On a phone, look beside the time.
-Bot replies keep their normal timestamps. Both Bots and Sessions keep links
-in the answer without adding a panel of search results below it.
+In Simple view, select the step count under a Bot reply or the line above a
+Session answer to see its work. It opens in the same right-hand panel during
+and after the reply. Choose another answer to switch the panel, or select the
+same line again to close it. On narrow screens the list opens in place.
 
 When a Bot is paused, select the pause icon beside its name to see when
 it paused and choose **Resume**. You can keep sending messages while its
 routines are paused.
 
-In Sessions, open the line above the answer to see what happened in order,
-including any calls that failed. **Worked for** shows a duration when the
-page saw the full turn and it took at least five seconds. Otherwise the
-summary can name the tools without a time. Advanced view shows individual
-steps. **Stop** asks Hermes to interrupt the current reply. If confirmation
+In Sessions, the panel includes the updates between steps. **Worked for**
+shows a duration when the page saw the full turn and it took at least five
+seconds. The step count includes repeated calls. Advanced view shows
+individual calls and their results inline. **Stop** asks Hermes to interrupt the current reply. If confirmation
 doesn't arrive, check the status before trying again.
 
 ### Choosing when Hermes asks

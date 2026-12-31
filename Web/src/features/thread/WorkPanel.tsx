@@ -12,6 +12,8 @@ import { shownSeconds, spokenSeconds } from '@/model/chat/replyTime'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 import { StoryList } from '@/features/thread/StoryList'
 import { toldSteps } from '@/features/thread/usedTools'
+import { Entry } from '@/features/thread/WorkEntries'
+import type { WorkEntry } from '@/features/thread/turnWork'
 import { workPanelId } from '@/features/thread/workPanelModel'
 import '@/features/thread/workPanel.css'
 
@@ -21,6 +23,8 @@ export interface PanelTurn {
   /** What you wrote that began it. */
   asked: string | null
   steps: readonly ToolStep[]
+  entries?: readonly WorkEntry[]
+  reveals?: { id: number } | null
   running: boolean
   /** Once it's done and was watched. */
   seconds: number | null
@@ -43,7 +47,7 @@ export function WorkPanel({ turn, onClose }: { turn: PanelTurn | null; onClose: 
   return shown && <Panel key={shown.key} turn={shown} leaving={gone} onClose={onClose} />
 }
 
-function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: { turn: PanelTurn; leaving: boolean; onClose: () => void }) {
+function Panel({ turn: { asked, steps, running, seconds, entries, reveals }, leaving, onClose }: { turn: PanelTurn; leaving: boolean; onClose: () => void }) {
   const list = useRef<HTMLDivElement>(null)
   /** It follows the newest step until you scroll up. */
   const follows = useRef(true)
@@ -52,6 +56,9 @@ function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: {
     const box = list.current
     if (running && box && follows.current) box.scrollTop = box.scrollHeight
   }, [count, running])
+  useEffect(() => {
+    if (reveals && !leaving) list.current?.querySelector<HTMLElement>(`[data-work-item="${reveals.id}"]`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [reveals, leaving])
   const took = !running && seconds !== null && seconds >= 1 ? seconds : null
   const title = asked ?? (running ? 'Working on it' : 'What it did')
   return (
@@ -80,7 +87,10 @@ function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: {
           follows.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24
         }}
       >
-        <StoryList steps={steps} asked={asked} />
+        {entries ? entries.map(entry => entry.kind === 'tools'
+          ? <StoryList key={`steps-${entry.id}`} steps={entry.steps} asked={asked} />
+          : <Entry key={`${entry.kind}-${entry.id}`} entry={entry} showsTools={false} found={reveals?.id === entry.id} />
+        ) : <StoryList steps={steps} asked={asked} />}
       </div>
     </aside>
   )

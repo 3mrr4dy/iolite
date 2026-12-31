@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 /** What a finished turn did, folded before a session's answer (src/features/thread/turnWork.ts, TurnWorkLine.tsx, usedTools.ts). A Bot's is in replyTools.test.tsx. */
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bubbleJoins } from '@/features/thread/bubbleGroups'
 import { foldedItems, rowShowing, transcriptRows } from '@/features/thread/transcriptRows'
+import { WorkPanel } from '@/features/thread/WorkPanel'
+import { WorkPanelContext } from '@/features/thread/workPanelModel'
 import { TurnWorkLine, type TurnWorkLineProps } from '@/features/thread/TurnWorkLine'
-import { finishedWork, type TurnWorkOptions, workEntries, workLine } from '@/features/thread/turnWork'
+import { finishedWork, panelRow, type TurnWorkOptions, workEntries, workLine } from '@/features/thread/turnWork'
 import { receiptLine, type UsedTool, usedTools } from '@/features/thread/usedTools'
 import { ThreadState } from '@/model/chat/threadState'
 import { parseHistory } from '@/model/chat/transcriptItem'
@@ -255,6 +257,59 @@ describe('opened', () => {
     act(() => root!.render(<TurnWorkLine {...props} />))
     return { page, line: page.querySelector('button')!, again: (next: Partial<TurnWorkLineProps>) => act(() => root!.render(<TurnWorkLine {...props} {...next} />)) }
   }
+
+  it('counts individual steps across repeated tools from restored session history', () => {
+    const items = transcript(user, used('mac_window', 'mac_window', 'web_search', 'read_file', 'terminal', 'mac_window'), says('Done'))
+    expect(workLine(finished(items)[0], items).title).toBe('6 steps')
+  })
+
+  it('isolates turns that reuse tool-call IDs, including a turn with commentary before its tools', () => {
+    const repeated = used('mac_window')
+    const items = transcript(user, repeated, says('One'), user, says('Checking'), repeated, says('Two'))
+    for (const session of [true, false]) {
+      const works = finished(items, { session })
+      expect(works.map(work => panelRow(work, items))).toEqual([1, 5])
+    }
+  })
+
+  it('routes a completed session to the same panel, with no list in the transcript', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const page = document.body.appendChild(document.createElement('div'))
+    root = createRoot(page)
+    const items = transcript(user, used('read_file'), says('Next check'), used('terminal'), says('Done'))
+    const work = finished(items)[0]
+    const run = panelRow(work, items)
+    function Session({ initial }: { initial: number | null }) {
+      const [shown, show] = useState(initial)
+      const entries = workEntries(work, items, false)
+      return (
+        <WorkPanelContext value={{ shown, live: null, show }}>
+          <div role="log"><TurnWorkLine work={work} items={items} name="work" showsTools={false} folds /></div>
+          <WorkPanel turn={shown === run ? { key: String(run), steps: [], running: false, asked: 'Go', seconds: 12, entries } : null} onClose={() => show(null)} />
+        </WorkPanelContext>
+      )
+    }
+    for (const initial of [null, run]) {
+      act(() => root!.render(<Session key={initial ?? 'closed'} initial={initial} />))
+      const line = page.querySelector<HTMLButtonElement>('[data-turn-work] button')!
+      const panel = () => page.querySelector<HTMLElement>('#work-panel:not([inert])')
+      expect(line.getAttribute('aria-expanded')).toBe(String(initial !== null))
+      if (!initial) {
+        expect(panel()).toBeNull()
+        act(() => line.click())
+      }
+      expect(line.getAttribute('aria-controls')).toBe('work-panel')
+      expect(panel()?.textContent).toContain('Next check')
+      expect(panel()?.querySelectorAll('.story-list')).toHaveLength(2)
+      expect(page.querySelector('[role=log] :is(.story-inline,.story-list,[role=group])')).toBeNull()
+      act(() => panel()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click())
+      expect(line.getAttribute('aria-expanded')).toBe('false')
+      act(() => line.click())
+      expect(panel()).not.toBeNull()
+      act(() => line.click())
+      expect(panel()).toBeNull()
+    }
+  })
 
   it('is closed until you press it, and gone again after', () => {
     vi.useFakeTimers()

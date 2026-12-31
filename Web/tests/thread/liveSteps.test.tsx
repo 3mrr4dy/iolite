@@ -255,17 +255,16 @@ describe('on the page', () => {
     it('opens and closes the panel that has the details, and only when pressed', () => {
       const steps = [step('a', 'read_file', 'done', { context: 'notes.md' }), step('b', 'terminal', 'failed', { exitCode: 1 })]
       function Chat({ running }: { running: boolean }) {
-        const [shown, setShown] = useState<string | null>(null)
+        const [shown, setShown] = useState<number | null>(null)
         return (
-          <WorkPanelContext value={{ shown, show: setShown }}>
+          <WorkPanelContext value={{ shown, live: running ? 1 : null, show: setShown }}>
             <ChatContactContext value={bot}>{running ? <WorkingLine words={{ text: 'Running a command…' }} steps={steps} simple agentName="Scout" still={false} /> : <ReplyTools used={finishedUse} />}</ChatContactContext>
-            <WorkPanel turn={shown ? { key: shown, asked: 'Go', steps, running, seconds: null } : null} onClose={() => setShown(null)} />
+            <WorkPanel turn={shown !== null ? { key: String(shown), asked: 'Go', steps, running, seconds: null } : null} onClose={() => setShown(null)} />
           </WorkPanelContext>
         )
       }
       const { used: finishedUse } = finished(['read_file', 'terminal'])
       const panel = () => page.querySelector('#work-panel:not([data-leaving])')
-      finishedUse!.names = ['a']
       show(<Chat running />)
       settle()
       expect(panel()).toBeNull()

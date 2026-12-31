@@ -24,7 +24,7 @@
 }
 
 /* What it said on the way: quieter than the answer. */
-.turn-work .turn-work-words.message-text {
+:is(.turn-work, .work-panel) .turn-work-words.message-text {
   color: var(--secondary-ink);
   font-size: 13.5px;
   line-height: 1.55;
