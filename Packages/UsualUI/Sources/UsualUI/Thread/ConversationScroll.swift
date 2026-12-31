@@ -444,7 +444,9 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: sent, initial: true) { previous, current in
                 #if os(iOS)
-                    if previous.load == current.load && previous.count != current.count {
+                    if previous.load == current.load && previous.count != current.count,
+                        current.count < previous.count || scroll.followsEnd || current.hasMoreFromHere(than: previous)
+                    {
                         questionTop = nil
                         question = current.count > previous.count ? latestQuestion : nil
                     }

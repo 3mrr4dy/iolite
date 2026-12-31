@@ -489,6 +489,23 @@ struct ConversationScrollTests {
         #expect(state.followsEnd)
     }
 
+    @Test func aMessageFromAnotherDeviceLeavesYouWhereYouRead() {
+        var state = ConversationScrollState()
+        _ = state.sent(.init(load: 1, count: 3))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_500))
+        _ = state.scrollingByHand(false)
+        #expect(state.sent(.init(load: 1, count: 4, elsewhere: 1)) == nil)
+        #expect(!state.followsEnd)
+        // One you send here still takes you to it.
+        #expect(state.sent(.init(load: 1, count: 5, elsewhere: 1)) == 4_300)
+        #expect(state.followsEnd)
+        // At the end already, one from another device is followed.
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.update(.init(contentHeight: 5_100, height: 700, offset: 4_300))
+        #expect(state.sent(.init(load: 1, count: 6, elsewhere: 2)) == 4_400)
+    }
+
     @Test func sendingOutranksAScrollStillUnderWay() {
         var state = ConversationScrollState()
         _ = state.sent(.init(load: 1, count: 3))

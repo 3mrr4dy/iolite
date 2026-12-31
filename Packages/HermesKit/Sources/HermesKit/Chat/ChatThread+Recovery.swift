@@ -40,6 +40,7 @@ extension ChatThread {
                 at: start)
         else { return }
         elsewherePrompt = (item, text)
+        promptsElsewhere += 1
         turnTiming.shownElsewhere(id, chat: contactID)
     }
 
@@ -77,7 +78,11 @@ extension ChatThread {
                 state.replacePrompt(shown.itemID, with: prompt)
                 return
             }
-            state.insertPrompt(prompt, at: index)
+            if let item = state.insertPrompt(prompt, at: index),
+                case .user? = state.items.first(where: { $0.id == item })?.content
+            {
+                promptsElsewhere += 1
+            }
             // A routine the Bot chose not to answer brings no reply to count, so it counts itself.
             if !isVisible, GatewayTurn.news(in: Array(history[promptIndex...])).first == prompt { unreadCount += 1 }
         }

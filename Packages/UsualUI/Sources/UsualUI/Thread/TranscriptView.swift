@@ -75,7 +75,9 @@ struct TranscriptView: View, @MainActor Equatable {
         ConversationScroll(
             reload: thread.transcriptLoad, arrival: { arrival }, answeredCards: answeredCardMeasure,
             quietArrival: { callLines },
-            sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
+            sent: MessageCount(
+                load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours),
+                elsewhere: thread.promptsElsewhere),
             latestQuestion: thread.state.items.last(where: \.isYours)?.id,
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,

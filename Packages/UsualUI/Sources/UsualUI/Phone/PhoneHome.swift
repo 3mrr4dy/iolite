@@ -124,7 +124,7 @@
             GeometryReader { space in
                 ScrollView {
                     PhoneGreeting(
-                        model: model, botName: contact.name, isStarting: isStarting,
+                        model: model, botName: contact.name, isStarting: isStarting, isActive: isActive,
                         // With the keyboard up there's room for the question alone.
                         isShort: space.size.height < 430, open: open
                     )
@@ -248,6 +248,8 @@
         let model: AppModel
         let botName: String
         let isStarting: Bool
+        /// Home is what's on screen.
+        let isActive: Bool
         let isShort: Bool
         let open: (Contact.ID) -> Void
         /// iPhone's Home. iPad's New Session has the sessions in the column beside it.
@@ -289,7 +291,8 @@
                             .transition(.scale(scale: 0.96).combined(with: .opacity))
                         }
                         if overTabBar {
-                            PhoneRecents(model: model, limit: waiting.isEmpty ? 4 : 3, open: open)
+                            PhoneRecents(
+                                model: model, limit: waiting.isEmpty ? 4 : 3, isActive: isActive, open: open)
                         }
                     }
                     .transition(.opacity)
@@ -331,6 +334,8 @@
     private struct PhoneRecents: View {
         let model: AppModel
         let limit: Int
+        /// Home is what's on screen.
+        let isActive: Bool
         let open: (Contact.ID) -> Void
 
         var body: some View {
@@ -356,9 +361,15 @@
                 }
             }
             .animation(.smooth(duration: 0.25), value: rows.map(\.id))
-            // Read once, so they're here before the drawer has been opened.
-            .task(id: model.link.isOnline) {
-                if model.link.isOnline, !model.sessions.hasLoaded { await model.sessions.refresh() }
+            // As Home shows, and once the gateway is back: a session made or renamed on another
+            // device meanwhile was heard by nobody. Not under a chat, whose opening goes first.
+            .task(id: isActive && model.link.isOnline) {
+                guard isActive, model.link.isOnline else { return }
+                let list = model.sessions
+                if list.hasLoaded { try? await Task.sleep(for: .milliseconds(360)) }
+                guard !Task.isCancelled else { return }
+                // Leaving Home mustn't cut a read short, which would show as a problem.
+                await Task { @MainActor in await list.refresh() }.value
             }
         }
     }

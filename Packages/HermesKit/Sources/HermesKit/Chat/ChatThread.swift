@@ -244,6 +244,9 @@ public final class ChatThread {
     }
     /// That turn's message, shown from the gateway's queue before its stored row could be read.
     var elsewherePrompt: (itemID: Int, text: String)?
+    /// Messages of yours that came from another device while this chat was attached. The
+    /// conversation doesn't take you to them as it does to one you send here.
+    public internal(set) var promptsElsewhere = 0
     var turnTiming = TurnTiming()
 
     /// The gateway is the one that keeps a queue of messages (the canonical protocol).

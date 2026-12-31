@@ -87,8 +87,11 @@
                     visited.insert(place)
                 }
             }
-            // Changes on the gateway are read while the sessions, or one of them, are on screen.
-            .onChange(of: isDrawerOpen || isSession, initial: true) { _, shows in model.sessions.isShown = shows }
+            // Changes on the gateway are read while the sessions, or one of them, are on screen: Home
+            // lists the recent ones.
+            .onChange(of: isDrawerOpen || isSession || (tab == .home && opened == nil), initial: true) { _, shows in
+                model.sessions.isShown = shows
+            }
             .onDisappear { model.sessions.isShown = false }
         }
 

@@ -84,6 +84,11 @@ struct TurnElsewhereTests {
         let prompt = try #require(thread.state.items.first { $0.content == .user(stored) })
         #expect(prompt.rowID == 3)
         #expect(thread.state.items.firstIndex(of: prompt) == 2)
+        // Counted once, its stored row included, and apart from what's sent here.
+        #expect(thread.promptsElsewhere == 1)
+        thread.send("Thanks")
+        #expect(userTexts(thread).last == "Thanks")
+        #expect(thread.promptsElsewhere == 1)
     }
 
     @Test func anImageSentWithoutWordsWaitsForItsStoredRow() async throws {
@@ -95,6 +100,7 @@ struct TurnElsewhereTests {
         let stored = "What do you see in this image?\n\n[Image attached at: \(Self.image)]"
         _ = try await gateway.answer(1, method: "session.history", result: history(stored))
         try await waitUntilOnMain { userTexts(thread) == ["Hi", stored] }
+        #expect(thread.promptsElsewhere == 1)
     }
 
     @Test func aStoppedTurnStillGetsItsImage() async throws {

@@ -664,6 +664,8 @@ struct ConversationScrollState {
         // An undo took your message back: what went with it was your doing.
         if messages.count < lastSent.count { releases += 1 }
         guard messages.count > lastSent.count else { return nil }
+        // Sent from another device while you read further up here: you stay where you are.
+        guard followsEnd || messages.hasMoreFromHere(than: lastSent) else { return nil }
         return showYours()
     }
 
@@ -717,4 +719,11 @@ struct ConversationScrollState {
 struct MessageCount: Equatable {
     var load = 0
     var count = 0
+    /// How many of them came from another device.
+    var elsewhere = 0
+
+    /// One more was sent here since `earlier`, not only from another device.
+    func hasMoreFromHere(than earlier: MessageCount) -> Bool {
+        load == earlier.load && count - elsewhere > earlier.count - earlier.elsewhere
+    }
 }

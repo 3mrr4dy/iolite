@@ -224,14 +224,15 @@ struct PicturePile: View {
         ReplyImageLoading.shown(phases[picture.key] ?? .loading, source: picture.source, profile: profile)
     }
 
-    private func load(_ picture: Picture) async {
-        if loads.phases[picture.key] == .loaded { return }
+    private func load(_ picture: Picture) async -> Bool {
+        if loads.phases[picture.key] == .loaded { return true }
         let phase = await ReplyImageLoading.load(
             picture.source, store: store, profile: profile, phase: phases[picture.key] ?? .loading)
         // A cancelled load must not write: the task that replaced it is the one that finishes.
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return false }
         phases[picture.key] = phase
         loads.finish(picture.key, Self.mark(phase), cancelled: false)
+        return loads.phases[picture.key] == .loaded
     }
 
     private static func mark(_ phase: ReplyImageLoading.Phase) -> CardLoads.PhaseMark {

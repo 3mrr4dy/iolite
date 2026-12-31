@@ -472,7 +472,6 @@ struct AttachmentTile: View {
                 // On the button, not around it, so VoiceOver can still open it.
                 .accessibilityLabel(Text("Image \(name)"))
                 .accessibilityHint(canOpenImage ? Text("Opens it full size") : Text(""))
-                .task(id: imageData) { await show() }
             } else if kind == .file, let document {
                 Button {
                     openFile?(document)
@@ -485,6 +484,8 @@ struct AttachmentTile: View {
                 named
             }
         }
+        // Around both looks: shown by name, a picture is still read again once the gateway is back.
+        .pictureTask(id: imageData) { await show() }
     }
 
     private var named: some View {
@@ -542,8 +543,12 @@ struct AttachmentTile: View {
     /// A small decoded copy, so a 12-megapixel photo doesn't sit in memory at full size. Images
     /// sent from another device, or before a relaunch, load from the gateway; one that can't
     /// shows by name.
-    private func show() async {
-        if cached != nil { return }
+    private func show() async -> Bool {
+        guard kind == .image, imageData != nil || gatewayPath != nil else { return true }
+        if cached != nil {
+            failed = false
+            return true
+        }
         if data == nil, let gatewayPath {
             loaded = try? await MediaLoading.data(.gateway(gatewayPath), store: store, profile: profile)
         }
@@ -554,8 +559,10 @@ struct AttachmentTile: View {
                 .init(data: data, image: decoded.image, pixels: decoded.pixels),
                 as: DecodedImages.key(.gateway(gatewayPath), profile: profile, maxPixels: Self.thumbnailPixels))
         }
+        guard !Task.isCancelled else { return false }
         thumbnail = decoded?.image
         failed = thumbnail == nil
+        return !failed
     }
 }
 

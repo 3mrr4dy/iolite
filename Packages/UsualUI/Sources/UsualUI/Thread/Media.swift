@@ -20,44 +20,6 @@ extension EnvironmentValues {
     @Entry var playbackScope = "window"
 }
 
-#if os(iOS)
-    extension EnvironmentValues {
-        @Entry var loadVisiblePicturesOnly = false
-    }
-
-    /// The transcript stack measures every row, even pictures several screens above
-    /// the opening position. Start work on first sight, then keep the decoded image
-    /// and its dimensions while scrolling. Other hosts may not have a scroll view.
-    private struct PictureTask<Key: Equatable>: ViewModifier {
-        let key: Key
-        let load: @MainActor () async -> Void
-        @Environment(\.loadVisiblePicturesOnly) private var deferUntilVisible
-        @State private var seen = false
-
-        func body(content: Content) -> some View {
-            content
-                .onScrollVisibilityChange(threshold: 0.01) { visible in
-                    if visible && !seen { seen = true }
-                }
-                .task(id: deferUntilVisible && !seen ? nil : key) {
-                    if !deferUntilVisible || seen { await load() }
-                }
-        }
-    }
-#endif
-
-extension View {
-    @ViewBuilder func pictureTask<Key: Equatable>(id: Key, load: @escaping @MainActor @Sendable () async -> Void)
-        -> some View
-    {
-        #if os(iOS)
-            modifier(PictureTask(key: id, load: load))
-        #else
-            task(id: id) { await load() }
-        #endif
-    }
-}
-
 enum MediaLoading {
     enum Kind {
         case image, audio, video, file
@@ -262,8 +224,13 @@ struct ReplyImage: View {
         }
     }
 
-    private func load() async {
-        phase = await ReplyImageLoading.load(source, store: store, profile: profile, phase: phase)
+    @discardableResult private func load() async -> Bool {
+        let read = await ReplyImageLoading.load(source, store: store, profile: profile, phase: phase)
+        // A cancelled read says nothing about the picture.
+        guard !Task.isCancelled else { return false }
+        phase = read
+        if case .loaded = read { return true }
+        return false
     }
 }
 
