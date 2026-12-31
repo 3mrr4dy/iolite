@@ -147,15 +147,22 @@
         }
     }
 
-    /// What a turn did or is doing, one row for each kind of tool: what it was, how often, how it went and
-    /// how long it took. Never what a tool was given or gave back. The Advanced view lists every step.
+    /// What a turn did or is doing, step by step in the order it came: what each was, how it went and how
+    /// long it took. Never what a tool was given or gave back. A long list shows its newest steps, and the
+    /// earlier ones are a tap away. The Advanced view lists every step.
     struct ToolActivityList: View {
         let tools: ReplyTools
+        @State private var showsEarlier = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             VStack(alignment: .leading, spacing: 11) {
                 if tools.entries.isEmpty {
-                    ForEach(tools.used) { ToolActivityRow(tool: $0).transition(.opacity) }
+                    let earlier = ToolStoryStep.earlier(of: tools.story.count)
+                    if earlier > 0 { more(earlier) }
+                    ForEach(showsEarlier ? tools.story[...] : tools.story.dropFirst(earlier)) {
+                        ToolStoryRow(step: $0).transition(.opacity)
+                    }
                 } else {
                     ReplyToolsRows(tools: tools)
                 }
@@ -164,24 +171,44 @@
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Tools used for this reply"))
         }
+
+        private func more(_ earlier: Int) -> some View {
+            Button {
+                withAnimation(reduceMotion ? nil : ToolFoldMotion.spring) { showsEarlier.toggle() }
+            } label: {
+                Text(showsEarlier ? "Show fewer" : "\(earlier) earlier")
+                    .scaledFont(size: 13)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .padding(.leading, 26)
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable)
+        }
     }
 
-    private struct ToolActivityRow: View {
-        let tool: UsedTool
+    /// The step it's on is in ink, with moving dots. The others are quiet.
+    private struct ToolStoryRow: View {
+        let step: ToolStoryStep
+
+        private var isRunning: Bool { step.state == .running }
 
         var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: tool.symbol)
+                Image(systemName: step.symbol)
                     .scaledFont(size: 12)
                     .foregroundStyle(Theme.secondaryInk)
                     .frame(minWidth: 18)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    words(tool.doing ?? tool.label, tool.detail, ink: Theme.ink)
-                    ForEach(tool.actions) { words($0.label, $0.note, ink: Theme.secondaryInk) }
-                }
+                words
                 Spacer(minLength: 10)
-                if let seconds = tool.seconds, seconds >= ReplyTime.shortestStep {
+                if isRunning {
+                    WorkingDots(color: Theme.secondaryInk, moves: true)
+                        // Level with the middle of the letters.
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
+                        .accessibilityElement()
+                        .accessibilityLabel(Text("Running"))
+                } else if let seconds = step.seconds, seconds >= ReplyTime.shortestStep {
                     Text(verbatim: ReplyTimeWords.shown(seconds))
                         .scaledFont(size: 12)
                         .monospacedDigit()
@@ -189,40 +216,21 @@
                         .fixedSize()
                         .accessibilityLabel(Text(verbatim: ReplyTimeWords.spoken(seconds)))
                 }
-                mark.frame(minWidth: 16, alignment: .trailing)
             }
             .scaledFont(size: 13)
             .accessibilityElement(children: .combine)
         }
 
         /// One text, so a long name keeps its note beside its last word.
-        private func words(_ label: String, _ note: String?, ink: Color) -> some View {
-            let name = Text(verbatim: label).foregroundStyle(ink)
-            let more = Text(verbatim: note.map { " · " + $0 } ?? "").foregroundStyle(Theme.secondaryInk)
-            return Text("\(name)\(more)")
+        private var words: some View {
+            let failed = step.state == .failed
+            let title = Text(verbatim: step.title)
+                .foregroundStyle(isRunning ? Theme.ink : failed ? Theme.needsYouInk : Theme.secondaryInk)
+            let note = Text(verbatim: step.note.map { " · " + $0 } ?? "")
+                .foregroundStyle(failed ? Theme.needsYouInk : Theme.secondaryInk)
+            return Text("\(title)\(note)")
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-
-        @ViewBuilder private var mark: some View {
-            switch tool.state {
-            case .running:
-                WorkingDots(color: Theme.secondaryInk, moves: true)
-                    // Level with the middle of the letters, as the other marks are.
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
-                    .accessibilityElement()
-                    .accessibilityLabel(Text("Running"))
-            case .done:
-                symbol("checkmark", Theme.secondaryInk).accessibilityLabel(Text("Done"))
-            // The words beside it say so.
-            case .failed: symbol("xmark", Theme.danger).accessibilityHidden(true)
-            case .mixed: symbol("exclamationmark", Theme.danger).accessibilityHidden(true)
-            case .ended: Color.clear.frame(width: 0, height: 0)
-            }
-        }
-
-        private func symbol(_ name: String, _ color: Color) -> some View {
-            Image(systemName: name).scaledFont(size: 10.5, weight: .semibold).foregroundStyle(color)
         }
     }
 #endif

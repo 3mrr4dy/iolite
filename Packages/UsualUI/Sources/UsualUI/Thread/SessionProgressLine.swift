@@ -113,6 +113,8 @@ extension SessionProgress {
 /// "· 25s", each second. Only this text is drawn again for it, and not while nobody sees it.
 struct SessionElapsed: View {
     let since: Date
+    /// `false` where nothing comes before it to part it from.
+    var isParted = true
     @Environment(\.motionPaused) private var motionPaused
     @Environment(\.conversationSight) private var sight
 
@@ -128,7 +130,7 @@ struct SessionElapsed: View {
         // A time starting at 0 reads as a stalled clock. A turn this short isn't timed after either.
         let seconds = date.timeIntervalSince(since)
         if seconds >= ReplyTime.shortestReply {
-            Text(verbatim: "· " + ReplyTimeWords.shown(seconds))
+            Text(verbatim: (isParted ? "· " : "") + ReplyTimeWords.shown(seconds))
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()

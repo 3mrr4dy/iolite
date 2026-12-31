@@ -10,7 +10,7 @@
             case working, done
 
             /// How far it leans, in degrees.
-            fileprivate var tilt: Double {
+            var tilt: Double {
                 switch self {
                 case .ready, .thinking, .away: -10
                 case .working: -5
@@ -25,14 +25,19 @@
         var tint: RGB?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-        private var stone: RGB { look == .away ? RGB(Brand.away) : tint ?? RGB(Brand.lilac) }
+        static func stone(tint: RGB?) -> RGB { tint ?? RGB(Brand.lilac) }
+
+        /// A dark colour of the Bot's own would hide ink.
+        static func eyes(on stone: RGB) -> Color {
+            stone.contrastWithWhite > 4.5 ? .white : Color(hex: Brand.ink)
+        }
+
+        private var stone: RGB { look == .away ? RGB(Brand.away) : Self.stone(tint: tint) }
 
         var body: some View {
             ZStack {
                 IoStone(tilt: look.tilt).fill(Color(stone))
-                IoEyes(tilt: look.tilt, look: look)
-                    // A dark colour of the Bot's own would hide ink.
-                    .fill(stone.contrastWithWhite > 4.5 ? Color.white : Color(hex: Brand.ink))
+                IoEyes(tilt: look.tilt, look: look).fill(Self.eyes(on: stone))
             }
             .aspectRatio(1, contentMode: .fit)
             .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: look)
@@ -41,7 +46,7 @@
     }
 
     /// Both are drawn in a 100-unit box, and stay as drawn in a right-to-left layout.
-    private func ioTransform(in rect: CGRect, tilt: Double) -> CGAffineTransform {
+    func ioTransform(in rect: CGRect, tilt: Double) -> CGAffineTransform {
         let scale = min(rect.width, rect.height) / 100
         return CGAffineTransform(translationX: rect.midX, y: rect.midY)
             .scaledBy(x: scale, y: scale)
@@ -49,7 +54,7 @@
             .translatedBy(x: -50, y: -50)
     }
 
-    private struct IoStone: Shape {
+    struct IoStone: Shape {
         var tilt: Double
 
         var animatableData: Double {
@@ -82,7 +87,14 @@
     }
 
     /// What's cut into the stone: its eyes, or while it works or has just finished, a sign in their place.
-    private struct IoEyes: Shape {
+    struct IoEyes: Shape {
+        /// Both eyes, open and looking straight ahead.
+        static let open = [
+            CGRect(x: 40, y: 38, width: 11.4, height: 24), CGRect(x: 63, y: 38, width: 11.4, height: 24),
+        ]
+        /// How much further than the stone they lean, in degrees.
+        static let lean = -3.0
+
         var tilt: Double
         let look: IoMark.Look
 
@@ -108,8 +120,7 @@
             func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
             switch look {
             case .ready, .away:
-                eye(40, 38, 11.4, 24)
-                eye(63, 38, 11.4, 24)
+                for open in Self.open { eye(open.minX, open.minY, open.width, open.height) }
             case .thinking:
                 eye(36, 35, 11.4, 24)
                 eye(59, 35, 11.4, 24)
@@ -125,7 +136,7 @@
             case .done:
                 stroke([at(40, 49), at(51, 59), at(72, 40)], 8.5)
             }
-            return path.applying(ioTransform(in: rect, tilt: tilt - 3))
+            return path.applying(ioTransform(in: rect, tilt: tilt + Self.lean))
         }
     }
 #endif

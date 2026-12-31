@@ -114,13 +114,13 @@ import SwiftUI
                     }
                 }
             } else {
-                let progress = doing(besideAnswer: !blocks.isEmpty)
-                if !blocks.isEmpty || progress != nil || tools != nil {
+                let work = work(besideAnswer: !blocks.isEmpty)
+                if !blocks.isEmpty || work != nil || tools != nil {
                     VStack(alignment: .leading, spacing: 8) {
                         if !blocks.isEmpty { answer(blocks) }
-                        if let progress, let contact {
+                        if let work, let contact {
                             BotActivityCapsule(
-                                contact: contact, progress: progress, since: thread.state.replyBegan, tools: tools
+                                contact: contact, work: work, since: thread.state.replyBegan, tools: tools
                             )
                             // The words take its place at once: fading, the two would be there together.
                             .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -133,9 +133,9 @@ import SwiftUI
             }
         }
 
-        private func doing(besideAnswer: Bool) -> SessionProgress? {
+        private func work(besideAnswer: Bool) -> BotWork? {
             guard waiting else { return nil }
-            return SessionProgress.capsule(
+            return BotWork(
                 in: thread.state, besideAnswer: besideAnswer, isStopping: thread.isStopping,
                 isOffline: linkStatus.note(catchingUp: thread.isCatchingUp) != nil)
         }

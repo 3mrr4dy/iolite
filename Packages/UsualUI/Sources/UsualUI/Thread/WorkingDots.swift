@@ -7,23 +7,30 @@
     struct WorkingDots: View {
         let color: Color
         let moves: Bool
-        @ScaledSize(relativeTo: .subheadline) private var dot: CGFloat = 2.5
+        /// Larger and calmer, where they stand alone: they only brighten in turn (`BotActivityCapsule`).
+        var isQuiet = false
+        @ScaledSize(relativeTo: .subheadline) private var small: CGFloat = 2.5
+        @ScaledSize(relativeTo: .subheadline) private var large: CGFloat = 4
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.motionPaused) private var motionPaused
         @Environment(\.conversationSight) private var sight
 
         var body: some View {
-            WorkingDotsLayer(color: color, moves: moves && !reduceMotion && !motionPaused && sight.isShown)
-                .frame(width: dot * WorkingDotsView.width, height: dot * WorkingDotsView.height)
-                .accessibilityHidden(true)
+            let dot = isQuiet ? large : small
+            WorkingDotsLayer(
+                color: color, moves: moves && !reduceMotion && !motionPaused && sight.isShown, isQuiet: isQuiet
+            )
+            .frame(width: dot * WorkingDotsView.width, height: isQuiet ? dot : dot * WorkingDotsView.height)
+            .accessibilityHidden(true)
         }
     }
 
     private struct WorkingDotsLayer: UIViewRepresentable {
         let color: Color
         let moves: Bool
+        let isQuiet: Bool
 
-        func makeUIView(context: Context) -> WorkingDotsView { WorkingDotsView() }
+        func makeUIView(context: Context) -> WorkingDotsView { WorkingDotsView(isQuiet: isQuiet) }
 
         func updateUIView(_ view: WorkingDotsView, context: Context) {
             view.show(color.resolve(in: context.environment).cgColor, moves: moves)
@@ -37,11 +44,16 @@
 
         private let dots = (0..<3).map { _ in CALayer() }
         private var moves = false
+        private let isQuiet: Bool
 
-        override init(frame: CGRect) {
-            super.init(frame: frame)
+        init(isQuiet: Bool) {
+            self.isQuiet = isQuiet
+            super.init(frame: .zero)
             isUserInteractionEnabled = false
-            for dot in dots { layer.addSublayer(dot) }
+            for dot in dots {
+                if isQuiet { dot.opacity = 0.45 }
+                layer.addSublayer(dot)
+            }
         }
 
         required init?(coder: NSCoder) { nil }
@@ -78,22 +90,24 @@
         }
 
         private func animate() {
-            let period = 1.35
+            let period = isQuiet ? 2 : 1.35
+            let delay = isQuiet ? 0.24 : 0.14
             let now = CACurrentMediaTime()
             let rise = -0.8 * Double(bounds.width / Self.width)
             for (index, dot) in dots.enumerated() {
                 dot.removeAllAnimations()
                 guard moves, rise < 0 else { continue }
-                let values: [(String, [Double])] = [
-                    ("opacity", [0.42, 1, 0.42, 0.42]), ("transform.translation.y", [0, rise, 0, 0]),
-                ]
+                let values: [(String, [Double])] =
+                    isQuiet
+                    ? [("opacity", [0.35, 0.85, 0.35, 0.35])]
+                    : [("opacity", [0.42, 1, 0.42, 0.42]), ("transform.translation.y", [0, rise, 0, 0])]
                 for (keyPath, frames) in values {
                     let animation = CAKeyframeAnimation(keyPath: keyPath)
                     animation.values = frames
-                    animation.keyTimes = [0, 0.26, 0.52, 1]
+                    animation.keyTimes = isQuiet ? [0, 0.3, 0.6, 1] : [0, 0.26, 0.52, 1]
                     animation.timingFunctions = (0..<3).map { _ in CAMediaTimingFunction(name: .easeInEaseOut) }
                     animation.duration = period
-                    animation.beginTime = now + Double(index) * 0.14 - period
+                    animation.beginTime = now + Double(index) * delay - period
                     animation.repeatCount = .infinity
                     // Kept while the app is in the background.
                     animation.isRemovedOnCompletion = false

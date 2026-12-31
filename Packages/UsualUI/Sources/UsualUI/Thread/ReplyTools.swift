@@ -23,6 +23,8 @@ struct ReplyTools: Equatable {
     /// (`OpenToolLists`). With its item: some models number their calls afresh each turn.
     let id: String
     let used: [UsedTool]
+    /// The same calls, one after the other, for iPhone's list.
+    let story: [ToolStoryStep]
     /// Empty in the Simple view, which has `used`.
     let entries: [Entry]
 
@@ -40,10 +42,11 @@ struct ReplyTools: Equatable {
         }
         let first = items.first { $0.isStep } ?? items.first
         id = "\(first?.id ?? -1)-\(steps.first?.id ?? "")"
-        used = UsedTool.all(
-            in: steps, watched: time?.steps ?? [],
-            todos: ToolCount(done: todos.count(where: { $0.status == .done }), total: todos.count),
-            helpers: ToolCount(done: helpers.count(where: { !$0.isRunning }), total: helpers.count))
+        let watched = time?.steps ?? []
+        let done = ToolCount(done: todos.count(where: { $0.status == .done }), total: todos.count)
+        let finished = ToolCount(done: helpers.count(where: { !$0.isRunning }), total: helpers.count)
+        used = UsedTool.all(in: steps, watched: watched, todos: done, helpers: finished)
+        story = ToolStoryStep.all(in: steps, watched: watched, todos: done, helpers: finished)
         entries = showsTools ? Self.entries(items, time: time) : []
         if used.isEmpty, entries.isEmpty { return nil }
     }
