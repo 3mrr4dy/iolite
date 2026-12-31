@@ -1,7 +1,7 @@
 /**
  * A finished turn's work in a session, in one quiet line just before its answer: "Worked for 2m 14s". It opens onto
- * what happened, in order. Simple names the tools and how often each was used, never what they were
- * given or gave back; Advanced lists every step (turnWork.ts).
+ * what happened, in order. Simple tells each step in words (StoryList.tsx);
+ * Advanced lists what each was given and gave back (turnWork.ts).
  */
 import { ChevronRight } from 'lucide-react'
 import { useContext, useId, useRef, useState } from 'react'
@@ -12,7 +12,7 @@ import { OpenedRunsContext } from '@/features/thread/StepLines'
 import { HoldPlaceContext } from '@/features/thread/transcriptContext'
 import { runNames, type TurnWork, workEntries, workLine } from '@/features/thread/turnWork'
 import { Entry } from '@/features/thread/WorkEntries'
-import { WorkFold, workRows } from '@/features/thread/WorkFold'
+import { WorkFold, workCard, workRows } from '@/features/thread/WorkFold'
 import '@/features/thread/turnWork.css'
 
 export interface TurnWorkLineProps {
@@ -79,7 +79,7 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
         </button>
       )}
       {entries.length > 0 && (
-        <WorkFold id={id} open={open} starts={startsOpen} onClosed={() => holdPlace(false)} label="Work before the answer" className={cn(workRows, 'gap-3')}>
+        <WorkFold id={id} open={open} starts={startsOpen} onClosed={() => holdPlace(false)} label="Work before the answer" className={cn(showsTools ? workRows : workCard, 'gap-3')}>
           {/* Folding by itself, it has only what was on screen: the tools show when you open it. */}
           {entries.filter(({ kind }) => pressed || kind === 'words').map((entry) => (
             <Entry key={`${entry.kind}-${entry.id}`} entry={entry} showsTools={showsTools} found={reveals !== null && reveals.id === entry.id} />

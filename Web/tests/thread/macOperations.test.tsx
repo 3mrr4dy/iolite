@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-/** What a Mac app or window call did, in the list of a turn's tools (macOperation.ts, usedTools.ts, WorkEntries.tsx). */
+/** What a Mac app or window call did, in the list of a turn's tools (macOperation.ts, usedTools.ts, StoryList.tsx). */
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StepList } from '@/features/thread/StepLines'
 import { actionNote, usedTools } from '@/features/thread/usedTools'
-import { UsedTools } from '@/features/thread/WorkEntries'
+import { StoryList } from '@/features/thread/StoryList'
 import { readMacOperation } from '@/model/chat/macOperation'
 import { startedStep } from '@/model/chat/toolSteps'
 import { keepLiveDetails } from '@/model/chat/threadKept'
@@ -17,7 +17,7 @@ vi.hoisted(() => {
 })
 
 const wrapped = (name: string, operation: string, id: string) => ({
-  role: 'tool', name: 'tool_call', tool_call_id: id, args: { calls: [{ name, arguments: { operation, app_name: 'PRIVATE', value: 'PRIVATE' } }] }
+  role: 'tool', name: 'tool_call', tool_call_id: id, args: { calls: [{ name, arguments: { operation, app_name: 'Helium', value: 'PRIVATE' } }] }
 })
 const stepsOf = (state: ThreadState) => state.items.flatMap(({ content }) => (content.kind === 'activity' ? content.steps : []))
 const history = (...calls: object[]) => ThreadState.fromHistory(parseHistory([{ role: 'user', text: 'Go' }, ...calls, { role: 'assistant', text: 'Done' }]), false)
@@ -84,10 +84,11 @@ describe('the list', () => {
     const state = sixCalls()
     const tools = usedTools(stepsOf(state))
     expect(tools.map(({ label, count }) => [label, count])).toEqual([['Used an app on Mac', 6]])
-    const page = show(<UsedTools tools={tools} />)
-    expect([...page.querySelectorAll('ul[aria-label="What your Mac was asked to do"] > li')].map((row) => row.textContent)).toEqual([
-      'Open app', 'Read window', 'Bring app forward', 'Press key · 2 times', 'Read window'
+    const page = show(<StoryList steps={stepsOf(state)} />)
+    expect([...page.querySelectorAll('.story-says')].map((row) => row.textContent)).toEqual([
+      'Open Helium', 'Read Helium’s window', 'Bring Helium forward', 'Press a key in Helium ×2', 'Read Helium’s window'
     ])
+    expect(JSON.stringify(state.items)).not.toContain('Helium')
     expect(JSON.stringify(state.items) + page.innerHTML).not.toContain('PRIVATE')
   })
 

@@ -11,7 +11,6 @@ const outline = 'M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 2
 const tilts: Partial<Record<IoState, number>> = { working: -5, 'needs-approval': 4, done: -12 }
 const tiltOf = (state: IoState) => tilts[state] ?? -10
 
-/** `io-look`, `io-eye` and `io-cursor` are what the waiting line moves (features/thread/activity.css); elsewhere they rest. */
 function Expression({ state }: { state: IoState }) {
   if (state === 'working') {
     return (

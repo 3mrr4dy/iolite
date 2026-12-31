@@ -15,9 +15,10 @@ vi.hoisted(() => {
   window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as never
 })
 
-const secret = { context: 'SECRET', summary: 'SECRET', command: 'SECRET', output: 'SECRET' }
+const secret = { context: '/SECRET/notes.md', summary: 'SECRET', command: 'npm test --token SECRET', output: 'SECRET' }
+let calls = 0
 /** `!` after a name: that call failed. */
-const used = (...calls: string[]): TranscriptItem['content'] => ({ kind: 'activity', steps: calls.map((call, at): ToolStep => ({ id: `${call}-${at}`, name: call.replace('!', ''), ...secret, state: call.endsWith('!') ? 'failed' : 'done' })) })
+const used = (...names: string[]): TranscriptItem['content'] => ({ kind: 'activity', steps: names.map((call): ToolStep => ({ id: `call-${calls++}`, name: call.replace('!', ''), ...secret, state: call.endsWith('!') ? 'failed' : 'done' })) })
 const says = (text: string) => ({ kind: 'assistant', text }) as const
 const user = { kind: 'user', text: 'Go' } as const
 const progress: TranscriptItem['content'] = { kind: 'progress', todos: [{ id: 'a', text: 'Check', status: 'done' }], helpers: [] }
@@ -43,7 +44,7 @@ describe('in a Bot’s chat', () => {
   it('never says how long a reply took', () => {
     const items = transcript(user, used('terminal'), says('Done'))
     const [work] = finished(items, { times: { 2: { seconds: 134, steps: [] } } })
-    expect(replyTools(work, items, false).label).toBe('Ran commands')
+    expect(replyTools(work, items, false).title).toBe('Ran npm test')
   })
 })
 
@@ -53,14 +54,9 @@ describe('the mark', () => {
     return replyTools(finished(items)[0], items, false)
   }
 
-  it('has each icon once, and three at most', () => {
-    expect(mark('mcp__harbor__search', 'mcp__linear__list').icons).toHaveLength(1)
-    expect(mark('read_file', 'terminal', 'web_search', 'memory', 'cronjob').icons).toHaveLength(3)
-  })
-
-  it('says in words what failed', () => {
-    expect(mark('web_search', 'terminal')).toMatchObject({ failed: false, label: 'Used 2 tools' })
-    expect(mark('web_search', 'terminal!')).toMatchObject({ failed: true, label: 'Used 2 tools, 1 call didn’t work' })
+  it('counts its steps and knows when one failed', () => {
+    expect(mark('web_search', 'terminal')).toMatchObject({ failed: false, title: '2 steps' })
+    expect(mark('web_search', 'terminal!')).toMatchObject({ failed: true, title: '2 steps' })
   })
 })
 
@@ -80,15 +76,17 @@ describe('opened', () => {
     const tools = replyTools(finished(items, { showsTools })[0], items, showsTools)
     act(() => root!.render(<div onContextMenu={menu}><ReplyTools used={tools} /></div>))
     const button = page.querySelector('button')!
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(button.getAttribute('aria-label')).toBe('3 steps, something didn’t work')
     await act(async () => button.click())
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     return { list: document.getElementById(button.getAttribute('aria-controls')!)!, menu }
   }
 
-  it('names each tool once in Simple, never what it was given or gave back', async () => {
+  it('tells every step in order in Simple, never a whole path or command, or what came back', async () => {
     const { list } = await open(false)
-    expect([...list.querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Looked at files · 2 times', 'Couldn’t run commands'])
+    expect([...list.querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Read notes.md', 'Couldn’t run npm test', 'Read notes.md'])
     expect(document.body.innerHTML).not.toContain('SECRET')
   })
 

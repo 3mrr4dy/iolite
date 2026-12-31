@@ -10,7 +10,7 @@ import { at, bool, field, int, nonBlank, num, str, unwrappingObjectString } from
 import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'
 import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botTalk'
 import { readCommand } from '@/model/chat/botCommand'
-import { readMacOperation } from '@/model/chat/macOperation'
+import { readMacAct } from '@/model/chat/macAct'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
 import { withLiveReaction } from '@/model/chat/liveReaction'
@@ -128,7 +128,7 @@ export class ThreadState {
           readSpeech(step, message.args)
           readCommand(step, message.args)
           readSources(step, message.args)
-          readMacOperation(step, message.args)
+          readMacAct(step, message.args)
           // History keeps no tool's result, so a message's receipt isn't known.
           state.addStep(step, message.args, 'done', historyDate(message))
           break
@@ -575,7 +575,7 @@ export class ThreadState {
       if (seconds !== undefined) step.duration = seconds
       if (!failed) readSpeech(step, field(payload, 'args'), result)
       readCommand(step, field(payload, 'args'), result ?? null)
-      readMacOperation(step, field(payload, 'args'))
+      readMacAct(step, field(payload, 'args'), result ?? null)
       if (failed) delete step.sources
       else readSources(step, field(payload, 'args'), result)
     })

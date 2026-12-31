@@ -113,15 +113,15 @@ Choose the session title, then **Tools and profile** to see the model, approval
 mode, enabled toolsets and loaded tools. In a Bot chat, right-click the Bot or open
 its profile and choose **Bot Settings → This Chat**. On a phone you can also use **More**.
 
-While a Bot works, a small bubble says what it's doing and for how long. Choose it
-to open the turn's tools under it, and again to close them. The list never opens by
-itself. If you leave it open, it stays open under the finished reply. The Simple view
-names each kind of tool, how often it was used, what didn't work and how long it took
-when Hermes says. The Advanced view shows every step.
+While a Bot works, its bubble shows the Bot's face, three dots and, after five
+seconds, elapsed time. Reduce Motion keeps the face and dots still.
 
-In the Simple view, a line under a reply tells you which tools the assistant
-tried. Expand it for the individual tools when there are several. The app can
-show failures only when Hermes provides the outcome or the browser retained it.
+Select the bubble or its arrow to see the steps so far. In Simple view, they
+open beside the conversation or below the bubble if space is tight. Select a
+step to see more detail. When the reply arrives, the line under it opens the
+same list. It stays closed until you open it. Advanced view shows individual
+calls and their details inline. A failure is visible only when Hermes provides
+the outcome or the app retained it.
 
 The session title menu also has **Find in Session** and, when supported,
 **Export Session**. The model button opens controls for this session's model,

@@ -60,5 +60,7 @@ export function WorkFold({
   )
 }
 
-/** The rows of one list of work, on a hairline under the line that opens it: the same while the Bot works and after. */
+/** Around the Simple view's list (StoryList.tsx), under the line that opens it: the same while the Bot works and after. */
+export const workCard = 'my-1.5 flex flex-col'
+/** Every step of the Advanced view, on a hairline. */
 export const workRows = 'ms-2 my-1.5 flex flex-col border-s border-ink/10 ps-3 pe-1'

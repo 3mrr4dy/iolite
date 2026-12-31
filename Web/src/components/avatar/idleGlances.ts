@@ -35,6 +35,8 @@ function schedule() {
 function takeTurn() {
   if (document.hidden || prefersStillness()) return
   const onScreen = [...idle].filter((glyph) => {
+    // One in a waiting bubble has its own (workingFace.css).
+    if (glyph.closest('.reply-capsule')) return false
     const { top, bottom, width } = glyph.getBoundingClientRect()
     return width > 0 && bottom > 0 && top < window.innerHeight
   })

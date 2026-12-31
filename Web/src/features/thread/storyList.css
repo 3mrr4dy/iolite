@@ -1,0 +1,89 @@
+/* What a turn's tools did (StoryList.tsx): words, and one light for where it is. */
+.story-list {
+  position: relative;
+  color: color-mix(in srgb, var(--ink) 38%, var(--secondary-ink));
+  font-size: 14.5px;
+  line-height: 22px;
+}
+.story-row {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  padding: 6px 8px 6px 20px;
+  border-radius: 10px;
+  outline: none;
+  text-align: left;
+}
+.story-row:is(:hover, [aria-expanded='true'], [data-state='running']) {
+  color: var(--ink);
+}
+.story-row:focus-visible,
+.story-earlier:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.story-says {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+/* A clamped line is a box of its own; an open one has to be as well. */
+.story-says:not(.line-clamp-2) {
+  display: block;
+}
+.story-under {
+  display: block;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.story-problem {
+  color: var(--needs-you-ink);
+}
+.story-times {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.story-light {
+  position: absolute;
+  top: 14px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bot-accent, var(--primary));
+  opacity: 0;
+}
+.story-light[data-on] {
+  opacity: 1;
+}
+.story-earlier {
+  cursor: pointer;
+  padding: 4px 8px 4px 20px;
+  border-radius: 10px;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+}
+.story-earlier:hover {
+  color: var(--ink);
+}
+
+/* In the conversation itself, where there's no room beside it. */
+.story-inline {
+  width: min(360px, 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-row {
+    transition: color 0.4s ease-out;
+  }
+  .story-light {
+    transition: translate 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease-out;
+  }
+  .story-under {
+    animation: story-under-in 0.3s ease-out backwards;
+  }
+  @keyframes story-under-in {
+    from { opacity: 0; }
+  }
+}

@@ -102,7 +102,7 @@ describe('its line', () => {
       { role: 'user', text: 'Mac task' },
       { role: 'tool', name: 'tool_describe' },
       ...['mac_run', 'mac_run', 'mac_write', 'mac_read'].map((name, i) => ({
-        role: 'tool', name: 'tool_call', tool_call_id: String(i), args: { calls: [{ name, arguments: { path: '/PRIVATE' } }] }
+        role: 'tool', name: 'tool_call', tool_call_id: String(i), args: { calls: [{ name, arguments: { path: '/PRIVATE/notes.md', command: 'cat /PRIVATE/notes.md', content: 'PRIVATE' } }] }
       })),
       { role: 'assistant', text: 'Done' }
     ])
@@ -248,7 +248,7 @@ describe('opened', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const page = document.body.appendChild(document.createElement('div'))
     root = createRoot(page)
-    const secret = { context: 'SECRET', summary: 'SECRET', command: 'SECRET', output: 'SECRET' }
+    const secret = { context: '/SECRET/notes.md', summary: 'SECRET', command: 'npm test --token SECRET', output: 'SECRET' }
     const steps = calls.map((call) => step(call.replace('!', ''), { ...secret, state: call.endsWith('!') ? 'failed' : 'done' }))
     const items = transcript(user, says('Looking around'), { kind: 'activity', steps }, says('Done'), progress)
     const props = { items, showsTools: false, name: 'work', work: finished(items)[0], ...more }
@@ -289,13 +289,12 @@ describe('opened', () => {
     expect(line.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('names the tools in Simple, never what they were given or gave back', async () => {
+  it('tells each step in order in Simple, never a whole path or command, or what came back', async () => {
     const { page, line } = draw(['mcp__harbor__search', 'mcp__harbor__search!', 'mcp__harbor__open_page!', 'patch!', 'terminal', 'terminal'])
     await act(async () => line.click())
-    const rows = [...page.querySelectorAll('ul[aria-label="Tools used"] > li')]
-    expect(rows).toHaveLength(3)
-    expect([...rows[0].querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Search · 1 of 2 didn’t work', 'Open page · didn’t work'])
-    expect(rows.slice(1).map((row) => row.textContent)).toEqual(['Couldn’t edit files', 'Ran commands · 2 times'])
+    const rows = [...page.querySelectorAll('ol[aria-label="What it did"] > li')]
+    expect(rows.map((row) => row.textContent)).toEqual(['Search', 'Couldn’t search', 'Couldn’t open page', 'Couldn’t edit notes.md', 'Ran npm test ×2'])
+    expect(page.querySelectorAll('[aria-label="Didn’t work"]')).toHaveLength(3)
     expect(page.innerHTML).not.toContain('SECRET')
   })
 

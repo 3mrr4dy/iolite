@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IoStone, type IoState } from '@/components/avatar/IoStone'
 import { useIoPresence } from '@/components/avatar/ioPresence'
 import { type LinkState, linkNoteDelayMs, quietLink } from '@/gateway/linkStatus'
-import { ChatContactContext, WorkingLine, WorkingRow } from '@/features/thread/WorkingLine'
+import { ChatContactContext, WorkingLine } from '@/features/thread/WorkingLine'
 import { stoppingWords, thinkingWords } from '@/features/thread/transcriptRows'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { ThreadState } from '@/model/chat/threadState'
+import type { ToolStep } from '@/model/chat/transcriptItem'
 import { contactFromProfile, parseProfileRow } from '@/model/roster/profileRow'
 
 vi.hoisted(() => {
@@ -122,8 +123,8 @@ it('lets the check go by itself', () => {
 
 describe('the waiting line', () => {
   const main = contactFromProfile(parseProfileRow({ name: 'default', display_name: 'المساعد' })!)
-  const face = (words: string, usingTools = false) => {
-    act(() => root.render(<ChatContactContext value={main}><WorkingRow words={{ text: words }} usingTools={usingTools} /></ChatContactContext>))
+  const face = (words: string, steps: ToolStep[] | null = null) => {
+    act(() => root.render(<ChatContactContext value={main}><WorkingLine words={{ text: words }} steps={steps} agentName="iolite" still={false} /></ChatContactContext>))
     pass(1000)
     return host.querySelector<SVGElement>('.reply-face .io-stone')!
   }
@@ -138,17 +139,22 @@ describe('the waiting line', () => {
     document.documentElement.dataset.macCommand = 'first'
     act(() => { document.dispatchEvent(new Event('iolite:command')) })
     expect(button()?.getAttribute('data-stop-command')).toBe('first')
+    // Beside the bubble, which stays as it was.
+    expect(host.querySelector('.reply-capsule [data-stop-command]')).toBeNull()
     expect(host.querySelector('button[aria-expanded]')).not.toBeNull()
     delete document.documentElement.dataset.macCommand
     act(() => { document.dispatchEvent(new Event('iolite:command')) })
     expect(button()).toBeNull()
   })
 
-  it('wears the expression of what runs, and stays left to right beside an Arabic name', () => {
-    expect(face(thinkingWords).dataset.ioState).toBe('thinking')
-    expect(host.querySelectorAll('.io-look .io-eye')).toHaveLength(2)
-    expect(face('Reading a file…', true).dataset.ioState).toBe('working')
-    expect(host.querySelector('.io-cursor')).not.toBeNull()
+  it('keeps one resting face whatever runs, and stays left to right beside an Arabic name', () => {
+    const waiting = face(thinkingWords)
+    expect(waiting.dataset.ioState).toBe('ready')
+    expect(host.querySelectorAll('.io-eye')).toHaveLength(2)
+    animate.mockClear()
+    expect(face('Reading a file…', [{ id: 'a', name: 'read_file', context: '', state: 'running' }])).toBe(waiting)
+    expect(waiting.dataset.ioState).toBe('ready')
+    expect(animate).not.toHaveBeenCalled()
     expect(host.querySelector('.working-row')?.getAttribute('dir')).toBe('ltr')
   })
 

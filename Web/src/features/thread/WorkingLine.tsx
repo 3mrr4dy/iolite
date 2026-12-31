@@ -1,7 +1,7 @@
 /**
- * Port of Bubbles.swift's `WorkingRow` and ReplyTimeLine.swift's `ReplyElapsed`: what a Bot is doing
- * while you wait. One line from the moment you send until its words come: the same face stays in the
- * same place while what's beside it changes, and the steps so far open under it.
+ * Port of Bubbles.swift's `WorkingRow` and ReplyTimeLine.swift's `ReplyElapsed`: that a Bot is
+ * working while you wait. A Bot's bubble says only that, from the moment you send until its words come,
+ * and looks the same whatever it does: what it does is in the list it opens (WorkPanel.tsx).
  */
 import { ChevronRight } from 'lucide-react'
 import { createContext, type CSSProperties, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
@@ -14,12 +14,15 @@ import { cn } from '@/lib/utils'
 import { useReducedMotion } from '@/features/shell/navigation'
 import { leaveCapsule } from '@/features/thread/arrivalMotion'
 import { glideCapsule } from '@/features/thread/capsuleGlide'
+import { useInSight } from '@/features/thread/inSight'
 import { StepList, useOpenedRun } from '@/features/thread/StepLines'
-import { UsedTools } from '@/features/thread/WorkEntries'
-import { WorkFold, workRows } from '@/features/thread/WorkFold'
-import { toldSteps, usedTools } from '@/features/thread/usedTools'
+import { StoryList } from '@/features/thread/StoryList'
+import { WorkFold, workCard, workRows } from '@/features/thread/WorkFold'
+import { useWorkPanel, workPanelId } from '@/features/thread/workPanelModel'
+import { toldSteps } from '@/features/thread/usedTools'
 import { thinkingWords, typingWords, stoppingWords, reconnectingWords, type WorkingWords } from '@/features/thread/transcriptRows'
 import '@/features/thread/activity.css'
+import '@/features/thread/workingFace.css'
 
 /** The Bot this conversation is with, for its working avatar; `null` in a room. */
 export const ChatContactContext = createContext<Contact | null>(null)
@@ -121,8 +124,45 @@ function SessionMark() {
 /** The Bot whose face waits here. A session has none, and a room says who itself. */
 const botOf = (contact: Contact | null) => (contact && !contact.id.startsWith('session:') ? contact : null)
 
-/** The same face waits and then types. A tool or network delay has its own explanation. */
-export function WorkingRow({ words, still = false, usingTools = false }: { words: WorkingWords; still?: boolean; usingTools?: boolean }) {
+/** All a waiting Bot's bubble tells. Which tool runs, on what and how it goes never reaches it. */
+type BotState = 'working' | 'stopping' | 'reconnecting'
+
+/** A waiting Bot: its face, alive in ways of its own (workingFace.css) and not the work's, three quiet dots and, after a while, the time. */
+function BotRow({ bot, state, since }: { bot: Contact; state: BotState; since: number | null }) {
+  const reduced = useReducedMotion()
+  const working = state === 'working'
+  const expression = state === 'reconnecting' ? 'disconnected' : state === 'stopping' ? 'stopping' : bot.activity === 'needsYou' ? 'needs-approval' : 'ready'
+  const elapsed = useReplyElapsed(working ? since : null)
+  const row = useRef<HTMLSpanElement>(null)
+  const inSight = useInSight(row, '0px')
+  useLayoutEffect(() => glideCapsule(row.current, reduced))
+  return (
+    <span ref={row} dir="ltr" data-tone={expression} data-phase={working ? 'waiting' : 'activity'} data-moving={(working && !reduced) || undefined} data-away={!inSight || undefined} className="working-row flex h-7 min-w-0 items-center gap-2.5 text-[13px] text-secondary-ink">
+      <AgentAvatar contact={{ ...bot, activity: 'idle' }} ioState={expression} size={26} showsStatus={false} className="reply-face" />
+      <span role="status" className="inline-flex min-w-0 items-center">
+        {working ? (
+          <>
+            <span className="sr-only">{bot.name} is working</span>
+            <Dots />
+          </>
+        ) : <span className="truncate">{state === 'stopping' ? stoppingWords : reconnectingWords}</span>}
+      </span>
+      {elapsed && <Elapsed {...elapsed} />}
+    </span>
+  )
+}
+
+/** Not part of the status: a screen reader would say every second. */
+function Elapsed({ text, spoken }: { text: string; spoken: string }) {
+  return (
+    <span role="timer" dir="ltr" title="Total reply time" aria-label={`Total reply time, ${spoken}`} className="working-time shrink-0 text-secondary-ink tabular-nums">
+      {text}
+    </span>
+  )
+}
+
+/** The same line in a room or a session. */
+export function WorkingRow({ words, still = false }: { words: WorkingWords; still?: boolean }) {
   const contact = useContext(ChatContactContext)
   const bot = botOf(contact)
   const session = contact !== null && bot === null
@@ -131,30 +171,15 @@ export function WorkingRow({ words, still = false, usingTools = false }: { words
   const typing = words.text === typingWords
   const expression = words.text === reconnectingWords ? 'disconnected'
     : words.text === stoppingWords ? 'stopping'
-    : bot?.activity === 'needsYou' ? 'needs-approval' : usingTools ? 'working' : 'thinking'
+    : bot?.activity === 'needsYou' ? 'needs-approval' : 'ready'
   const elapsed = useReplyElapsed(still ? null : words.since ?? null)
-  const row = useRef<HTMLSpanElement>(null)
-  useLayoutEffect(() => glideCapsule(row.current, reduced))
   return (
-    <span ref={row} dir="ltr" data-tone={expression} className="working-row flex h-7 min-w-0 items-center gap-2 text-[13px] text-secondary-ink" data-phase={waiting ? 'waiting' : typing ? 'typing' : 'activity'} data-moving={(!still && !reduced) || undefined}>
-      {bot ? <AgentAvatar contact={{ ...bot, activity: still || reduced ? 'idle' : 'working' }} ioState={expression} size={26} showsStatus={false} className="reply-face" />
-        : session && <SessionMark />}
-      {!session && (waiting || typing) ? (
-        <span role="status" aria-live="polite" aria-atomic="true" className="inline-flex min-w-0 items-center">
-          {waiting ? (
-            <>
-              <span className="sr-only">{bot?.name ?? 'Assistant'} is working</span>
-              <Dots className="pe-1" />
-            </>
-          ) : <span className="reply-typing text-[15px] leading-[22px]">{typingWords}</span>}
-        </span>
-      ) : <Words words={words} reduced={reduced} dots={bot !== null && !still && !reduced} />}
-      {elapsed && (
-        // Not part of the status: a screen reader would say every second.
-        <span role="timer" dir="ltr" title="Total reply time" aria-label={`Total reply time, ${elapsed.spoken}`} className="working-time shrink-0 text-secondary-ink tabular-nums">
-          {elapsed.text}
-        </span>
-      )}
+    <span dir="ltr" data-tone={expression} className="working-row flex h-7 min-w-0 items-center gap-2 text-[13px] text-secondary-ink" data-phase={waiting ? 'waiting' : typing ? 'typing' : 'activity'} data-moving={(!still && !reduced) || undefined}>
+      {bot ? (
+        <AgentAvatar contact={{ ...bot, activity: 'idle' }} ioState={expression} size={26} showsStatus={false} className="reply-face" />
+      ) : session && <SessionMark />}
+      <Words words={words} reduced={reduced} dots={bot !== null && !still && !reduced} />
+      {elapsed && <Elapsed {...elapsed} />}
     </span>
   )
 }
@@ -182,20 +207,27 @@ function StopMacCommand() {
   )
 }
 
+/** The press reaches over the chevron after the bubble (its gap and size, short of the stop button), while the focus ring stays round the bubble. */
+const openerReach = "after:absolute after:inset-y-0 after:left-full after:w-[22px] after:content-['']"
+
 /**
  * The waiting line of a chat's running turn. `steps`: what opens under it when you press it, and only
- * then; `simple` names the tools and nothing more. `onFolded`: that list has closed. A Bot's line is a
+ * then; `simple` tells them in words (StoryList.tsx). `onFolded`: that list has closed. A Bot's line is a
  * small bubble, as tall as one line of a message and where the message will be: the finished reply opens
  * out of it (`arrivalMotion.ts`). This is app UI and stays
  * on the left. The question, response and dynamic tool targets have their own direction.
  */
 export function WorkingLine({ words, steps, simple = false, agentName, still, onFolded }: { words: WorkingWords; steps: readonly ToolStep[] | null; simple?: boolean; agentName: string; still: boolean; onFolded?: () => void }) {
   const [opened, setOpened] = useOpenedRun(steps)
-  const open = opened && steps !== null
+  const panel = useWorkPanel(simple && steps?.[0] ? [steps[0].id] : [])
+  const open = panel ? panel.open : opened && steps !== null
   const count = !steps ? 0 : simple ? toldSteps(steps).length : steps.length
   const listId = useId()
-  const capsule = botOf(useContext(ChatContactContext)) !== null
+  const bot = botOf(useContext(ChatContactContext))
+  const capsule = bot !== null
   const head = useRef<HTMLDivElement>(null)
+  const chevron = <ChevronRight aria-hidden="true" className="activity-chevron pointer-events-none size-3 shrink-0 text-secondary-ink opacity-70" />
+  const stop = steps?.some(step => step.state === 'running' && (step.name === 'mac_run' || step.name === 'request_mac_action')) && <StopMacCommand />
   // On its way out, while it can still be measured.
   useLayoutEffect(() => {
     const line = head.current
@@ -204,37 +236,45 @@ export function WorkingLine({ words, steps, simple = false, agentName, still, on
   }, [capsule])
   return (
     <div dir="ltr" data-open={open} className="activity-line flex w-full min-w-0 flex-col">
-      {/* Dots alone sit tight in the bubble. Its time needs the room words have, or it touches the round end. */}
-      {/* The button lies over the line instead of holding it, so the face isn't drawn again when the first step gives it something to open. */}
-      <div
-        ref={head}
-        className={cn(
-          'group/head relative flex w-fit min-w-0 items-center gap-2',
-          capsule
-            ? ['reply-capsule bubble-incoming max-w-full rounded-bubble bg-bubble py-[5px] ps-1.5', words.text === thinkingWords && !steps ? 'pe-1.5 has-[.working-time]:pe-3.5' : 'pe-3.5']
-            : ['-ms-1.5 max-w-[calc(100%+0.375rem)] rounded-lg px-1.5', steps && 'hover:bg-bubble']
-        )}
-      >
-        <WorkingRow words={words} still={still} usingTools={steps?.some(step => step.state === 'running')} />
-        {steps && (
-          <>
-            {count > 1 && <span aria-hidden="true" className="activity-count shrink-0 text-[11.5px] text-secondary-ink tabular-nums">{count}</span>}
-            <ChevronRight aria-hidden="true" className="activity-chevron size-3 shrink-0 text-secondary-ink opacity-70" />
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={open ? listId : undefined}
-              aria-label={`${agentName}’s steps so far, ${count}`}
-              onClick={() => setOpened(!open)}
-              className={cn('absolute inset-0 cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:-inset-y-2', capsule ? 'rounded-bubble' : 'rounded-lg')}
-            />
-          </>
-        )}
-        {steps?.some(step => step.state === 'running' && (step.name === 'mac_run' || step.name === 'request_mac_action')) && <StopMacCommand />}
+      {/* What comes and goes with the steps stands after a Bot's bubble, so the bubble itself never changes with them. */}
+      <div className="group/head flex w-full min-w-0 items-center gap-1.5">
+        {/* The button lies over the line instead of holding it, so the face isn't drawn again when the first step gives it something to open. */}
+        <div
+          ref={head}
+          className={cn(
+            'relative flex w-fit min-w-0 items-center gap-2',
+            capsule
+              ? 'reply-capsule bubble-incoming max-w-full rounded-bubble bg-bubble py-[5px] ps-1.5 pe-3.5'
+              : ['-ms-1.5 max-w-[calc(100%+0.375rem)] rounded-lg px-1.5', steps && 'hover:bg-bubble']
+          )}
+        >
+          {bot ? (
+            <BotRow bot={bot} state={still || words.text === reconnectingWords ? 'reconnecting' : words.text === stoppingWords ? 'stopping' : 'working'} since={words.since ?? null} />
+          ) : <WorkingRow words={words} still={still} />}
+          {steps && (
+            <>
+              {count > 1 && !capsule && <span aria-hidden="true" className="activity-count shrink-0 text-[11.5px] text-secondary-ink tabular-nums">{count}</span>}
+              {!capsule && chevron}
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={open ? (panel ? workPanelId : listId) : undefined}
+                aria-label={capsule ? `${agentName}’s steps` : `${agentName}’s steps so far, ${count}`}
+                // The message box keeps its focus: losing it, it gets shorter and this line moves from under the press.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={panel ? panel.toggle : () => setOpened(!open)}
+                className={cn('absolute inset-0 cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:-inset-y-2', capsule ? [openerReach, 'rounded-bubble'] : 'rounded-lg')}
+              />
+            </>
+          )}
+          {!capsule && stop}
+        </div>
+        {capsule && steps && chevron}
+        {capsule && stop}
       </div>
-      {steps && (
-        <WorkFold id={listId} open={open} onClosed={onFolded} label="Steps so far" className={workRows}>
-          {simple ? <UsedTools tools={usedTools(steps)} /> : <StepList steps={steps} />}
+      {steps && !panel && (
+        <WorkFold id={listId} open={open} onClosed={onFolded} label="Steps so far" className={simple ? workCard : workRows}>
+          {simple ? <div className="story-inline"><StoryList steps={steps} /></div> : <StepList steps={steps} />}
         </WorkFold>
       )}
     </div>

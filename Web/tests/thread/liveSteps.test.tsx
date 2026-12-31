@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 /** A running Bot's waiting line, and the one list that opens under it and then under the reply (WorkingLine.tsx, WorkEntries.tsx, WorkFold.tsx, ReplyTools.tsx). */
-import { act, type ReactNode } from 'react'
+import { act, type ReactNode, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BotGlyph } from '@/components/avatar/BotGlyph'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { glideCapsule } from '@/features/thread/capsuleGlide'
 import { nowDoing } from '@/features/thread/liveActivity'
 import { ReplyTools } from '@/features/thread/ReplyTools'
@@ -11,8 +13,11 @@ import { OpenedRunsContext } from '@/features/thread/StepLines'
 import { StreamingReply } from '@/features/thread/StreamingReply'
 import { finishedWork } from '@/features/thread/turnWork'
 import { callsNote, usedTools } from '@/features/thread/usedTools'
+import { WorkPanel } from '@/features/thread/WorkPanel'
+import { WorkPanelContext } from '@/features/thread/workPanelModel'
 import { ChatContactContext, WorkingLine } from '@/features/thread/WorkingLine'
 import { StreamSignal } from '@/model/chat/threadContext'
+import { macDetails } from '@/model/chat/macAct'
 import { ThreadState } from '@/model/chat/threadState'
 import type { Contact } from '@/model/contact'
 import type { StepState, ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
@@ -79,20 +84,21 @@ describe('on the page', () => {
   const toggle = () => page.querySelector<HTMLButtonElement>('button[aria-expanded]')!
   const press = () => act(() => toggle().click())
   const settle = () => act(() => void vi.advanceTimersByTime(1000))
-  const rows = () => [...page.querySelectorAll('ul[aria-label="Tools used"] > li')].map((row) => row.textContent)
+  const rows = () => [...page.querySelectorAll('ol[aria-label="What it did"] > li')].map((row) => row.textContent)
 
-  it('opens only when pressed, follows the steps, and shows nothing they were given', () => {
+  it('opens only when pressed, follows the steps, and shows no whole path or result', () => {
     draw([step('a', 'terminal')])
     draw([step('a', 'terminal'), step('b', 'vision_analyze', 'running')])
     settle()
     expect(rows()).toEqual([])
     press()
-    expect(document.getElementById(toggle().getAttribute('aria-controls')!)?.querySelector('ul')).not.toBeNull()
-    expect(rows()).toEqual(['Ran commands', 'Looking at an image'])
+    expect(document.getElementById(toggle().getAttribute('aria-controls')!)?.querySelector('ol')).not.toBeNull()
+    expect(rows()).toEqual(['Ran path', 'Looking at an image'])
     const kept = page.querySelectorAll('li')[1]
     draw([step('a', 'terminal'), step('b', 'vision_analyze', 'failed'), step('c', 'patch', 'running')])
-    expect(rows()).toEqual(['Ran commands', 'Couldn’t look at an image', 'Editing a file'])
+    expect(rows()).toEqual(['Ran path', 'Couldn’t look at an image', 'Editing path'])
     expect(page.querySelectorAll('li')[1]).toBe(kept)
+    expect(kept.querySelector('[aria-label="Didn’t work"]')).not.toBeNull()
     // Only what came in while it was open makes its own room.
     expect([...page.querySelectorAll('li')].map((row) => row.hasAttribute('data-fresh'))).toEqual([false, false, true])
     expect(page.innerHTML).not.toContain('PRIVATE')
@@ -166,16 +172,117 @@ describe('on the page', () => {
     expect(page.querySelector('.activity-line')).toBeNull()
   })
 
-  it('moves three dots after a Bot’s action in place of its “…”, and says the whole words', () => {
+  describe('a Bot’s bubble', () => {
     const bot = { id: 'scout', name: 'Scout', kind: 'agent', activity: 'working', memberIds: [] } as unknown as Contact
-    const line = (still: boolean) => show(<ChatContactContext value={bot}><WorkingLine words={{ text: 'Looking at an image…' }} steps={null} agentName="Scout" still={still} /></ChatContactContext>)
-    line(false)
-    const status = () => page.querySelector('[role="status"]')!
-    expect([status().textContent, status().getAttribute('aria-label')]).toEqual(['Looking at an image', 'Looking at an image…'])
-    expect(page.querySelectorAll('.activity-dots i')).toHaveLength(3)
-    line(true)
-    expect(status().textContent).toBe('Looking at an image…')
-    expect(page.querySelector('.activity-dots')).toBeNull()
+    const wrapped = { operation: 'press', [macDetails]: { app: 'SecretApp', reason: 'SecretReason' } } as Partial<ToolStep>
+    const phases: [string, { text: string; target?: string; progress?: string }, ToolStep[] | null][] = [
+      ['thinking', { text: 'Thinking…' }, null],
+      ['a tool with a target', { text: 'Reading', target: 'SecretFile', progress: '40%' }, [step('a', 'read_file', 'running', { progress: '40%' })]],
+      ['a press on the Mac', { text: 'Pressing SecretButton…' }, [step('a', 'read_file'), step('b', 'mac_window', 'running', wrapped)]],
+      ['a step that failed', { text: 'Reviewing Mac results…' }, [step('a', 'read_file'), step('b', 'mac_window', 'failed', wrapped)]],
+      ['several at once', { text: 'Running 3 tools…' }, [step('a', 'read_file'), step('c', 'terminal', 'running'), step('d', 'web_search', 'running')]],
+      ['to-dos', { text: 'Working…', progress: '2 of 5 done' }, [step('a', 'read_file')]],
+      ['typing', { text: 'Typing…' }, [step('a', 'read_file')]]
+    ]
+    const line = (words: { text: string; since?: number }, steps: ToolStep[] | null, still = false) =>
+      show(<ChatContactContext value={bot}><WorkingLine words={words} steps={steps} simple agentName="Scout" still={still} /></ChatContactContext>)
+    const bubble = () => page.querySelector<HTMLElement>('.reply-capsule')!
+    const row = () => bubble().querySelector('.working-row')!
+    /** Everything it says, seen or spoken. */
+    const says = () => [bubble().textContent, ...[bubble(), ...bubble().querySelectorAll('*')].flatMap((node) => ['title', 'aria-label', 'aria-description', 'aria-valuetext'].map((name) => node.getAttribute(name)))].filter(Boolean)
+
+    it('says only that it works, in the same drawing, whatever the tools do', () => {
+      line(phases[0][1], null)
+      const [first, look] = [row(), row().outerHTML]
+      for (const [name, words, steps] of phases) {
+        line(words, steps)
+        settle()
+        expect(row(), name).toBe(first)
+        expect(row().outerHTML, name).toBe(look)
+        expect(says(), name).toEqual(['Scout is working', ...(steps ? ['Scout’s steps'] : [])])
+      }
+    })
+
+    it('leaves its face to the bubble: nothing else has it blink or look aside', () => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 10, bottom: 36, width: 26 } as DOMRect)
+      const animate = vi.fn()
+      Element.prototype.animate = animate as never
+      show(<BotGlyph id="scout" main={false} working={false} cutOut={false} size={26} />)
+      act(() => void vi.advanceTimersByTime(12_000))
+      expect(animate).toHaveBeenCalled()
+      line(phases[0][1], null)
+      expect(row().querySelector('.reply-face .bot-glyph')).not.toBeNull()
+      animate.mockClear()
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(animate).not.toHaveBeenCalled()
+      delete (Element.prototype as { animate?: unknown }).animate
+      vi.restoreAllMocks()
+    })
+
+    it('waits while it’s scrolled out of sight', () => {
+      let sees: (entries: { isIntersecting: boolean }[]) => void = () => undefined
+      vi.stubGlobal('IntersectionObserver', class { constructor(told: typeof sees) { sees = told } observe() {} disconnect() {} })
+      line(phases[0][1], null)
+      act(() => sees([{ isIntersecting: true }]))
+      expect(row().hasAttribute('data-away')).toBe(false)
+      act(() => sees([{ isIntersecting: false }]))
+      expect(row().hasAttribute('data-away')).toBe(true)
+    })
+
+    it('stays still with less motion asked for in the app', () => {
+      chatPreferences.set('reducedMotion', true)
+      line(phases[0][1], null)
+      expect(row().hasAttribute('data-moving')).toBe(false)
+      act(() => chatPreferences.set('reducedMotion', false))
+      expect(row().hasAttribute('data-moving')).toBe(true)
+    })
+
+    it('adds only the time once it has gone on a while', () => {
+      line({ text: 'Thinking…', since: Date.now() - 158_000 }, null)
+      expect(says()).toEqual(['Scout is working2m 38s', 'Total reply time', expect.stringMatching(/^Total reply time, 2 min/)])
+    })
+
+    it.each([
+      ['Stopping…', false, 'Stopping…', 'stopping'],
+      ['Reconnecting…', true, 'Reconnecting…', 'disconnected'],
+      ['Reading SecretFile…', true, 'Reconnecting…', 'disconnected']
+    ])('says what holds the reply up, and nothing moves: %s', (text, still, shown, tone) => {
+      line({ text }, [step('a', 'read_file', 'running')], still)
+      expect(bubble().querySelector('[role="status"]')?.textContent).toBe(shown)
+      expect([row().getAttribute('data-tone'), row().hasAttribute('data-moving'), bubble().querySelector('.thinking-dots')]).toEqual([tone, false, null])
+    })
+
+    it('opens and closes the panel that has the details, and only when pressed', () => {
+      const steps = [step('a', 'read_file', 'done', { context: 'notes.md' }), step('b', 'terminal', 'failed', { exitCode: 1 })]
+      function Chat({ running }: { running: boolean }) {
+        const [shown, setShown] = useState<string | null>(null)
+        return (
+          <WorkPanelContext value={{ shown, show: setShown }}>
+            <ChatContactContext value={bot}>{running ? <WorkingLine words={{ text: 'Running a command…' }} steps={steps} simple agentName="Scout" still={false} /> : <ReplyTools used={finishedUse} />}</ChatContactContext>
+            <WorkPanel turn={shown ? { key: shown, asked: 'Go', steps, running, seconds: null } : null} onClose={() => setShown(null)} />
+          </WorkPanelContext>
+        )
+      }
+      const { used: finishedUse } = finished(['read_file', 'terminal'])
+      const panel = () => page.querySelector('#work-panel:not([data-leaving])')
+      finishedUse!.names = ['a']
+      show(<Chat running />)
+      settle()
+      expect(panel()).toBeNull()
+      press()
+      expect(panel()?.textContent).toContain('Read notes.md')
+      expect(panel()?.textContent).toContain('It ended with an error (1)')
+      expect(says()).toEqual(['Scout is working', 'Scout’s steps'])
+      press()
+      expect(panel()).toBeNull()
+      press()
+      show(<Chat running={false} />)
+      expect(panel()?.textContent).toContain('Read notes.md')
+      press()
+      expect(panel()).toBeNull()
+      press()
+      expect(panel()).not.toBeNull()
+    })
   })
 })
 

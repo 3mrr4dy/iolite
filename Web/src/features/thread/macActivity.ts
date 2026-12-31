@@ -26,6 +26,7 @@ const operationWords: Record<MacOperation, string> = {
   inspect: 'Read window',
   press: 'Press button',
   press_sequence: 'Press several buttons',
+  fill_fields: 'Fill in fields',
   set_text: 'Fill in text',
   move: 'Move pointer',
   click: 'Click',

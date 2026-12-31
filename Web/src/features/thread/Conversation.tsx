@@ -31,6 +31,8 @@ import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
 import { CardDeck, type CardSlot } from '@/features/thread/cards/CardDeck'
 import { NoticeLine, ProgressLines } from '@/features/thread/FoldedLines'
+import { WorkPanel, type PanelTurn } from '@/features/thread/WorkPanel'
+import { useRoomForPanel, WorkPanelContext, type WorkPanelControl } from '@/features/thread/workPanelModel'
 import { ActivityLine, OpenedRunsContext } from '@/features/thread/StepLines'
 import { ChatContactContext } from '@/features/thread/WorkingLine'
 import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
@@ -47,7 +49,7 @@ import { StreamingReply } from '@/features/thread/StreamingReply'
 import { ReplyTools } from '@/features/thread/ReplyTools'
 import { replyTools, ReplyToolsContext } from '@/features/thread/replyToolsModel'
 import { TurnWorkLine } from '@/features/thread/TurnWorkLine'
-import { finishedWork } from '@/features/thread/turnWork'
+import { finishedWork, runNames, stepsOf } from '@/features/thread/turnWork'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
@@ -198,6 +200,16 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const usedAt = useMemo(() => new Map(session ? [] : works.map((work) => [work.at, replyTools(work, items, showsTools)])), [session, works, items, showsTools])
   // The line of a turn's work has the date of what it stands for.
   const datedItems = useMemo(() => (showsTools && works.length === 0 ? items : items.filter((item, at) => worksAt.has(at) || (!folded.has(at) && (showsTools || !isToolActivity(item))))), [items, showsTools, works, folded, worksAt])
+  // Simple's list of a turn's tools floats beside the conversation where there's room. Advanced has every step in the conversation itself.
+  const roomy = useRoomForPanel(content)
+  const [panelName, setPanelName] = useState<string | null>(null)
+  const panel = useMemo<WorkPanelControl | null>(() => (roomy && !showsTools ? { shown: panelName, show: setPanelName } : null), [roomy, showsTools, panelName])
+  const panelTurn = useMemo<PanelTurn | null>(() => {
+    if (!panel || panelName === null) return null
+    if (simpleRun?.[0]?.id === panelName) return { key: panelName, asked: askedBefore(items, items.findIndex(({ content }) => content.kind === 'activity' && content.steps[0]?.id === panelName)), steps: simpleRun, running: true, seconds: null }
+    const work = works.find((one) => runNames(one, items).includes(panelName))
+    return work ? { key: panelName, asked: askedBefore(items, work.at), steps: stepsOf(work, items), running: false, seconds: work.time?.seconds ?? null } : null
+  }, [panel, panelName, simpleRun, works, items])
   /** The turn that ran here just ended: its work was on screen, and folds from there. */
   const [turn, setTurn] = useState({ running, load, ended: false })
   if (turn.running !== running || turn.load !== load) setTurn({ running, load, ended: turn.running && !running && turn.load === load })
@@ -393,6 +405,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         <WidgetContext.Provider value={widgets}>
           <ChatContactContext.Provider value={contact}>
             <OpenedRunsContext.Provider value={openedRuns}>
+            <WorkPanelContext.Provider value={panel}>
             <BotDirectoryContext.Provider value={directory}>
               <WaitingAsksContext.Provider value={waitingAsks}>
                 <div ref={content} className={session ? 'contents' : 'bot-chat contents'} data-tinted={!!tint || undefined} style={tint ? { '--bot-accent': tint } as CSSProperties : undefined}>
@@ -417,16 +430,24 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     header={header}
                     label={session ? 'Session messages' : `Conversation with ${agentName}`}
                   />
+                  <WorkPanel turn={panelTurn} onClose={() => setPanelName(null)} />
                 </div>
                 {pictures.viewer}
               </WaitingAsksContext.Provider>
             </BotDirectoryContext.Provider>
+            </WorkPanelContext.Provider>
             </OpenedRunsContext.Provider>
           </ChatContactContext.Provider>
         </WidgetContext.Provider>
       </MediaContext.Provider>
     </MessageActionsContext.Provider>
   )
+}
+
+/** What you wrote that began the turn with the item at `at`; `null` when something else did. */
+function askedBefore(items: readonly TranscriptItem[], at: number): string | null {
+  const start = items.slice(0, Math.max(at, 0)).findLast(({ content }) => ['user', 'routine', 'botMessage', 'botAnswer'].includes(content.kind))
+  return start?.content.kind === 'user' ? start.content.text.trim().split('\n')[0].slice(0, 200) || null : null
 }
 
 /**
