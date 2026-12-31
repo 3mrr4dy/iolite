@@ -147,22 +147,24 @@
         }
     }
 
-    /// What a turn did or is doing, step by step in the order it came: what each was, how it went and how
-    /// long it took. Never what a tool was given or gave back. A long list shows its newest steps, and the
-    /// earlier ones are a tap away. The Advanced view lists every step.
+    /// What a turn did or is doing, step by step in the order it came, each after a small mark: what it was,
+    /// how it went and how long it took. Never what a tool was given or gave back. The Advanced view lists
+    /// every step.
     struct ToolActivityList: View {
         let tools: ReplyTools
-        @State private var showsEarlier = false
+        @State private var fold: ToolStoryFold
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+        init(tools: ReplyTools) {
+            self.tools = tools
+            _fold = State(initialValue: ToolStoryFold(count: tools.story.count))
+        }
+
         var body: some View {
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 10) {
                 if tools.entries.isEmpty {
-                    let earlier = ToolStoryStep.earlier(of: tools.story.count)
-                    if earlier > 0 { more(earlier) }
-                    ForEach(showsEarlier ? tools.story[...] : tools.story.dropFirst(earlier)) {
-                        ToolStoryRow(step: $0).transition(.opacity)
-                    }
+                    if fold.folds { earlier }
+                    ForEach(tools.story.dropFirst(fold.hidden)) { ToolStoryRow(step: $0).transition(.opacity) }
                 } else {
                     ReplyToolsRows(tools: tools)
                 }
@@ -172,18 +174,55 @@
             .accessibilityLabel(Text("Tools used for this reply"))
         }
 
-        private func more(_ earlier: Int) -> some View {
-            Button {
-                withAnimation(reduceMotion ? nil : ToolFoldMotion.spring) { showsEarlier.toggle() }
+        private var earlier: some View {
+            let failed = tools.story.prefix(fold.hidden).contains { $0.state == .failed }
+            return Button {
+                withAnimation(reduceMotion ? nil : ToolFoldMotion.spring) { fold.toggle(count: tools.story.count) }
             } label: {
-                Text(showsEarlier ? "Show fewer" : "\(earlier) earlier")
+                HStack(spacing: 0) {
+                    ToolStoryMark(state: failed ? .failed : nil)
+                    HStack(spacing: 6) {
+                        Text(fold.hidden > 0 ? "\(fold.hidden) earlier steps" : "Show fewer")
+                        Image(systemName: "chevron.down")
+                            .scaledFont(size: 9.5, weight: .semibold)
+                            .rotationEffect(.degrees(fold.hidden > 0 ? 0 : 180))
+                            .accessibilityHidden(true)
+                    }
                     .scaledFont(size: 13)
                     .foregroundStyle(Theme.secondaryInk)
-                    .padding(.leading, 26)
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
+                }
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.clickable)
+            .accessibilityValue(failed ? Text("Something didn’t work") : Text(verbatim: ""))
+        }
+    }
+
+    /// Before each step: quiet once it's over, lit while it runs, amber when it didn't work.
+    private struct ToolStoryMark: View {
+        /// `nil` for no mark, with its room kept.
+        let state: UsedTool.State?
+        @ScaledSize(relativeTo: .subheadline) private var room: CGFloat = 18
+
+        var body: some View {
+            let isRunning = state == .running
+            Circle()
+                .fill(color)
+                .frame(width: isRunning ? 6 : 4, height: isRunning ? 6 : 4)
+                .background { if isRunning { Circle().fill(color.opacity(0.18)).padding(-3) } }
+                .frame(width: 8)
+                .frame(width: room, alignment: .leading)
+                .accessibilityHidden(true)
+        }
+
+        private var color: Color {
+            switch state {
+            case nil: .clear
+            case .running: Theme.accent
+            case .failed, .mixed: Theme.needsYouInk
+            case .done, .ended: Theme.ink.opacity(0.24)
+            }
         }
     }
 
@@ -194,17 +233,14 @@
         private var isRunning: Bool { step.state == .running }
 
         var body: some View {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: step.symbol)
-                    .scaledFont(size: 12)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .frame(minWidth: 18)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                ToolStoryMark(state: step.state)
+                    // Level with the middle of the first line's letters.
+                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4.5 }
                 words
                 Spacer(minLength: 10)
                 if isRunning {
                     WorkingDots(color: Theme.secondaryInk, moves: true)
-                        // Level with the middle of the letters.
                         .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 3 }
                         .accessibilityElement()
                         .accessibilityLabel(Text("Running"))
@@ -217,17 +253,15 @@
                         .accessibilityLabel(Text(verbatim: ReplyTimeWords.spoken(seconds)))
                 }
             }
-            .scaledFont(size: 13)
+            .scaledFont(size: 14)
             .accessibilityElement(children: .combine)
         }
 
         /// One text, so a long name keeps its note beside its last word.
         private var words: some View {
-            let failed = step.state == .failed
-            let title = Text(verbatim: step.title)
-                .foregroundStyle(isRunning ? Theme.ink : failed ? Theme.needsYouInk : Theme.secondaryInk)
+            let title = Text(verbatim: step.title).foregroundStyle(isRunning ? Theme.ink : Theme.secondaryInk)
             let note = Text(verbatim: step.note.map { " · " + $0 } ?? "")
-                .foregroundStyle(failed ? Theme.needsYouInk : Theme.secondaryInk)
+                .foregroundStyle(step.state == .failed ? Theme.needsYouInk : Theme.secondaryInk)
             return Text("\(title)\(note)")
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

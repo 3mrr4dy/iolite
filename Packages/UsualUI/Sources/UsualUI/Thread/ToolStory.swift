@@ -9,14 +9,10 @@ struct ToolStoryStep: Equatable, Identifiable {
     var title: String
     /// Quieter, after it: what a service was asked, how often, how far it has got.
     var note: String?
-    let symbol: String
     /// Never `mixed`: a call that failed isn't joined with one that didn't.
     var state: UsedTool.State
     /// `nil` when nobody timed one of its calls.
     var seconds: TimeInterval?
-
-    /// A long list keeps its newest steps in sight.
-    static func earlier(of count: Int) -> Int { count > 8 ? count - 6 : 0 }
 
     /// The same calls that `UsedTool.all` tells by kind, in the order they came. The same thing done
     /// again right after itself is one step with a count.
@@ -82,9 +78,27 @@ struct ToolStoryStep: Equatable, Identifiable {
             let note = [asked, often, progress ?? running.flatMap(UsedTool.percent)].compactMap(\.self)
             return ToolStoryStep(
                 id: id, title: own ?? doing ?? (saysFailed ? name.couldNot : name.did),
-                note: note.isEmpty ? nil : note.joined(separator: " · "), symbol: name.symbol,
+                note: note.isEmpty ? nil : note.joined(separator: " · "),
                 state: running != nil ? .running : failed ? .failed : seconds == nil ? .ended : .done,
                 seconds: seconds)
         }
     }
+}
+
+/// How much of a long list shows: it opens at its newest steps, and the earlier ones are a tap away.
+/// Settled as the list opens, so a step that comes later never takes one you're reading away.
+struct ToolStoryFold: Equatable {
+    /// How many of the first steps are out of sight.
+    private(set) var hidden: Int
+    /// It opened long enough to have a line for the earlier ones.
+    let folds: Bool
+
+    init(count: Int) {
+        hidden = Self.earlier(of: count)
+        folds = hidden > 0
+    }
+
+    mutating func toggle(count: Int) { hidden = hidden > 0 ? 0 : Self.earlier(of: count) }
+
+    private static func earlier(of count: Int) -> Int { count > 8 ? count - 6 : 0 }
 }
