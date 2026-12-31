@@ -7,6 +7,7 @@
     <!-- Photos come from the phone's own camera app and codes from Google's scanner. Neither needs
          CAMERA, and declaring it (here or in a library) would make taking a photo ask for it. -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Dictation and voice notes. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
