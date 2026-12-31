@@ -1250,7 +1250,7 @@ public final class AppModel {
             return
         }
         await channel.decline(
-            request.id, code: 4404, message: "Usual Bot can't answer “\(request.method)” requests.")
+            request.id, code: 4404, message: "iolite can't answer “\(request.method)” requests.")
     }
 
     /// Writes the cache as you leave, while the device is still unlocked: the link can stay up a

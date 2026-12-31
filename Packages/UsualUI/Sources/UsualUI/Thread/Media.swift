@@ -278,7 +278,7 @@ enum ReplyImageLoading {
         do {
             let data = try await MediaLoading.data(source, store: store, owner: owner)
             guard let decoded = await MediaLoading.decodedAway(data, maxPixels: maxPixels) else {
-                return .failed(String(localized: "This isn't an image Usual Bot can show."))
+                return .failed(String(localized: "This isn't an image iolite can show."))
             }
             // Left meanwhile, perhaps for another gateway.
             try Task.checkCancellation()

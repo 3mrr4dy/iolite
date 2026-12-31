@@ -365,7 +365,7 @@ struct PictureViewer: View {
         do {
             let data = try await bytes(of: picture)
             guard let decoded = await MediaLoading.decodedAway(data, maxPixels: Self.fullPixels) else {
-                problem = String(localized: "This isn't an image Usual Bot can show.")
+                problem = String(localized: "This isn't an image iolite can show.")
                 return
             }
             guard picture.id == current.id else { return }
