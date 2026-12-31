@@ -79,14 +79,14 @@ struct UsedTool: Equatable, Identifiable {
     ) -> [UsedTool] {
         let seen = Dictionary(watched.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
         struct Calls {
-            let name: Name
+            let name: ToolName
             var actions: [Action] = []
             var count = 0
             var failed = 0
             var running: ToolStep?
             var seconds: TimeInterval? = 0
         }
-        let named = steps.filter { !isReasoning($0.name) }.map { (name: Name($0), step: $0) }
+        let named = steps.filter { !isReasoning($0.name) }.map { (name: ToolName($0), step: $0) }
         let used = named.filter { !$0.name.isDiscovery }
         var kinds: [Calls] = []
         for (name, step) in (used.isEmpty ? named : used) {
@@ -113,7 +113,7 @@ struct UsedTool: Equatable, Identifiable {
         return kinds.map { kind in
             let none = kind.failed == kind.count
             // A sequence that says nothing is one plain row.
-            let actions = kind.actions.allSatisfy { $0.label == Name.otherMacAction } ? [] : kind.actions
+            let actions = kind.actions.allSatisfy { $0.label == ToolName.otherMacAction } ? [] : kind.actions
             // Looking for tools is one thing, however many looks it took.
             let once = kind.name.isDiscovery
             return UsedTool(
@@ -125,18 +125,18 @@ struct UsedTool: Equatable, Identifiable {
         }
     }
 
-    private static func wordsWhileRunning(_ tool: String) -> String {
+    static func wordsWhileRunning(_ tool: String) -> String {
         SessionProgress(text: SessionProgress.words(for: tool)).stem
     }
 
     /// A tool can say anything as its progress. Only a bare percentage is sure to give nothing away.
-    private static func percent(of step: ToolStep) -> String? {
+    static func percent(of step: ToolStep) -> String? {
         guard let progress = step.progress, progress.hasSuffix("%") else { return nil }
         let digits = progress.dropLast()
         return (1...3).contains(digits.count) && digits.allSatisfy { "0"..."9" ~= $0 } ? progress : nil
     }
 
-    private static func isReasoning(_ tool: String) -> Bool {
+    static func isReasoning(_ tool: String) -> Bool {
         ["think", "thinking", "reason", "reasoning", "sequentialthinking", "sequential_thinking"]
             .contains(tool.lowercased())
     }
@@ -158,7 +158,7 @@ struct ToolCount: Equatable {
 /// A tool in words. The first words say what was tried, not that it came off: "Worked on files", not
 /// "Edited files". Hermes's history leaves out which calls failed, so in a chat loaded afresh a failed
 /// one looks done.
-private struct Name {
+struct ToolName {
     let did: String
     let couldNot: String
     let symbol: String
@@ -168,7 +168,8 @@ private struct Name {
     var doing: String? = nil
     private let tool: String
     /// Calls of one kind share a row.
-    var kind: String { tool == "mac_app" || tool == "mac_window" ? "mac app" : did }
+    var kind: String { tool == "mac_app" || tool == "mac_window" ? Self.macAppKind : did }
+    static let macAppKind = "mac app"
 
     /// A Mac app call that doesn't say what it did, among others that do.
     static let otherMacAction = String(localized: "Another action")

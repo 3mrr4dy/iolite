@@ -13,6 +13,11 @@ struct AgentAvatar: View {
     var showsStatus = true
     /// Parts it from the avatar under it, with an edge in the window's colour.
     var cutOut = false
+    #if os(iOS)
+        /// Whether a drawn face looks about now, in the Bot's capsule (`WorkingFace`). `nil` elsewhere, where
+        /// it holds still. A picture or a character's art never moves.
+        var gestures: Bool?
+    #endif
 
     @Environment(\.botPictures) private var pictures
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -57,7 +62,9 @@ struct AgentAvatar: View {
         }
     #else
         @ViewBuilder private func face(_ shown: CGFloat) -> some View {
-            if picture == nil, let style = contact.chosenGlyph {
+            if picture == nil, isOnline, let gestures, let figure {
+                WorkingFace(figure: figure, moves: gestures)
+            } else if picture == nil, let style = contact.chosenGlyph {
                 ChosenGlyph(style: style, size: size, cutOut: cutOut)
             } else if picture == nil, contact.isMainBot {
                 // A free-standing shape, so it has no circle to clip it.
@@ -66,6 +73,12 @@ struct AgentAvatar: View {
             } else {
                 disc
             }
+        }
+
+        /// `nil` for a character's art.
+        private var figure: WorkingFace.Figure? {
+            if let style = contact.chosenGlyph { return .glyph(style, size: size) }
+            return contact.isMainBot ? .io(tint: contact.tint.flatMap(RGB.init(css:))) : nil
         }
 
         private var look: IoMark.Look {

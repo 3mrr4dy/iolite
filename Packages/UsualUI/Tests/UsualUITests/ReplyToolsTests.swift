@@ -307,6 +307,44 @@ struct ReplyToolsTests {
         #expect(index(done, isSession: true).works[9]?.tools?.id == live.id)
     }
 
+    @Test func theListTellsEveryStepInTheOrderItCame() throws {
+        let story = try tools([
+            mac("mac_app", .activate), mac("mac_window", .inspect), step("terminal"), mac("mac_window", .key),
+            mac("mac_window", .key), mac("mac_window", .key, .failed), mac("mac_window", .inspect),
+            step("mcp__harbor__search", .failed), step("think"), step("tool_search"), step("patch", .failed),
+            mac("mac_app", nil), step("terminal", .running),
+        ]).story
+        #expect(
+            story.map(\.title) == [
+                "Bring app forward", "Read window", "Ran commands", "Press key", "Press key", "Read window",
+                "Used Harbor", "Couldn’t edit files", "Used an app on Mac", "Running a command",
+            ])
+        #expect(
+            story.map(\.note) == [
+                nil, nil, nil, "2 times", "didn’t work", nil, "Search · didn’t work", nil, nil, nil,
+            ])
+        #expect(story.last?.state == .running)
+        #expect(Set(story.map(\.id)).count == story.count)
+        #expect(!"\(story)".contains("SECRET"))
+    }
+
+    @Test func aStepKeepsItsRowAsItEndsAndItsTimesAddUp() throws {
+        var run = timed("terminal", 3, .running)
+        let before = try tools([run]).story
+        run.state = .done
+        let after = try tools([run, timed("terminal", 4)]).story
+        #expect(after.map(\.id) == before.map(\.id))
+        #expect(after[0].seconds == 7)
+        #expect(after[0].state == .done)
+        // History leaves out how long a call took, and whether it worked.
+        #expect(try tools([step("terminal")]).story[0].state == .ended)
+    }
+
+    @Test func aLongListKeepsItsNewestStepsInSight() {
+        #expect(ToolStoryStep.earlier(of: 8) == 0)
+        #expect(ToolStoryStep.earlier(of: 9) == 3)
+    }
+
     @Test func listsStartClosedAndOnlyATapChangesOne() {
         let lists = OpenToolLists()
         #expect(!lists.isOpen("a"))
