@@ -53,6 +53,7 @@ final class RootController: UIViewController {
         } else {
             let setup = SetupController(current: nil)
             setup.chosen = { [weak self] in self?.use($0) }
+            setup.paired = { [weak self] in self?.use($0) }
             embed(setup)
         }
     }
@@ -68,18 +69,22 @@ final class RootController: UIViewController {
         return true
     }
 
-    func changeServer() {
+    /// `scanning`: to sign in again with a code, so the camera opens first.
+    func changeServer(scanning: Bool = false) {
         guard let conversation, !conversation.shield.isLocked else { return }
         var host: UIViewController = self
         while let next = host.presentedViewController { host = next }
         guard !(host is UINavigationController && host.children.first is SetupController) else { return }
-        let setup = SetupController(current: conversation.server)
+        let setup = SetupController(current: conversation.server, scansAtOnce: scanning)
         setup.chosen = { [weak self, weak host] address in
             if address == conversation.server {
                 host?.dismiss(animated: true)
             } else {
                 self?.dismiss(animated: true) { self?.use(address) }
             }
+        }
+        setup.paired = { [weak self] signIn in
+            self?.dismiss(animated: true) { self?.use(signIn) }
         }
         host.present(UINavigationController(rootViewController: setup), animated: true)
     }
@@ -90,9 +95,20 @@ final class RootController: UIViewController {
         show(address)
     }
 
+    /// Signed in with a code. On the same server the chats and drafts here stay: only the sign-in
+    /// is replaced, and signing the old one out could end the new one.
+    private func use(_ signIn: PhonePairing.SignIn) {
+        if signIn.server == conversation?.server { conversation?.close() } else { conversation?.leave() }
+        signIn.keep()
+        PhoneService.skipMigration(of: signIn.server)
+        UserDefaults.standard.set(signIn.server.origin, forKey: savedAddress)
+        show(signIn.server)
+    }
+
     private func show(_ address: ServerAddress) {
         let next = ConversationController(server: address)
         next.changeServer = { [weak self] in self?.changeServer() }
+        next.scanCode = { [weak self] in self?.changeServer(scanning: true) }
         conversation = next
         embed(next)
     }

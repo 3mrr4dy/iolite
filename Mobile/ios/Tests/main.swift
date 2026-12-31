@@ -9,6 +9,8 @@ for invalid in ["http://bot.example.ts.net", "bot.example.ts.net", "https://exam
     precondition(ServerAddress.scanned(invalid) == nil)
 }
 print("Verified private QR origins and rejected unrelated codes.")
+checkPairingCodes()
+await checkPairing()
 var ran = 0
 var failed = 0
 for line in rules.split(separator: "\n") where !line.hasPrefix("#") {

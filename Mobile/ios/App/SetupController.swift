@@ -20,10 +20,24 @@ enum PhonePalette {
     }
 }
 
-/// The native app chooses the origin. Only that server handles sign-in.
+/// The way in: scan the server's code, which signs this phone in as well, or enter its address and
+/// sign in there (older servers, or no camera). The native app chooses the origin, and only that
+/// server handles sign-in.
 final class SetupController: UIViewController, UITextFieldDelegate {
+    /// An address without a sign-in: the server asks for one.
     var chosen: ((ServerAddress) -> Void)?
+    /// A code the server took. Its sign-in isn't on this phone until it's kept.
+    var paired: ((PhonePairing.SignIn) -> Void)?
     private let current: ServerAddress?
+    /// Opened to sign in again with a code: the camera first.
+    private var scansAtOnce: Bool
+    private let pairing = PhonePairing()
+    private var work: Task<Void, Never>?
+    private let scanButton = UIButton(type: .system)
+    private let scanProblem = UILabel()
+    private let manualButton = UIButton(type: .system)
+    /// The address field and its button, folded away while the camera is the way in.
+    private let manual = UIStackView()
     private let scroll = UIScrollView()
     private let field = UITextField()
     private let input = UIStackView()
@@ -32,8 +46,18 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     private let mark = UIImageView()
     private var lastViewport: CGSize = .zero
 
-    init(current: ServerAddress?) {
+    /// Whether this phone can read codes with its camera.
+    static var canScan: Bool {
+        #if targetEnvironment(macCatalyst)
+            false
+        #else
+            DataScannerViewController.isSupported
+        #endif
+    }
+
+    init(current: ServerAddress?, scansAtOnce: Bool = false) {
         self.current = current
+        self.scansAtOnce = scansAtOnce && Self.canScan
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -44,10 +68,14 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = .systemGroupedBackground
         if current != nil {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
-                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+                    self?.work?.cancel()
+                    self?.dismiss(animated: true)
+                })
         }
 
-        let title = label(current == nil ? "iolite" : "Change server", .largeTitle, color: .label)
+        let title = label(
+            current == nil ? "iolite" : scansAtOnce ? "Sign in" : "Change server", .largeTitle, color: .label)
         let rounded = title.font.fontDescriptor.withDesign(.rounded) ?? title.font.fontDescriptor
         title.font = UIFont(descriptor: rounded.withSymbolicTraits(.traitBold) ?? rounded, size: 0)
         title.accessibilityTraits = .header
@@ -66,23 +94,29 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         caption.textAlignment = .natural
         caption.isAccessibilityElement = false // The field speaks this label.
         configureAddress()
-        problem.font = .preferredFont(forTextStyle: .callout)
-        problem.adjustsFontForContentSizeCategory = true
-        problem.textColor = .systemRed
-        problem.numberOfLines = 0
-        problem.isHidden = true
-        problem.setContentCompressionResistancePriority(.required, for: .vertical)
+        for words in [problem, scanProblem] {
+            words.font = .preferredFont(forTextStyle: .callout)
+            words.adjustsFontForContentSizeCategory = true
+            words.textColor = .systemRed
+            words.numberOfLines = 0
+            words.isHidden = true
+            words.setContentCompressionResistancePriority(.required, for: .vertical)
+        }
+        scanProblem.textAlignment = .center
         let form = UIStackView(arrangedSubviews: [caption, input, problem])
         form.axis = .vertical
         form.spacing = 8
 
-        var style = UIButton.Configuration.filled()
+        // One filled button: Scan Code where there's a camera to scan with.
+        var style = Self.canScan ? UIButton.Configuration.gray() : .filled()
         style.title = current == nil ? "Connect" : "Continue"
         style.titleLineBreakMode = .byWordWrapping
         style.buttonSize = .large
         style.cornerStyle = .capsule
-        style.baseBackgroundColor = PhonePalette.lilac
-        style.baseForegroundColor = PhonePalette.ink
+        if !Self.canScan {
+            style.baseBackgroundColor = PhonePalette.lilac
+            style.baseForegroundColor = PhonePalette.ink
+        }
         style.image = SetupIcons.image("arrow.forward", nil)
         style.imagePlacement = .trailing
         style.imagePadding = 8
@@ -90,22 +124,47 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         connectButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
         connectButton.addAction(UIAction { [weak self] _ in self?.connect() }, for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [heading, form, connectButton])
+        manual.addArrangedSubview(form)
+        manual.addArrangedSubview(connectButton)
+        manual.axis = .vertical
+        manual.spacing = 20
+        let stack = UIStackView(arrangedSubviews: [heading, manual])
         #if !targetEnvironment(macCatalyst)
-            if DataScannerViewController.isSupported {
-                var scanStyle = UIButton.Configuration.tinted()
+            if Self.canScan {
+                var scanStyle = UIButton.Configuration.filled()
                 scanStyle.title = "Scan Code"
+                scanStyle.titleLineBreakMode = .byWordWrapping
                 scanStyle.image = UIImage(systemName: "qrcode.viewfinder")
                 scanStyle.imagePadding = 8
-                scanStyle.baseForegroundColor = PhonePalette.accent
+                scanStyle.buttonSize = .large
+                scanStyle.baseBackgroundColor = PhonePalette.lilac
+                scanStyle.baseForegroundColor = PhonePalette.ink
                 scanStyle.cornerStyle = .capsule
-                let scan = UIButton(configuration: scanStyle, primaryAction: UIAction { [weak self] _ in
-                    self?.scanCode()
-                })
-                scan.heightAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
-                stack.insertArrangedSubview(scan, at: 1)
-                stack.insertArrangedSubview(label("On your Mac, open Settings → General → Connect Phone by QR.", .footnote), at: 2)
-                stack.setCustomSpacing(8, after: scan)
+                scanButton.configuration = scanStyle
+                scanButton.addAction(UIAction { [weak self] _ in self?.scanCode() }, for: .touchUpInside)
+                scanButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 54).isActive = true
+
+                var manualStyle = UIButton.Configuration.plain()
+                manualStyle.title = "Enter Address Instead"
+                manualStyle.titleLineBreakMode = .byWordWrapping
+                manualStyle.baseForegroundColor = PhonePalette.accent
+                manualButton.configuration = manualStyle
+                manualButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                manualButton.addAction(
+                    UIAction { [weak self] _ in
+                        self?.showManual()
+                        self?.field.becomeFirstResponder()
+                    }, for: .touchUpInside)
+
+                let how = label("On your Mac, open Settings → General → Connect Phone by QR.", .footnote)
+                for (index, view) in [scanButton, how, scanProblem, manualButton].enumerated() {
+                    stack.insertArrangedSubview(view, at: 1 + index)
+                }
+                stack.setCustomSpacing(8, after: scanButton)
+                stack.setCustomSpacing(8, after: how)
+                stack.setCustomSpacing(8, after: scanProblem)
+                // Server Address still shows the address it's about.
+                if current == nil || scansAtOnce { manual.isHidden = true } else { manualButton.isHidden = true }
             }
         #endif
         stack.axis = .vertical
@@ -151,6 +210,74 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             (controller: SetupController, _: UITraitCollection) in controller.updateOutline()
         }
         edited()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        #if !targetEnvironment(macCatalyst)
+            guard scansAtOnce else { return }
+            scansAtOnce = false
+            scanCode()
+        #endif
+    }
+
+    private func showManual() {
+        manual.isHidden = false
+        manualButton.isHidden = true
+        view.layoutIfNeeded()
+    }
+
+    // MARK: - Pairing
+
+    /// Asks before leaving another server, while the code is still unspent.
+    private func pair(_ code: PairingCode) {
+        guard let current, code.server != current else { return spend(code) }
+        confirmChange(to: code.server) { [weak self] in self?.spend(code) }
+    }
+
+    /// One request: a code works once, so another try takes another scan.
+    private func spend(_ code: PairingCode) {
+        guard work == nil else { return }
+        say(nil)
+        setBusy(true)
+        work = Task { [weak self, pairing] in
+            do {
+                let signIn = try await pairing.signIn(with: code)
+                guard !Task.isCancelled else { return }
+                self?.paired?(signIn)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.say((error as? PhonePairing.Problem ?? .server).words)
+            }
+            self?.setBusy(false)
+            self?.work = nil
+        }
+    }
+
+    private func setBusy(_ busy: Bool) {
+        scanButton.configuration?.showsActivityIndicator = busy
+        scanButton.configuration?.title = busy ? "Signing in…" : scanProblem.isHidden ? "Scan Code" : "Scan Again"
+        for control in [scanButton, manualButton] { control.isEnabled = !busy }
+        manual.isUserInteractionEnabled = !busy
+        isModalInPresentation = busy
+    }
+
+    /// What went wrong with a scan, in place of the last.
+    private func say(_ words: String?) {
+        scanProblem.text = words
+        scanProblem.isHidden = words == nil
+        if let words { UIAccessibility.post(notification: .announcement, argument: words) }
+    }
+
+    private func confirmChange(to address: ServerAddress, _ change: @escaping () -> Void) {
+        let alert = UIAlertController(
+            title: "Change server?",
+            message: address.origin
+                + "\n\nSwitching signs you out and removes drafts and offline chats from this device.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Change Server", style: .destructive) { _ in change() })
+        present(alert, animated: true)
     }
 
     private func welcomeMark() -> UIImageView {
@@ -240,6 +367,12 @@ final class SetupController: UIViewController, UITextFieldDelegate {
 
     @objc private func edited() {
         problem.isHidden = true
+        if (field.text ?? "").contains("#iolite-pair=") {
+            // A code is for the camera: it's never kept on screen.
+            field.text = nil
+            problem.text = "Scan this code with the camera instead."
+            problem.isHidden = false
+        }
         let hasText = !(field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         connectButton.isEnabled = hasText
         if current != nil {
@@ -261,7 +394,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     }
 
     private func connect() {
-        guard presentedViewController == nil else { return }
+        guard presentedViewController == nil, work == nil else { return }
         do {
             let address = try ServerAddress(field.text ?? "")
             problem.isHidden = true
@@ -284,6 +417,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 })
             present(alert, animated: true)
         } catch {
+            showManual()
             problem.text = error.words
             problem.isHidden = false
             field.becomeFirstResponder()
@@ -317,6 +451,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     extension SetupController: DataScannerViewControllerDelegate {
         private func scanCode() {
             field.resignFirstResponder()
+            say(nil)
             Task { [weak self] in
                 let allowed = await AVCaptureDevice.requestAccess(for: .video)
                 guard let self, viewIfLoaded?.window != nil, presentedViewController == nil else { return }
@@ -361,17 +496,21 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             _ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]
         ) {
             guard scanner.delegate != nil else { return }
-            for case .barcode(let code) in addedItems {
-                guard let text = code.payloadStringValue, let address = ServerAddress.scanned(text) else {
+            for case .barcode(let barcode) in addedItems {
+                guard let text = barcode.payloadStringValue, let scanned = ScannedCode(text) else {
                     scanner.navigationItem.prompt = "Use the code from Connect Phone by QR."
                     continue
                 }
                 scanner.delegate = nil
                 scanner.stopScanning()
                 scanner.dismiss(animated: true) { [weak self] in
-                    self?.field.text = address.origin
-                    self?.edited()
-                    self?.connect()
+                    switch scanned {
+                    case .pairing(let code): self?.pair(code)
+                    case .address(let address):
+                        self?.field.text = address.origin
+                        self?.edited()
+                        self?.connect()
+                    }
                 }
                 return
             }

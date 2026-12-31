@@ -6,11 +6,13 @@ The Android app uses Java and the system WebView. Its conversation UI comes from
 
 ## Connecting
 
-The server must be reachable from the phone over HTTPS, normally through the Tailscale app. On first start, enter its address. `https://<host>.<tailnet>.ts.net` is accepted as is. Any other https name asks you to confirm that you run it. Plain http, IP addresses, one-word names, and anything with a path, sign-in or query are refused. The address is stored on the phone and is never part of the build.
+The server must be reachable from the phone over HTTPS, normally through the Tailscale app. On first start, scan its code or enter its address. `https://<host>.<tailnet>.ts.net` is accepted as is. Any other https name asks you to confirm that you run it. Plain http, IP addresses, one-word names, and anything with a path, sign-in or query are refused. The address is stored on the phone and is never part of the build.
 
 ### iPhone
 
-On a supported iPhone, choose **Scan Code** and point it at **Settings → General → Connect Phone by QR** in iolite. The same code opens the web client in the system camera. It holds only the HTTPS origin of the private relay. Use the address field for other HTTPS hosts or when a camera isn’t available. Scanning does not transfer a session. Existing sign-in and server change checks still apply.
+On a supported iPhone, choose **Scan Code** and point it at **Settings → General → Connect Phone by QR** in iolite. The code signs the phone in, with no password. **Enter Address Instead** is for servers without codes, other HTTPS hosts, or a phone without a camera.
+
+The code is `https://<host>.<tailnet>.ts.net/#iolite-pair=<43 characters>` and works once. The app splits it in memory and sends the characters in the body of one `POST /auth/iolite/pair` to that origin, without cookies or redirects. It never stores, shows or logs them. The sign-in already on the phone is replaced only after the server accepts the code, so an expired one changes nothing. Scanning the server the phone already uses keeps its drafts and offline chats; another server asks first, before the code is spent. A code that holds only the address still works, and that server then asks for the password.
 
 Use a server with one authenticated Usual Bot gateway, Hermes password sign-in, cookie-based session checks, and the Hermes single-use WebSocket ticket endpoint on the same HTTPS origin. The phone reads the signed-in identity and the gateway list before loading its own local data. Messages use the Hermes socket. The gateway HTTP relay handles API requests including attachments. A server offering only an HTML login page cannot serve this client.
 

@@ -39,35 +39,32 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         completionHandler(nil)
     }
 
+    private static let migratedKey = "NativeLoginMigratedOrigins"
+
+    /// A code just signed this phone in: an old WebKit login mustn't take its place.
+    static func skipMigration(of server: ServerAddress) {
+        let done = UserDefaults.standard.stringArray(forKey: migratedKey) ?? []
+        guard !done.contains(server.origin) else { return }
+        UserDefaults.standard.set(done + [server.origin], forKey: migratedKey)
+    }
+
     @MainActor
     func migrate() async {
         // Import each origin once. An explicit logout or a switch back to a
         // previous host must never silently replay the old WebKit login.
-        let key = "NativeLoginMigratedOrigins"
-        let done = UserDefaults.standard.stringArray(forKey: key) ?? []
+        let done = UserDefaults.standard.stringArray(forKey: Self.migratedKey) ?? []
         guard !done.contains(server.origin),
             let base = URL(string: server.origin + "/") else { return }
         let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
         guard !Task.isCancelled else { return }
         for cookie in cookies where cookie.isSecure && cookie.domain.lowercased() == base.host?.lowercased() {
-            guard Self.isSignIn(cookie) else { continue }
+            guard PhonePairing.isSignIn(cookie) else { continue }
             HTTPCookieStorage.shared.setCookie(cookie)
         }
-        UserDefaults.standard.set(done + [server.origin], forKey: key)
+        UserDefaults.standard.set(done + [server.origin], forKey: Self.migratedKey)
     }
 
-    private static func isSignIn(_ cookie: HTTPCookie) -> Bool {
-        let name = cookie.name.replacingOccurrences(of: #"^__(Host|Secure)-"#, with: "", options: .regularExpression)
-        return name.hasPrefix("hermes_session_") || name == "hermes_webapp_signin"
-            || name.hasPrefix("hermes_webapp_signin_")
-    }
-
-    func clearSignIn() {
-        guard let base = URL(string: server.origin + "/") else { return }
-        for cookie in HTTPCookieStorage.shared.cookies(for: base) ?? [] where cookie.domain == base.host && Self.isSignIn(cookie) {
-            HTTPCookieStorage.shared.deleteCookie(cookie)
-        }
-    }
+    func clearSignIn() { PhonePairing.forget(server) }
 
     private func request(_ path: String, json: Data? = nil) async throws -> Data {
         guard let url = URL(string: server.origin + path), server.contains(url.absoluteString) else {

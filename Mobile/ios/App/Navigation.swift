@@ -52,6 +52,22 @@ struct PhoneLogin: View {
     var body: some View {
         NavigationStack {
             Form {
+                if SetupController.canScan {
+                    Section {
+                        Button {
+                            focused = nil
+                            state.scanCode?()
+                        } label: {
+                            HStack {
+                                Spacer()
+                                Label("Scan Code", systemImage: "qrcode.viewfinder").bold()
+                                Spacer()
+                            }
+                        }.disabled(state.connecting)
+                    } footer: {
+                        Text("On your Mac, open Settings → General → Connect Phone by QR. No password needed.")
+                    }
+                }
                 Section {
                     TextField("Username", text: $user)
                         .textContentType(.username).textInputAutocapitalization(.never)

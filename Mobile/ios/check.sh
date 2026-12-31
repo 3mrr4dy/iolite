@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-swiftc -swift-version 6 App/ServerAddress.swift Tests/main.swift -o "$out/rules"
+swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift Tests/pairing.swift Tests/main.swift -o "$out/rules"
 "$out/rules" ../shared/rules.tsv
 
 project=UsualBotMobile.xcodeproj/project.pbxproj
@@ -43,5 +43,5 @@ PY
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 swiftc -typecheck -swift-version 6 -warnings-as-errors -target "$(uname -m)-apple-ios26.0-macabi" -sdk "$sdk" \
     -Fsystem "$sdk/System/iOSSupport/System/Library/Frameworks" \
-    -I "$sdk/System/iOSSupport/usr/lib/swift" App/ServerAddress.swift App/SetupController.swift
+    -I "$sdk/System/iOSSupport/usr/lib/swift" App/ServerAddress.swift App/PhonePairing.swift App/SetupController.swift
 echo "Parsed the iOS sources and type-checked the standalone UIKit setup."

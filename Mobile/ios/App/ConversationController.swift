@@ -13,6 +13,9 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
     var changeServer: (() -> Void)? {
         didSet { state.changeServer = changeServer }
     }
+    var scanCode: (() -> Void)? {
+        didSet { state.scanCode = scanCode }
+    }
 
     init(server: ServerAddress) {
         self.server = server
@@ -48,6 +51,7 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
     @MainActor required dynamic init?(coder: NSCoder) { nil }
     func shortcut(_ name: String) { state.shortcut(name) }
     func leave() { state.leave() }
+    func close() { state.close() }
     func retry() { state.retry() }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -69,6 +73,7 @@ final class PhoneState {
         didSet { shield.bind(model?.lock) }
     }
     var changeServer: (() -> Void)?
+    var scanCode: (() -> Void)?
     var connecting = true
     var needsSignIn = false
     var problem: String?
@@ -111,6 +116,17 @@ final class PhoneState {
         model = nil
         if old?.isSignedIn == true { old?.signOut() }
         service.clearSignIn()
+    }
+
+    /// Makes way for a new sign-in on the same server, with this phone's copy of its chats kept.
+    func close() {
+        work?.cancel()
+        work = nil
+        connected = false
+        model?.setForeground(false)
+        model = nil
+        // A late answer to the old sign-in could renew its cookies over the new ones.
+        service.urlSession.getAllTasks { $0.forEach { $0.cancel() } }
     }
 
     func connect(user: String? = nil, password: String? = nil) {
