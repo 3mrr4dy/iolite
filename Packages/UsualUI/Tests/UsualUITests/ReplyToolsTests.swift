@@ -341,8 +341,14 @@ struct ReplyToolsTests {
     }
 
     @Test func aLongListKeepsItsNewestStepsInSight() {
-        #expect(ToolStoryStep.earlier(of: 8) == 0)
-        #expect(ToolStoryStep.earlier(of: 9) == 3)
+        #expect(!ToolStoryFold(count: 8).folds)
+        var fold = ToolStoryFold(count: 12)
+        #expect(fold.hidden == 6)
+        fold.toggle(count: 12)
+        #expect(fold.hidden == 0 && fold.folds)
+        // Steps came while the earlier ones showed. Folding them again keeps the newest.
+        fold.toggle(count: 15)
+        #expect(fold.hidden == 9)
     }
 
     @Test func listsStartClosedAndOnlyATapChangesOne() {
