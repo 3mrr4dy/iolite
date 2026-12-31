@@ -37,7 +37,12 @@ jobs:
           set -euo pipefail
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          if [[ ! -e "$sdk/platforms/android-36/android.jar" || ! -d "$sdk/build-tools/35.0.0" ]]; then
+            manager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+            "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;35.0.0"
+          fi
           cd "$RUNNER_TEMP"
           curl -fLsS --retry 3 -o gradle.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip
           echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip" | sha256sum -c -
