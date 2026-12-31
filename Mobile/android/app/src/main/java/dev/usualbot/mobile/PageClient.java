@@ -36,7 +36,7 @@ final class PageClient extends WebViewClient {
             case EXTERNAL:
                 if (request.hasGesture() && !request.isRedirect()) activity.open(url);
                 else activity.fail(activity.getString(
-                        R.string.problem_redirect, request.getUrl().getHost(), server.origin));
+                        R.string.problem_redirect, request.getUrl().getHost(), server.origin), false);
                 return true;
             default:
                 return true;
@@ -60,9 +60,15 @@ final class PageClient extends WebViewClient {
         activity.started();
     }
 
+    // Unlike onPageCommitVisible, this doesn't wait for the page to be drawn.
+    @Override
+    public void doUpdateVisitedHistory(WebView view, String url, boolean again) {
+        if (server.contains(url)) activity.arrived();
+    }
+
     @Override
     public void onPageFinished(WebView view, String url) {
-        if (server.contains(url)) activity.loaded();
+        if (server.contains(url)) activity.loaded(url);
     }
 
     @Override
@@ -74,14 +80,14 @@ final class PageClient extends WebViewClient {
     public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
         if (!request.isForMainFrame() || !server.contains(request.getUrl().toString())) return;
         int status = response.getStatusCode();
-        if (status == 403) activity.fail(activity.getString(R.string.problem_refused));
-        else if (status >= 500) activity.fail(activity.getString(R.string.problem_server, status));
+        if (status == 403) activity.fail(activity.getString(R.string.problem_refused), false);
+        else if (status >= 500) activity.fail(activity.getString(R.string.problem_server, status), true);
     }
 
     @Override
     public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
         handler.cancel();
-        if (activity.isLoading()) activity.fail(activity.getString(R.string.problem_certificate));
+        if (activity.isLoading()) activity.fail(activity.getString(R.string.problem_certificate), false);
     }
 
     @Override

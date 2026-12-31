@@ -1,0 +1,42 @@
+package dev.usualbot.mobile;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * What a scanned QR holds: the server, and perhaps a single-use sign-in code after
+ * {@code /#iolite-pair=}. The code is split off here and only {@link PairClient} may read it. It
+ * never goes into an address, a view, a saved preference, a log or the clipboard.
+ */
+final class SetupCode {
+    private static final Pattern PAIR = Pattern.compile("(https://[a-z0-9.-]{1,253})/#iolite-pair=([A-Za-z0-9_-]{43})");
+
+    final AddressRules address;
+    /** Null for a code that only names the server, where sign-in happens in the page. */
+    final String secret;
+
+    private SetupCode(AddressRules address, String secret) {
+        this.address = address;
+        this.secret = secret;
+    }
+
+    /** Null for anything iolite didn't draw, down to a stray space, port or parameter. */
+    static SetupCode parse(String text) {
+        if (text == null || text.length() > 400) return null;
+        Matcher pair = PAIR.matcher(text);
+        boolean signsIn = pair.matches();
+        String origin = signsIn ? pair.group(1) : text;
+        try {
+            AddressRules address = AddressRules.parse(origin);
+            boolean exact = address.tailnet && address.origin.equals(origin) && origin.indexOf(':', 8) < 0;
+            return exact ? new SetupCode(address, signsIn ? pair.group(2) : null) : null;
+        } catch (AddressRules.Refused refused) {
+            return null;
+        }
+    }
+
+    @Override
+    public String toString() {
+        return secret == null ? "SetupCode" : "SetupCode (signs in)";
+    }
+}

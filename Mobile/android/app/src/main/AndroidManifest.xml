@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Dictation and voice notes. CAMERA is left out on purpose: photos come from the phone's own
-         camera app, which needs no permission unless this app declares one. -->
+    <!-- Photos come from the phone's own camera app and codes from Google's scanner. Neither needs
+         CAMERA, and declaring it (here or in a library) would make taking a photo ask for it. -->
+    <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+    <!-- Dictation and voice notes. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- To offer Tailscale when the server can't be reached. -->
+    <queries>
+        <package android:name="com.tailscale.ipn" />
+    </queries>
 
     <!-- onBackPressed stops being called on Android 16 without enableOnBackInvokedCallback="false". -->
     <application
@@ -19,6 +27,10 @@
         android:networkSecurityConfig="@xml/network"
         android:supportsRtl="true"
         android:theme="@style/App">
+
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
 
         <activity
             android:name=".MainActivity"

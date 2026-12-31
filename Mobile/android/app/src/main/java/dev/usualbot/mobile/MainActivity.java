@@ -7,23 +7,20 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Insets;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
-import android.graphics.drawable.RippleDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.InputType;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,12 +35,10 @@ import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.net.HttpURLConnection;
 import java.util.List;
 
 /**
@@ -55,16 +50,27 @@ public final class MainActivity extends Activity {
     private static final String PATH = "path";
     private static final String RELOAD = "dev.usualbot.mobile.RELOAD";
     private static final String SERVER = "dev.usualbot.mobile.SERVER";
+    private static final String SCAN = "dev.usualbot.mobile.SCAN";
+    private static final String TAILSCALE = "com.tailscale.ipn";
+    /** Seconds before each try at a server that didn't answer. The last one repeats. */
+    private static final int[] RETRIES = {3, 6, 12, 30};
+    /** How long a page may take to start arriving. The web view's own limit is minutes. */
+    private static final int PATIENCE = 25;
     // Survives a crash's new web view, not a new process.
     private static long lastCrash = -60_000;
 
     private SharedPreferences saved;
     private FrameLayout root;
     private ProgressBar spinner;
-    /** The setup or problem screen, covering the page, or null. */
-    private View panel;
-    /** Whether {@link #panel} is setup, which nothing may replace while someone types. */
+    /** Offered under the server's own sign-in page, or null. */
+    private Button scanBar;
+    /** The setup, connecting or problem screen, covering the page, or null. */
+    private Panel panel;
+    /** Whether {@link #panel} is setup or connecting, which a page that loads or fails can't replace. */
     private boolean editing;
+    private boolean scanning;
+    /** The code being traded for a sign-in, or null. An answer for any other one is dropped. */
+    private SetupCode pairing;
 
     private AddressRules server;
     private WebView web;
@@ -72,13 +78,40 @@ public final class MainActivity extends Activity {
     private FileSaver saver;
     private boolean failed;
     private boolean loading;
+    /** What the problem screen says, so a try that ends the same way leaves it alone. */
+    private String problem;
+    private int tries;
+    /** After a new sign-in, Back mustn't return to the server's sign-in page. */
+    private boolean forgetHistory;
+
+    private final Handler clock = new Handler(Looper.getMainLooper());
+    private final Runnable retry = () -> {
+        if (failed && !editing) load(true);
+    };
+    private final Runnable giveUp = () -> {
+        if (web == null || !loading) return;
+        // In this order: stopping also reports the page as finished.
+        unreachable();
+        web.stopLoading();
+    };
 
     private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
         // Turning Tailscale on brings a new default network, so the page comes back by itself.
         @Override
         public void onAvailable(Network available) {
             runOnUiThread(() -> {
-                if (failed && !editing) reload();
+                if (web == null) return;
+                // The page reconnects its live chat on this too.
+                web.setNetworkAvailable(true);
+                tries = 0;
+                if (failed && !editing) load(true);
+            });
+        }
+
+        @Override
+        public void onLost(Network lost) {
+            runOnUiThread(() -> {
+                if (web != null) web.setNetworkAvailable(false);
             });
         }
     };
@@ -108,18 +141,21 @@ public final class MainActivity extends Activity {
         spinner.setIndeterminateTintList(getColorStateList(R.color.accent));
         root.addView(spinner, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
         spinner.setVisibility(View.GONE);
-        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-        WebView.setWebContentsDebuggingEnabled(debuggable);
+        // Off even in the debug build, which is the one people install: it would open the signed-in page
+        // to any computer this phone allows over USB.
+        WebView.setWebContentsDebuggingEnabled(false);
         addShortcuts();
 
         try {
             // Checked again on every start, so an edited preference can't widen what's allowed.
             server = AddressRules.parse(saved.getString(ADDRESS, ""));
             openServer();
-            if (state == null) handle(getIntent());
         } catch (AddressRules.Refused none) {
             showSetup();
         }
+        // Not again when Android brings the app back from Recents.
+        boolean old = (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        if (state == null && !old) handle(getIntent());
     }
 
     @Override
@@ -129,7 +165,8 @@ public final class MainActivity extends Activity {
     }
 
     private void handle(Intent intent) {
-        if (server == null) return;
+        if (SCAN.equals(intent.getAction())) scan();
+        if (server == null || pairing != null) return;
         if (SERVER.equals(intent.getAction())) showSetup();
         else if (RELOAD.equals(intent.getAction())) reload();
     }
@@ -137,7 +174,9 @@ public final class MainActivity extends Activity {
     // The page fills the screen, so these live on the app's icon: touch and hold it.
     private void addShortcuts() {
         getSystemService(ShortcutManager.class).setDynamicShortcuts(List.of(
-                shortcut(RELOAD, R.string.shortcut_reload), shortcut(SERVER, R.string.shortcut_server)));
+                shortcut(SCAN, R.string.scan),
+                shortcut(RELOAD, R.string.shortcut_reload),
+                shortcut(SERVER, R.string.shortcut_server)));
     }
 
     private ShortcutInfo shortcut(String action, int label) {
@@ -156,8 +195,9 @@ public final class MainActivity extends Activity {
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(network);
         if (web == null) return;
         web.onResume();
+        web.setNetworkAvailable(getSystemService(ConnectivityManager.class).getActiveNetwork() != null);
         if (failed) {
-            if (!editing) reload();
+            if (!editing) load(true);
         } else if (server.contains(web.getUrl())) {
             // A server that signs you in with a cookie answers 401 once it ends; loading the page
             // again lets that server show its own sign-in.
@@ -169,6 +209,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(network);
+        clock.removeCallbacks(retry);
         if (web != null) {
             remember();
             web.onPause();
@@ -179,6 +220,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        pairing = null;
         closeServer();
         super.onDestroy();
     }
@@ -186,7 +228,8 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
-        if (editing && web != null) closeSetup();
+        if (pairing != null) stopPairing();
+        else if (editing && web != null) closeSetup();
         else if (panel == null && web != null && web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
@@ -229,11 +272,15 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(chrome);
         web.setDownloadListener((url, agent, disposition, mime, length) -> saver.start(url, disposition, mime));
         root.addView(web, 0, fill());
-        load();
+        covered(panel != null);
+        load(false);
     }
 
     private void closeServer() {
         if (web == null) return;
+        clock.removeCallbacks(retry);
+        clock.removeCallbacks(giveUp);
+        showScanBar(false);
         saver.close();
         chrome.close();
         root.removeView(web);
@@ -243,19 +290,40 @@ public final class MainActivity extends Activity {
         saver = null;
     }
 
-    private void load() {
+    /** Opens the last chat. Quietly keeps the problem on screen until the page is really back. */
+    private void load(boolean quietly) {
         failed = false;
-        hidePanel();
-        web.setVisibility(View.VISIBLE);
-        loading = true;
-        spinner.setVisibility(View.VISIBLE);
+        clock.removeCallbacks(retry);
+        showScanBar(false);
+        if (!quietly) {
+            if (!editing) hidePanel();
+            web.setVisibility(View.VISIBLE);
+        }
+        waitForPage();
         web.loadUrl(server.origin + saved.getString(PATH, "/"));
     }
 
     private void reload() {
         if (web == null) return;
-        if (failed || !server.contains(web.getUrl())) load();
-        else web.reload();
+        if (failed || !server.contains(web.getUrl())) {
+            tries = 0;
+            load(false);
+        } else {
+            waitForPage();
+            web.reload();
+        }
+    }
+
+    private void waitForPage() {
+        loading = true;
+        spinner.setVisibility(View.VISIBLE);
+        clock.removeCallbacks(giveUp);
+        clock.postDelayed(giveUp, PATIENCE * 1000L);
+    }
+
+    /** The server answered, however long the rest takes. */
+    void arrived() {
+        clock.removeCallbacks(giveUp);
     }
 
     /** Keeps which chat was open: only the path, and only a conversation's. */
@@ -296,11 +364,18 @@ public final class MainActivity extends Activity {
         return loading;
     }
 
-    void loaded() {
+    void loaded(String url) {
         loading = false;
+        clock.removeCallbacks(giveUp);
         spinner.setVisibility(View.GONE);
         // Also called for a page that failed.
         if (failed) return;
+        tries = 0;
+        if (!editing) hidePanel();
+        web.setVisibility(View.VISIBLE);
+        if (forgetHistory) web.clearHistory();
+        forgetHistory = false;
+        showScanBar("/login".equals(Uri.parse(url).getPath()));
         saver.install();
         remember();
     }
@@ -312,7 +387,7 @@ public final class MainActivity extends Activity {
         openServer();
         if (again) {
             web.stopLoading();
-            fail(getString(R.string.problem_crashed));
+            fail(getString(R.string.problem_crashed), false);
         }
     }
 
@@ -322,31 +397,47 @@ public final class MainActivity extends Activity {
         boolean offline = getSystemService(ConnectivityManager.class).getActiveNetwork() == null;
         // A certificate problem ends the load too, and has already said so.
         if (failed) return;
-        fail(offline ? getString(R.string.problem_offline) : getString(R.string.problem_unreachable, server.origin));
+        String words = offline
+                ? getString(R.string.problem_offline) : getString(R.string.problem_unreachable, server.origin);
+        fail(words, true);
     }
 
-    void fail(String words) {
+    /** {@code passing}: worth trying again without being asked. */
+    void fail(String words, boolean passing) {
         failed = true;
         loading = false;
+        clock.removeCallbacks(giveUp);
+        clock.removeCallbacks(retry);
         spinner.setVisibility(View.GONE);
         web.setVisibility(View.INVISIBLE);
-        if (editing) return;
-        LinearLayout column = showPanel();
-        text(column, getString(R.string.problem_title), 24).setAccessibilityHeading(true);
-        text(column, words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        primaryButton(column, R.string.retry, this::reload);
-        button(column, R.string.change_server, this::showSetup);
+        showScanBar(false);
+        if (passing) clock.postDelayed(retry, RETRIES[Math.min(tries++, RETRIES.length - 1)] * 1000L);
+        if (editing || (panel != null && words.equals(problem))) return;
+        Panel column = showPanel();
+        problem = words;
+        column.title(R.string.problem_title, 24);
+        column.text(words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        column.primary(R.string.retry, this::reload);
+        Intent tailscale = server.tailnet && passing ? getPackageManager().getLaunchIntentForPackage(TAILSCALE) : null;
+        if (tailscale != null) column.button(R.string.open_tailscale, () -> startActivity(tailscale));
+        column.button(R.string.change_server, this::showSetup);
     }
 
     // Setup
 
     private void showSetup() {
-        LinearLayout column = showPanel();
+        Scanner.prepare(this);
+        Panel column = showPanel();
         editing = true;
-        text(column, getString(R.string.connect_title), 28).setAccessibilityHeading(true);
+        column.title(server == null ? R.string.connect_title : R.string.connect_again, 28);
         String about = getString(R.string.connect_about);
-        text(column, server == null ? about : about + " " + getString(R.string.connect_change), 16);
+        column.text(server == null ? about : about + " " + getString(R.string.connect_change), 16);
+        column.primary(R.string.scan, this::scan);
+        column.text(getString(R.string.scan_where), 14);
 
+        Button type = column.button(R.string.type_address, () -> {});
+        View form = column.group();
+        form.setVisibility(View.GONE);
         EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         field.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -356,33 +447,44 @@ public final class MainActivity extends Activity {
         field.setTextDirection(View.TEXT_DIRECTION_LTR);
         field.setHint(R.string.address_hint);
         field.setText(server == null ? "" : server.origin);
-        TextView label = text(column, getString(R.string.address), 14);
+        // Android would keep what's typed with the app's saved state.
+        field.setSaveEnabled(false);
+        TextView label = column.text(getString(R.string.address), 14);
         field.setId(View.generateViewId());
         label.setLabelFor(field.getId());
-        column.addView(field, wide());
+        column.add(field);
 
         field.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_GO) return false;
             connect(field);
             return true;
         });
-        primaryButton(column, R.string.connect, () -> connect(field));
-        if (server != null) {
-            button(column, R.string.cancel, () -> {
-                hideKeyboard(field);
-                closeSetup();
-            });
-        }
-        text(column, getString(R.string.independent), 13);
+        column.button(R.string.connect, () -> connect(field));
+        column.endGroup();
+        if (server != null) column.button(R.string.cancel, this::closeSetup);
+        column.text(getString(R.string.independent), 13);
+        type.setOnClickListener(view -> {
+            type.setVisibility(View.GONE);
+            form.setVisibility(View.VISIBLE);
+            field.requestFocus();
+            ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(field, 0);
+        });
     }
 
     /** Back to the page, or another try at one that failed. */
     private void closeSetup() {
+        hideKeyboard(root);
+        hidePanel();
         if (failed) reload();
-        else hidePanel();
     }
 
     private void connect(EditText field) {
+        if (field.getText().toString().contains("#iolite-pair=")) {
+            // A sign-in code belongs in the scanner, not in a text field.
+            field.setText("");
+            field.setError(getString(R.string.address_code));
+            return;
+        }
         AddressRules address;
         try {
             address = AddressRules.parse(field.getText().toString());
@@ -413,100 +515,203 @@ public final class MainActivity extends Activity {
     }
 
     private void use(AddressRules address) {
-        if (server != null && address.origin.equals(server.origin)) {
-            closeSetup();
+        if (server != null && address.origin.equals(server.origin)) closeSetup();
+        else move(address, List.of());
+    }
+
+    /** Opens {@code address} with the sign-in it gave, if any. */
+    private void move(AddressRules address, List<String> cookies) {
+        if (server == null) {
+            keep(address, cookies, () -> start(address));
             return;
         }
-        if (server == null) {
-            start(address);
+        if (address.origin.equals(server.origin)) {
+            keep(address, cookies, () -> {
+                forgetHistory = true;
+                tries = 0;
+                hidePanel();
+                load(false);
+            });
             return;
         }
         // Forgets the last server's sign-in and everything its page kept.
         web.clearCache(true);
         closeServer();
         WebStorage.getInstance().deleteAllData();
-        CookieManager.getInstance().removeAllCookies(removed -> {
-            CookieManager.getInstance().flush();
-            if (!isDestroyed()) start(address);
-        });
+        CookieManager.getInstance().removeAllCookies(removed -> keep(address, cookies, () -> start(address)));
+    }
+
+    /**
+     * Hands the sign-in to the web view's own cookie store, one cookie at a time. One it refuses only
+     * means the server asks you to sign in.
+     */
+    private void keep(AddressRules address, List<String> cookies, Runnable then) {
+        if (!cookies.isEmpty()) {
+            CookieManager.getInstance().setCookie(address.origin + "/", cookies.get(0),
+                    kept -> keep(address, cookies.subList(1, cookies.size()), then));
+            return;
+        }
+        CookieManager.getInstance().flush();
+        if (!isDestroyed()) then.run();
     }
 
     private void start(AddressRules address) {
         saved.edit().clear().putString(ADDRESS, address.origin).apply();
         server = address;
+        hidePanel();
         openServer();
+    }
+
+    // Scanning
+
+    private void scan() {
+        if (scanning || pairing != null) return;
+        scanning = true;
+        hideKeyboard(root);
+        Scanner.scan(this, new Scanner.Listener() {
+            @Override
+            public void read(String text) {
+                scanning = false;
+                if (!isDestroyed()) scanned(SetupCode.parse(text));
+            }
+
+            @Override
+            public void cancelled() {
+                scanning = false;
+            }
+
+            @Override
+            public void failed(int words) {
+                scanning = false;
+                if (!isDestroyed()) scanProblem(words, null);
+            }
+        });
+    }
+
+    private void scanned(SetupCode code) {
+        if (code == null) {
+            scanProblem(R.string.code_wrong, null);
+        } else if (server == null || code.address.origin.equals(server.origin)) {
+            accept(code);
+        } else {
+            // Asked before the code is used, so Cancel changes nothing.
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.change_title)
+                    .setMessage(getString(R.string.change_about, code.address.origin))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.change_server, (dialog, which) -> accept(code))
+                    .show();
+        }
+    }
+
+    private void accept(SetupCode code) {
+        if (code.secret == null) {
+            use(code.address);
+            return;
+        }
+        Panel column = showPanel();
+        editing = true;
+        pairing = code;
+        column.title(R.string.pairing_title, 24);
+        column.text(getString(R.string.pairing_about, code.address.origin), 16)
+                .setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        ProgressBar busy = new ProgressBar(this);
+        busy.setIndeterminateTintList(getColorStateList(R.color.accent));
+        column.add(busy);
+        column.button(R.string.cancel, this::stopPairing);
+        new Thread(() -> {
+            PairClient.Result result = PairClient.exchange(code, url -> (HttpURLConnection) url.openConnection());
+            runOnUiThread(() -> paired(code, result));
+        }, "pair").start();
+    }
+
+    private void paired(SetupCode code, PairClient.Result result) {
+        if (pairing != code) return;
+        if (result.problem == null) {
+            pairing = null;
+            move(code.address, result.cookies);
+            return;
+        }
+        stopPairing();
+        scanProblem(words(result.problem), result.problem == PairClient.Problem.UNSUPPORTED ? code.address : null);
+    }
+
+    /** Back to where the scan started. */
+    private void stopPairing() {
+        pairing = null;
+        if (server == null) showSetup();
+        else closeSetup();
+    }
+
+    /** {@code byHand}: a server whose own sign-in page is the way in, or null. */
+    private void scanProblem(int words, AddressRules byHand) {
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.scan_problem)
+                .setMessage(words)
+                .setNegativeButton(R.string.close, null)
+                .setPositiveButton(R.string.scan_again, (shown, which) -> scan());
+        if (byHand != null) dialog.setNeutralButton(R.string.sign_in_page, (shown, which) -> use(byHand));
+        dialog.show();
+    }
+
+    private static int words(PairClient.Problem problem) {
+        switch (problem) {
+            case EXPIRED: return R.string.pair_expired;
+            case BUSY: return R.string.pair_busy;
+            case REFUSED: return R.string.problem_refused;
+            case UNSUPPORTED: return R.string.pair_unsupported;
+            case UNREACHABLE: return R.string.pair_unreachable;
+            case CERTIFICATE: return R.string.problem_certificate;
+            default: return R.string.pair_server;
+        }
+    }
+
+    /** A way back in without a password, under the server's sign-in page rather than over it. */
+    private void showScanBar(boolean show) {
+        if (show == (scanBar != null) || web == null) return;
+        FrameLayout.LayoutParams page = fill();
+        if (show) {
+            scanBar = new Button(this);
+            scanBar.setText(R.string.scan_sign_in);
+            Panel.fill(this, scanBar);
+            scanBar.setOnClickListener(view -> scan());
+            FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+            bar.setMargins(dp(24), dp(8), dp(24), dp(8));
+            scanBar.setMinHeight(dp(48));
+            root.addView(scanBar, 1, bar);
+            page.bottomMargin = dp(72);
+        } else {
+            root.removeView(scanBar);
+            scanBar = null;
+        }
+        web.setLayoutParams(page);
+        covered(panel != null);
     }
 
     // Views
 
-    private LinearLayout showPanel() {
+    private Panel showPanel() {
         hidePanel();
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setGravity(Gravity.CENTER_VERTICAL);
-        column.setPadding(dp(24), dp(24), dp(24), dp(24));
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.mipmap.ic_launcher);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams frame = new LinearLayout.LayoutParams(dp(64), dp(64));
-        frame.bottomMargin = dp(20);
-        column.addView(mark, frame);
-        ScrollView scroll = new ScrollView(this);
-        // Keep the form readable when the device rotates or enters split screen.
-        scroll.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
-            int gutter = Math.max(0, (r - l - dp(480)) / 2);
-            v.setPadding(gutter, 0, gutter, 0);
-        });
-        scroll.setBackgroundColor(getColor(R.color.window));
-        scroll.setFillViewport(true);
-        // Touches stay off the page underneath.
-        scroll.setClickable(true);
-        scroll.addView(column);
-        if (web != null) web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        panel = scroll;
-        root.addView(scroll, fill());
-        return column;
+        covered(true);
+        panel = new Panel(this);
+        root.addView(panel.view, fill());
+        return panel;
     }
 
     private void hidePanel() {
-        if (panel != null) root.removeView(panel);
+        if (panel != null) root.removeView(panel.view);
         panel = null;
-        if (web != null) web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        problem = null;
+        editing = false;
+        covered(false);
     }
 
-    private TextView text(LinearLayout column, String words, int size) {
-        TextView view = new TextView(this);
-        view.setText(words);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        view.setPadding(0, 0, 0, dp(16));
-        column.addView(view, wide());
-        return view;
-    }
-
-    private Button button(LinearLayout column, int label, Runnable action) {
-        Button button = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        button.setText(label);
-        button.setTextColor(getColor(R.color.accent));
-        button.setAllCaps(false);
-        button.setMinHeight(dp(48));
-        button.setOnClickListener(view -> action.run());
-        column.addView(button, wide());
-        return button;
-    }
-
-    private void primaryButton(LinearLayout column, int label, Runnable action) {
-        Button button = button(column, label, action);
-        int foreground = getColor(R.color.on_accent);
-        button.setTextColor(foreground);
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(getColor(R.color.accent));
-        shape.setCornerRadius(dp(24));
-        ColorStateList ripple = ColorStateList.valueOf((foreground & 0x00ffffff) | 0x30000000);
-        button.setBackgroundTintList(null);
-        button.setBackground(new RippleDrawable(ripple, shape, null));
-        LinearLayout.LayoutParams layout = wide();
-        layout.setMargins(0, dp(16), 0, dp(12));
-        button.setLayoutParams(layout);
+    /** Keeps TalkBack off what's under a panel. */
+    private void covered(boolean covered) {
+        int mode = covered ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+        if (web != null) web.setImportantForAccessibility(mode);
+        if (scanBar != null) scanBar.setImportantForAccessibility(mode);
     }
 
     void say(int words) {
@@ -524,9 +729,5 @@ public final class MainActivity extends Activity {
 
     private static FrameLayout.LayoutParams fill() {
         return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-    }
-
-    private static LinearLayout.LayoutParams wide() {
-        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 }
