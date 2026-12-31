@@ -279,7 +279,7 @@ struct PictureViewer: View {
 
         private func decoded(_ picture: ChatPicture) -> DecodedImages.Entry? {
             for pixels in [1400, 400] {
-                let key = DecodedImages.key(picture.source, profile: picture.profile, maxPixels: pixels)
+                let key = DecodedImages.key(picture.source, owner: picture.owner, maxPixels: pixels)
                 if let entry = DecodedImages.shared.entry(key) { return entry }
             }
             return nil
@@ -302,7 +302,7 @@ struct PictureViewer: View {
         // A waiting picture's name isn't a gateway path, whatever the cache holds by it.
         guard current.data == nil else { return nil }
         for pixels in [1400, 400] {
-            let key = DecodedImages.key(current.source, profile: current.profile, maxPixels: pixels)
+            let key = DecodedImages.key(current.source, owner: current.owner, maxPixels: pixels)
             if let entry = DecodedImages.shared.entry(key) { return entry }
         }
         return nil
@@ -387,11 +387,11 @@ struct PictureViewer: View {
         if let data = picture.data { return data }
         if picture.id == pictures[showing.start].id, let data = showing.data { return data }
         for pixels in [1400, 400] {
-            let key = DecodedImages.key(picture.source, profile: picture.profile, maxPixels: pixels)
+            let key = DecodedImages.key(picture.source, owner: picture.owner, maxPixels: pixels)
             if let entry = DecodedImages.shared.entry(key) { return entry.data }
         }
         if let item = picture.item, item.roomFile != nil { return try await readRoomFile(item) }
-        return try await MediaLoading.data(picture.source, store: store, profile: picture.profile)
+        return try await MediaLoading.data(picture.source, store: store, owner: picture.owner)
     }
 
     // MARK: - Around the picture

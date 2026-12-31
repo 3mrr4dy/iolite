@@ -255,7 +255,7 @@ private struct XPicture: View {
     let maxPixels: Int
     @State private var image: Image?
 
-    private var key: String { DecodedImages.key(.web(url), profile: nil, maxPixels: maxPixels) }
+    private var key: String { DecodedImages.key(.web(url), owner: nil, maxPixels: maxPixels) }
 
     var body: some View {
         ZStack {
@@ -268,7 +268,7 @@ private struct XPicture: View {
         .task(id: url) {
             let key = key
             guard DecodedImages.shared.entry(key) == nil,
-                let data = try? await MediaLoading.data(.web(url), store: nil, profile: nil),
+                let data = try? await MediaLoading.data(.web(url), store: nil, owner: nil),
                 let decoded = await MediaLoading.decodedAway(data, maxPixels: maxPixels)
             else { return }
             DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)

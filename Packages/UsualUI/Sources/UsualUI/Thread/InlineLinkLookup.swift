@@ -8,7 +8,8 @@ struct InlineLinkLookup: ViewModifier {
     let links: [TrackedLink]
     @Binding var states: [TrackedLink: TrackedLinkStatus]
     @Environment(\.trackedLinks) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
+    private var profile: String? { owner?.profile }
     @Environment(\.gatewayOnline) private var isOnline
     @State private var inSight = false
 

@@ -34,19 +34,19 @@ struct ViewedFile: Hashable {
     let source: MediaSource
     let name: String
     /// Whose files a gateway path names: the chat's Bot, or a room reply's author.
-    let profile: String?
+    let owner: FileOwner?
     let kind: FileKind
     /// The bytes when this device has them already, such as an image it sent. Not part of what
     /// the file is: with or without them, it's the same file.
     var data: Data? = nil
 
     static func == (lhs: ViewedFile, rhs: ViewedFile) -> Bool {
-        lhs.source == rhs.source && lhs.name == rhs.name && lhs.profile == rhs.profile && lhs.kind == rhs.kind
+        lhs.source == rhs.source && lhs.name == rhs.name && lhs.owner == rhs.owner && lhs.kind == rhs.kind
     }
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(source)
-        hasher.combine(profile)
+        hasher.combine(owner)
     }
 }
 
@@ -61,7 +61,7 @@ extension ViewedFile {
         case .web(let url): kind = FileKind(path: url.path) ?? .image
         }
         guard let kind else { return nil }
-        self.init(source: request.source, name: request.name, profile: request.profile, kind: kind)
+        self.init(source: request.source, name: request.name, owner: request.owner, kind: kind)
     }
 }
 
@@ -103,7 +103,7 @@ struct FileViewer: View {
             .task(id: LoadKey(file: file, attempt: attempt)) { await load() }
             // Files a document names open as they would outside the viewer, not over it.
             .environment(\.openFile, nil)
-            .environment(\.mediaProfile, file.profile)
+            .environment(\.fileOwner, file.owner)
     }
 
     #if os(macOS)
@@ -256,14 +256,14 @@ struct FileViewer: View {
 
     private func bytes() async throws -> Data {
         if let data = file.data { return data }
-        return try await MediaLoading.data(file.source, store: store, profile: file.profile)
+        return try await MediaLoading.data(file.source, store: store, owner: file.owner)
     }
 
     /// A PDF comes down whole, past the 16 MB the gateway's data URLs carry (`MediaStore.localFile`).
     private func localCopy() async throws -> URL {
         if case .gateway(let path) = file.source, file.data == nil {
-            guard let store, let profile = file.profile else { throw GatewayError.disconnected }
-            return try await store.localFile(at: path, profile: profile)
+            guard let store, let owner = file.owner else { throw GatewayError.disconnected }
+            return try await store.localFile(at: path, of: owner)
         }
         guard let url = MediaLoading.temporaryFile(try await bytes(), name: file.name) else {
             throw GatewayError.invalidResponse

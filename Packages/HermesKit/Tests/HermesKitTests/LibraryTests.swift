@@ -79,7 +79,24 @@ struct LibraryTests {
         #expect(items.map(\.contactID) == ["ops", "ops", "atlas"])
         #expect(items.map(\.author) == [.agent, .you, .agent])
         // A gateway file is read as the chat's Bot; a link needs no one.
-        #expect(items.map(\.profile) == ["ops", "ops", nil])
+        #expect(items.map(\.owner?.profile) == ["ops", "ops", nil])
+    }
+
+    @Test func aFileYouSentIsReadInItsOwnChat() {
+        var ops = agent("ops", minutesAgo: 1)
+        ops.chatID = "chat-1"
+        let model = model([(ops, [HistoryMessage(role: "user", text: "Here\n@image:attachments/rack.jpg")])])
+        #expect(model.library().items.map(\.owner) == [FileOwner(profile: "ops", session: "chat-1")])
+    }
+
+    @Test func aSessionsFilesAreItsOwn() throws {
+        let model = model([(agent("ops", minutesAgo: 1), [])])
+        let ref = try #require(SessionRef(profile: "ops", storedID: "side"))
+        let contact = try #require(model.sessionContact(for: ref.id))
+        #expect(FileOwner(contact) == FileOwner(profile: "ops", session: "side"))
+        // Not made yet, it has no files, and never the Bot Chat's.
+        let new = try #require(model.sessionContact(for: SessionRef.newID))
+        #expect(FileOwner(new).session == nil)
     }
 
     @Test func namesTheChatsNotLoadedInFull() {
@@ -94,7 +111,7 @@ struct LibraryTests {
     @Test func matchesNamesAndAddressesIgnoringCaseAndAccents() {
         let item = LibraryItem(
             contactID: "atlas", itemID: 1, author: .agent, date: nil, kind: .link, title: "Café menu",
-            source: .web(URL(string: "https://docs.example.com/menu")!), profile: nil, position: 0)
+            source: .web(URL(string: "https://docs.example.com/menu")!), owner: nil, position: 0)
         #expect(item.matches("cafe"))
         #expect(item.matches("docs.example menu"))
         #expect(!item.matches("tea"))
@@ -174,7 +191,7 @@ struct LibraryTests {
         let date = daysAgo.map { Calendar.current.date(byAdding: .day, value: -$0, to: Self.noon)! }
         return LibraryItem(
             contactID: "ops", itemID: 1, author: .you, date: date, kind: .file, title: title,
-            source: .gateway(title), profile: nil, position: position)
+            source: .gateway(title), owner: nil, position: position)
     }
 
     @Test func itemsGoUnderTheirDaysEitherWayRound() {

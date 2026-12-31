@@ -9,13 +9,13 @@ struct VideoMessage: View {
     let path: String
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.playbackScope) private var scope
     @State private var phase = PlayablePhase<VideoSummary>.loading
 
     private var playback: MediaPlayback { .shared }
     private var name: String { (path as NSString).lastPathComponent }
-    private var key: String { MediaPlayback.key(scope: scope, profile: profile, path: path) }
+    private var key: String { MediaPlayback.key(scope: scope, owner: owner, path: path) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -123,8 +123,8 @@ struct VideoMessage: View {
     private func load() async {
         if phase.url == nil { phase = .loading }
         do {
-            guard let store, let profile else { throw GatewayError.disconnected }
-            let url = try await store.localFile(at: path, profile: profile)
+            guard let store, let owner else { throw GatewayError.disconnected }
+            let url = try await store.localFile(at: path, of: owner)
             if let video = await VideoSummary.make(url) {
                 phase = .ready(url, video)
             } else {
@@ -142,7 +142,7 @@ struct VideoMessage: View {
 
     private func play(_ url: URL) async {
         // The copy may have made way for newer ones since it loaded.
-        let fresh = try? await store?.localFile(at: path, profile: profile ?? "")
+        let fresh = if let store, let owner { try? await store.localFile(at: path, of: owner) } else { URL?.none }
         playback.play(fresh ?? url, key: key)
     }
 }

@@ -6,11 +6,12 @@ import Testing
 
 @MainActor
 struct MediaStoreTests {
+    /// A Bot's files in a chat whose session isn't in play: every path here is absolute.
+    private let ops = FileOwner(profile: "ops", session: nil)
     private let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A])
 
     private func store(
-        _ http: ScriptedHTTP, temporaryDirectory: URL = FileManager.default.temporaryDirectory,
-        chats: [String: String] = [:]
+        _ http: ScriptedHTTP, temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) -> MediaStore {
         let auth = AuthSession(
             gateway: testGateway,
@@ -18,7 +19,7 @@ struct MediaStoreTests {
                 accessToken: "a0", refreshToken: "r0", expiresAt: .now.addingTimeInterval(3600), provider: "nous",
                 userID: "u1"),
             store: MemoryTokenStore(), http: http)
-        return MediaStore(auth: { auth }, chat: { chats[$0] }, temporaryDirectory: temporaryDirectory)
+        return MediaStore(auth: { auth }, temporaryDirectory: temporaryDirectory)
     }
 
     @Test func readsTheFileAsTheAgentsProfileAndCachesIt() async throws {
@@ -26,8 +27,8 @@ struct MediaStoreTests {
         let http = ScriptedHTTP { _ in (200, #"{"dataUrl":"data:image/png;base64,\#(png.base64EncodedString())"}"#) }
         let media = store(http)
 
-        #expect(try await media.file(at: "/home/h/.hermes/profiles/ops/cache/chart 1.png", profile: "ops") == png)
-        #expect(try await media.file(at: "/home/h/.hermes/profiles/ops/cache/chart 1.png", profile: "ops") == png)
+        #expect(try await media.file(at: "/home/h/.hermes/profiles/ops/cache/chart 1.png", of: ops) == png)
+        #expect(try await media.file(at: "/home/h/.hermes/profiles/ops/cache/chart 1.png", of: ops) == png)
 
         #expect(http.requests.count == 1)
         let request = try #require(http.requests.first)
@@ -43,10 +44,10 @@ struct MediaStoreTests {
         let http = ScriptedHTTP { _ in (200, #"{"dataUrl":"data:text/html;base64,\#(html.base64EncodedString())"}"#) }
         let media = store(http)
 
-        #expect(try await media.file(at: "/w/chart.html", profile: "ops", fresh: true) == html)
-        #expect(try await media.file(at: "/w/chart.html", profile: "ops", fresh: true) == html)
+        #expect(try await media.file(at: "/w/chart.html", of: ops, fresh: true) == html)
+        #expect(try await media.file(at: "/w/chart.html", of: ops, fresh: true) == html)
         // Nor kept for an ordinary read: the agent rewrites the page to update it.
-        #expect(try await media.file(at: "/w/chart.html", profile: "ops") == html)
+        #expect(try await media.file(at: "/w/chart.html", of: ops) == html)
 
         #expect(http.requests.count == 3)
     }
@@ -61,8 +62,8 @@ struct MediaStoreTests {
             return (200, #"{"dataUrl":"data:image/png;base64,\#(png.base64EncodedString())"}"#)
         }
         let media = store(http)
-        async let first = media.file(at: "/a.png", profile: "ops")
-        async let second = media.file(at: "/a.png", profile: "ops")
+        async let first = media.file(at: "/a.png", of: ops)
+        async let second = media.file(at: "/a.png", of: ops)
         #expect(try await [first, second] == [png, png])
         #expect(started.withLock { $0 } == 1)
     }
@@ -70,13 +71,13 @@ struct MediaStoreTests {
     @Test func refusedFilesSurfaceTheGatewaysReason() async throws {
         let http = ScriptedHTTP { _ in (404, #"{"detail":"File not found"}"#) }
         await #expect(throws: GatewayError.http(status: 404, message: "File not found")) {
-            try await store(http).file(at: "/gone.png", profile: "ops")
+            try await store(http).file(at: "/gone.png", of: ops)
         }
     }
 
     /// A file you sent is named relative to the chat's workspace (`@file:attachments/clip.mp4`):
     /// the gateway resolves it only against the session that names it.
-    @Test func relativePathsAreReadInTheAgentsBotChat() async throws {
+    @Test func relativePathsAreReadInTheChatThatNamesThem() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "MediaStoreTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let png = png
@@ -84,12 +85,13 @@ struct MediaStoreTests {
             request.url?.path == "/api/fs/download"
                 ? (200, "clip") : (200, #"{"dataUrl":"data:image/png;base64,\#(png.base64EncodedString())"}"#)
         }
-        let media = store(http, temporaryDirectory: folder, chats: ["ops": "20261108_171927_45a785"])
+        let media = store(http, temporaryDirectory: folder)
+        let ops = FileOwner(profile: "ops", session: "20261108_171927_45a785")
 
-        _ = try await media.localFile(at: "attachments/Screen Recording.MP4", profile: "ops")
-        _ = try await media.file(at: "attachments/chart.png", profile: "ops")
-        _ = try await media.file(at: "/abs/chart.png", profile: "ops")
-        _ = try await media.file(at: "attachments/chart.png", profile: "other")
+        _ = try await media.localFile(at: "attachments/Screen Recording.MP4", of: ops)
+        _ = try await media.file(at: "attachments/chart.png", of: ops)
+        _ = try await media.file(at: "/abs/chart.png", of: ops)
+        _ = try await media.file(at: "attachments/chart.png", of: FileOwner(profile: "other", session: nil))
 
         #expect(
             http.requests.map { $0.url?.query }
@@ -101,14 +103,60 @@ struct MediaStoreTests {
                 ])
     }
 
+    /// A Bot's chat and one of its sessions can each hold an `attachments/plan.md`.
+    @Test func theSamePathInTwoChatsIsTwoFiles() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "MediaStoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // Answers with the session it was asked for.
+        let http = ScriptedHTTP { request in
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems
+            let session = query?.first { $0.name == "session_id" }?.value ?? "none"
+            return request.url?.path == "/api/fs/download"
+                ? (200, session)
+                : (200, #"{"dataUrl":"data:text/plain;base64,\#(Data(session.utf8).base64EncodedString())"}"#)
+        }
+        let media = store(http, temporaryDirectory: folder)
+        let chat = FileOwner(profile: "ops", session: "chat"), session = FileOwner(profile: "ops", session: "side")
+
+        // Asked at once, then from memory.
+        async let first = media.file(at: "attachments/plan.md", of: chat)
+        async let second = media.file(at: "attachments/plan.md", of: session)
+        #expect(try await [first, second] == [Data("chat".utf8), Data("side".utf8)])
+        #expect(try await media.file(at: "attachments/plan.md", of: chat) == Data("chat".utf8))
+        #expect(try await media.file(at: "attachments/plan.md", of: session) == Data("side".utf8))
+        #expect(http.requests.count == 2)
+
+        async let played = media.localFile(at: "attachments/memo.m4a", of: chat)
+        async let other = media.localFile(at: "attachments/memo.m4a", of: session)
+        let copies = try await [played, other]
+        #expect(try copies.map { try String(contentsOf: $0, encoding: .utf8) } == ["chat", "side"])
+        #expect(http.requests.count == 4)
+
+        // An absolute path is the same file from either.
+        _ = try await media.file(at: "/abs/chart.png", of: chat)
+        _ = try await media.file(at: "/abs/chart.png", of: session)
+        #expect(http.requests.count == 5)
+    }
+
+    /// Two gateways can both have a `default` Bot with a file at the same path.
+    @Test func anotherGatewaysFileIsReadAgain() async throws {
+        let png = png
+        let http = ScriptedHTTP { _ in (200, #"{"dataUrl":"data:image/png;base64,\#(png.base64EncodedString())"}"#) }
+        let media = store(http)
+        _ = try await media.file(at: "/abs/chart.png", of: ops)
+        media.clear()
+        _ = try await media.file(at: "/abs/chart.png", of: ops)
+        #expect(http.requests.count == 2)
+    }
+
     @Test func downloadsAudioWholeToAFileNamedLikeIt() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "MediaStoreTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let http = ScriptedHTTP { _ in (200, "ID3 audio bytes") }
         let media = store(http, temporaryDirectory: folder)
 
-        let url = try await media.localFile(at: "/home/h/.hermes/cache/audio/tts_1.mp3", profile: "ops")
-        #expect(try await media.localFile(at: "/home/h/.hermes/cache/audio/tts_1.mp3", profile: "ops") == url)
+        let url = try await media.localFile(at: "/home/h/.hermes/cache/audio/tts_1.mp3", of: ops)
+        #expect(try await media.localFile(at: "/home/h/.hermes/cache/audio/tts_1.mp3", of: ops) == url)
 
         #expect(url.lastPathComponent == "tts_1.mp3")
         #expect(try Data(contentsOf: url) == Data("ID3 audio bytes".utf8))
@@ -128,10 +176,10 @@ struct MediaStoreTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let http = ScriptedHTTP { _ in (200, "clip") }
         let media = store(http, temporaryDirectory: folder)
-        let url = try await media.localFile(at: "/clip.mp4", profile: "ops")
+        let url = try await media.localFile(at: "/clip.mp4", of: ops)
         try FileManager.default.removeItem(at: url)
 
-        let again = try await media.localFile(at: "/clip.mp4", profile: "ops")
+        let again = try await media.localFile(at: "/clip.mp4", of: ops)
         #expect(FileManager.default.fileExists(atPath: again.path))
         #expect(http.requests.count == 2)
     }
@@ -172,7 +220,7 @@ struct MediaStoreTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let media = MediaStore(auth: { nil }, temporaryDirectory: folder)
         await #expect(throws: GatewayError.disconnected) {
-            try await media.localFile(at: "/clip.mp4", profile: "ops")
+            try await media.localFile(at: "/clip.mp4", of: ops)
         }
     }
 

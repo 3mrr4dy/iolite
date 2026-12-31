@@ -562,10 +562,10 @@ struct LibraryReading {
             }
             switch item.source {
             case .gateway(let path):
-                guard let store, let profile = item.profile else { throw GatewayError.disconnected }
-                return try await store.localFile(at: path, profile: profile)
+                guard let store, let owner = item.owner else { throw GatewayError.disconnected }
+                return try await store.localFile(at: path, of: owner)
             case .web(let url):
-                let data = try await MediaLoading.data(item.source, store: store, profile: nil)
+                let data = try await MediaLoading.data(item.source, store: store, owner: nil)
                 let name = url.lastPathComponent.isEmpty ? item.title : url.lastPathComponent
                 guard let file = MediaLoading.temporaryFile(data, name: name) else {
                     throw GatewayError.invalidResponse

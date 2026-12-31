@@ -6,8 +6,6 @@ import Foundation
 @MainActor
 public final class MediaStore {
     private let auth: @MainActor () -> AuthSession?
-    /// The stored ID of a profile's Bot Chat, which the gateway resolves relative paths in.
-    private let chat: @MainActor (String) -> String?
     private var cache: [String: Data] = [:]
     /// Cache keys, oldest first.
     private var order: [String] = []
@@ -29,30 +27,29 @@ public final class MediaStore {
     public internal(set) var isDemo = false
 
     init(
-        auth: @escaping @MainActor () -> AuthSession?, chat: @escaping @MainActor (String) -> String? = { _ in nil },
+        auth: @escaping @MainActor () -> AuthSession?,
         temporaryDirectory: URL = FileManager.default.temporaryDirectory
     ) {
         self.auth = auth
-        self.chat = chat
         let pid = ProcessInfo.processInfo.processIdentifier
         playbackFolder = temporaryDirectory.appending(path: "\(Self.playbackPrefix)\(pid)", directoryHint: .isDirectory)
         Self.removeEndedRuns(in: temporaryDirectory)
     }
 
-    /// The file at `path` on the gateway, as `profile` sees it: absolute, or relative to that
-    /// profile's workspace. The gateway reads up to 16 MB.
+    /// The file at `path` on the gateway, as `owner`'s profile sees it: absolute, or relative to the
+    /// workspace of the chat that names it. The gateway reads up to 16 MB.
     ///
     /// `fresh`: read it again instead of from memory, and don't keep it. For an inline widget's
     /// page, which its agent rewrites in place to update it.
-    public func file(at path: String, profile: String, fresh: Bool = false) async throws -> Data {
-        let key = profile + "\u{0}" + path
+    public func file(at path: String, of owner: FileOwner, fresh: Bool = false) async throws -> Data {
+        let key = key(path, of: owner)
         if !fresh, let data = cache[key] { return data }
         #if DEBUG
             if let data = demoFiles[path] { return data }
         #endif
         if let task = loading[key] { return try await task.value }
         guard let auth = auth() else { throw GatewayError.disconnected }
-        let query = query(path, profile: profile)
+        let query = Self.query(path, of: owner)
         let traced = Trace.begin("media.fetch", "fresh=\(fresh)")
         let task = Task { try await Self.fetch(query, auth: auth) }
         loading[key] = task
@@ -71,12 +68,12 @@ public final class MediaStore {
 
     /// A local copy of the file at `path`: audio or video to play, or a PDF to read. `AVPlayer`
     /// can't send the sign-in with its requests, and a PDF can be past the 16 MB
-    /// `file(at:profile:)` reads, so the whole file is downloaded first, through
-    /// `GET /api/fs/download` (as `profile` sees it, with no size cap). The copy keeps the file's
+    /// `file(at:of:)` reads, so the whole file is downloaded first, through
+    /// `GET /api/fs/download` (as `owner` sees it, with no size cap). The copy keeps the file's
     /// name, so players and Share see its type. Copies last until sign-out or the app quits; the
     /// next launch deletes them.
-    public func localFile(at path: String, profile: String) async throws -> URL {
-        let key = profile + "\u{0}" + path
+    public func localFile(at path: String, of owner: FileOwner) async throws -> URL {
+        let key = key(path, of: owner)
         if let index = playable.firstIndex(where: { $0.key == key }) {
             let url = playable[index].url
             if FileManager.default.fileExists(atPath: url.path) { return url }
@@ -102,7 +99,7 @@ public final class MediaStore {
             }
         } else {
             guard let auth = auth() else { throw GatewayError.disconnected }
-            let query = query(path, profile: profile)
+            let query = Self.query(path, of: owner)
             task = Task.detached {
                 let data = try await auth.download(path: "/api/fs/download?\(query)")
                 return try Self.write(data, named: name, in: folder)
@@ -127,6 +124,7 @@ public final class MediaStore {
     }
 
     func clear() {
+        gateways += 1
         cache = [:]
         order = []
         playable = []
@@ -181,14 +179,19 @@ public final class MediaStore {
     }
 
     /// The file routes' query. A relative path, such as a file you sent
-    /// (`@file:attachments/clip.mp4`), names the profile's Bot Chat too: the gateway resolves it in
+    /// (`@file:attachments/clip.mp4`), names its chat's session too: the gateway resolves it in
     /// that session's workspace, and against its own folder without one (404).
-    private func query(_ path: String, profile: String) -> String {
-        var query = "path=\(Self.escape(path))&profile=\(Self.escape(profile))"
-        let relative = !path.hasPrefix("/") && !path.hasPrefix("~") && !path.lowercased().hasPrefix("file:")
-        if relative, let session = chat(profile) { query += "&session_id=\(Self.escape(session))" }
+    private static func query(_ path: String, of owner: FileOwner) -> String {
+        var query = "path=\(escape(path))&profile=\(escape(owner.profile))"
+        if FileOwner.isRelative(path), let session = owner.session { query += "&session_id=\(escape(session))" }
         return query
     }
+
+    private func key(_ path: String, of owner: FileOwner) -> String { "\(gateways)\u{0}\(owner.key(for: path))" }
+
+    /// Counts the gateways left, in every key: a read still on its way from the last one can't
+    /// answer for the next.
+    private var gateways = 0
 
     /// The bytes of a `data:<type>;base64,<payload>` URL.
     nonisolated static func decode(dataURL: String) -> Data? {

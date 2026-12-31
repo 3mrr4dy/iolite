@@ -20,7 +20,7 @@ struct RoutinesView: View {
             if let inPlace, let open = inPlace.wrappedValue {
                 RoutinePage(sheet: open, list: list, agentName: agentName) { inPlace.wrappedValue = nil }
                     .environment(\.routinePanel, RoutinePanel { inPlace.wrappedValue = nil })
-                    .environment(\.mediaProfile, list.profile)
+                    .environment(\.fileOwner, FileOwner(profile: list.profile, session: nil))
             } else {
                 page
             }
@@ -70,7 +70,7 @@ struct RoutinesView: View {
         #endif
         .sheet(item: $sheet) { sheet in
             RoutinePage(sheet: sheet, list: list, agentName: agentName) { self.sheet = nil }
-                .environment(\.mediaProfile, list.profile)
+                .environment(\.fileOwner, FileOwner(profile: list.profile, session: nil))
                 .sheetPictureViewer(library: library)
         }
     }

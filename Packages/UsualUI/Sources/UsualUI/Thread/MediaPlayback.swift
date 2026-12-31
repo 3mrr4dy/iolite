@@ -1,4 +1,5 @@
 import AVFoundation
+import HermesKit
 import Observation
 
 #if os(iOS)
@@ -102,9 +103,9 @@ final class MediaPlayback {
         if key?.hasPrefix(scope + "\u{0}") == true { stop() }
     }
 
-    /// A key for a file shown in `scope`, as `profile` reads it.
-    static func key(scope: String, profile: String?, path: String) -> String {
-        [scope, profile ?? "", path].joined(separator: "\u{0}")
+    /// A key for a file shown in `scope`, as `owner` reads it.
+    static func key(scope: String, owner: FileOwner?, path: String) -> String {
+        [scope, owner?.key(for: path) ?? path].joined(separator: "\u{0}")
     }
 
     nonisolated private static func onTick(_ playback: MediaPlayback) -> @Sendable (CMTime) -> Void {

@@ -37,6 +37,8 @@ struct RoutineRunView: View {
             }
         }
         .task(id: run.id) { await load() }
+        // An agent's run is its own session; a script's has none.
+        .environment(\.fileOwner, FileOwner(profile: list.profile, session: run.isScriptOnly ? nil : run.id))
     }
 
     @ViewBuilder private var content: some View {

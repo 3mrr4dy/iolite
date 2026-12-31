@@ -20,7 +20,8 @@ struct TrackedLinkChip: View {
 
     @Environment(\.trackedLinks) private var store
     /// The Bot that wrote the reply: the chat's, or in a room, the member's.
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
+    private var profile: String? { owner?.profile }
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.openURL) private var openURL
     @State private var status: TrackedLinkStatus?

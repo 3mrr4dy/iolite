@@ -85,7 +85,7 @@ private struct FileViewing: ViewModifier {
         if wanted.kind == .image, let pictureViewing {
             pictureViewing.open(
                 chatID,
-                PictureRequest(source: wanted.source, name: wanted.name, profile: wanted.profile, data: wanted.data))
+                PictureRequest(source: wanted.source, name: wanted.name, owner: wanted.owner, data: wanted.data))
             return
         }
         otherPanel = false

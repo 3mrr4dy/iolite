@@ -1,3 +1,5 @@
+import CryptoKit
+import Foundation
 import HermesKit
 import ImageIO
 import SwiftUI
@@ -11,8 +13,8 @@ extension EnvironmentValues {
     @Entry var transcriber: GatewayTranscriber?
     /// Text to speech on the gateway, for Gateway calls; set by the app.
     @Entry var speaker: GatewaySpeaker?
-    /// The profile whose files a message names: the chat's agent, or a room reply's author.
-    @Entry var mediaProfile: String?
+    /// Whose files a message names, and in which chat: the chat's agent, or a room reply's author.
+    @Entry var fileOwner: FileOwner?
     /// Transcripts of the voice memos in a reply, by path (`SpokenAudio.transcripts`).
     @Entry var spokenTexts: [String: String] = [:]
     /// Where audio and video play: the main window, or the ⌥Space panel. Leaving one stops only
@@ -49,12 +51,12 @@ enum MediaLoading {
     }
 
     @MainActor static func data(
-        _ source: MediaSource, store: MediaStore?, profile: String?
+        _ source: MediaSource, store: MediaStore?, owner: FileOwner?
     ) async throws -> Data {
         switch source {
         case .gateway(let path):
-            guard let store, let profile else { throw GatewayError.disconnected }
-            return try await store.file(at: path, profile: profile)
+            guard let store, let owner else { throw GatewayError.disconnected }
+            return try await store.file(at: path, of: owner)
         case .web(let url):
             let (data, response) = try await URLSession.shared.data(from: url)
             guard (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true else {
@@ -98,9 +100,12 @@ enum MediaLoading {
     }
 
     /// Writes the bytes to a temporary file named `name`, for Share and Save.
+    /// In a folder of its own bytes: two chats' files can have the same name, and one read later
+    /// mustn't take the place of the one you're sharing.
     static func temporaryFile(_ data: Data, name: String) -> URL? {
+        let bytes = SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
         let folder = FileManager.default.temporaryDirectory.appending(
-            path: "UsualBot-media", directoryHint: .isDirectory)
+            path: "UsualBot-media/\(bytes)", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: name.isEmpty ? "image" : name)
         return (try? data.write(to: url)) != nil ? url : nil
@@ -139,14 +144,18 @@ struct ReplyImage: View {
     let name: String
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.openFile) private var openFile
     @Environment(\.pictureViewing) private var pictureViewing
-    @State private var phase = ReplyImageLoading.Phase.loading
+    /// The picture last read, and which one it is: another chat's is never shown in its place.
+    @State private var read: (key: String, phase: ReplyImageLoading.Phase)?
+
+    private var key: String { ReplyImageLoading.key(source, owner: owner) }
+    private var phase: ReplyImageLoading.Phase { read?.key == key ? read?.phase ?? .loading : .loading }
 
     /// What's shown: an image decoded before draws at once, while `load` confirms it.
     private var shown: ReplyImageLoading.Phase {
-        ReplyImageLoading.shown(phase, source: source, profile: profile)
+        ReplyImageLoading.shown(phase, source: source, owner: owner)
     }
 
     var body: some View {
@@ -179,7 +188,7 @@ struct ReplyImage: View {
                             .accessibilityValue(Text(verbatim: reason))
                             .tip(reason)
                         Button("Try Again") {
-                            phase = .loading
+                            read = nil
                             Task { await load() }
                         }
                         .buttonStyle(.clickable(.bordered))
@@ -187,7 +196,7 @@ struct ReplyImage: View {
                     .accessibilityElement(children: .contain)
                 #else
                     Button {
-                        phase = .loading
+                        read = nil
                         Task { await load() }
                     } label: {
                         HStack(spacing: 12) {
@@ -210,26 +219,27 @@ struct ReplyImage: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(Text("Image \(name)"))
-        .pictureTask(id: source) { await load() }
+        .pictureTask(id: key) { await load() }
     }
 
     private func open() {
         guard case .loaded(let data, _, _) = shown else { return }
         if let openFile {
-            openFile(ViewedFile(source: source, name: name, profile: profile, kind: .image, data: data))
+            openFile(ViewedFile(source: source, name: name, owner: owner, kind: .image, data: data))
         } else if let pictureViewing {
             // No file viewer here (the Inbox, a routine's run): the window's picture viewer still is.
             pictureViewing.show(
-                [ChatPicture(PictureRequest(source: source, name: name, profile: profile, data: data))], 0, false)
+                [ChatPicture(PictureRequest(source: source, name: name, owner: owner, data: data))], 0, false)
         }
     }
 
     @discardableResult private func load() async -> Bool {
-        let read = await ReplyImageLoading.load(source, store: store, profile: profile, phase: phase)
+        let key = key
+        let phase = await ReplyImageLoading.load(source, store: store, owner: owner)
         // A cancelled read says nothing about the picture.
         guard !Task.isCancelled else { return false }
-        phase = read
-        if case .loaded = read { return true }
+        read = (key, phase)
+        if case .loaded = phase { return true }
         return false
     }
 }
@@ -245,31 +255,33 @@ enum ReplyImageLoading {
     /// Decoded at most this big, for showing in a reply.
     static let maxPixels = 1400
 
-    @MainActor static func key(_ source: MediaSource, profile: String?) -> String {
-        DecodedImages.key(source, profile: profile, maxPixels: maxPixels)
+    static func key(_ source: MediaSource, owner: FileOwner?) -> String {
+        DecodedImages.key(source, owner: owner, maxPixels: maxPixels)
     }
 
     /// What's shown: an image decoded before draws at once, while `load` confirms it.
-    @MainActor static func shown(_ phase: Phase, source: MediaSource, profile: String?) -> Phase {
-        if case .loading = phase, let cached = DecodedImages.shared.entry(key(source, profile: profile)) {
+    @MainActor static func shown(_ phase: Phase, source: MediaSource, owner: FileOwner?) -> Phase {
+        if case .loading = phase, let cached = DecodedImages.shared.entry(key(source, owner: owner)) {
             return .loaded(cached.data, cached.image, cached.pixels)
         }
         return phase
     }
 
     @MainActor static func load(
-        _ source: MediaSource, store: MediaStore?, profile: String?, phase: Phase
+        _ source: MediaSource, store: MediaStore?, owner: FileOwner?
     ) async -> Phase {
-        let key = key(source, profile: profile)
+        let key = key(source, owner: owner)
         // Already showing from the cache: nothing to read, and no second layout.
         if let cached = DecodedImages.shared.entry(key) {
             return .loaded(cached.data, cached.image, cached.pixels)
         }
         do {
-            let data = try await MediaLoading.data(source, store: store, profile: profile)
+            let data = try await MediaLoading.data(source, store: store, owner: owner)
             guard let decoded = await MediaLoading.decodedAway(data, maxPixels: maxPixels) else {
                 return .failed(String(localized: "This isn't an image Usual Bot can show."))
             }
+            // Left meanwhile, perhaps for another gateway.
+            try Task.checkCancellation()
             DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)
             return .loaded(data, decoded.image, decoded.pixels)
         } catch {
@@ -291,7 +303,7 @@ struct MediaFile: View {
     let path: String
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @State private var file: URL?
     @State private var problem: String?
 
@@ -316,13 +328,20 @@ struct MediaFile: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: owner) {
+            file = nil
+            problem = nil
+        }
     }
 
     private func fetch() async {
+        let owner = owner
         do {
-            let data = try await MediaLoading.data(.gateway(path), store: store, profile: profile)
+            let data = try await MediaLoading.data(.gateway(path), store: store, owner: owner)
+            guard owner == self.owner else { return }
             file = MediaLoading.temporaryFile(data, name: name)
         } catch {
+            guard owner == self.owner else { return }
             problem = AppModel.describe(error)
         }
     }

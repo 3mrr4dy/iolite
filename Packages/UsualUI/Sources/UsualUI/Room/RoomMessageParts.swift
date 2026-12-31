@@ -139,7 +139,7 @@ private struct RoomFileTile: View {
         // A picture opens in the picture viewer, among the room's others, which reads it itself.
         if file.kind == .image, let openPicture {
             openPicture(
-                PictureRequest(source: .gateway(file.name), name: file.name, profile: nil, roomFileID: file.id))
+                PictureRequest(source: .gateway(file.name), name: file.name, owner: nil, roomFileID: file.id))
             return
         }
         loading = true
@@ -152,7 +152,7 @@ private struct RoomFileTile: View {
                         [
                             ChatPicture(
                                 PictureRequest(
-                                    source: .gateway(file.name), name: file.name, profile: nil, roomFileID: file.id,
+                                    source: .gateway(file.name), name: file.name, owner: nil, roomFileID: file.id,
                                     data: data))
                         ], 0, false)
                 } else if file.kind != .image {

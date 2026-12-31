@@ -16,7 +16,7 @@ struct InlineWidget: View {
     let directive: WidgetDirective
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.runsWidgets) private var runs
     @Environment(\.gatewayOnline) private var isOnline
     @Environment(\.widgetChat) private var chat
@@ -115,7 +115,7 @@ struct InlineWidget: View {
         // when it's back; the chat's turns are too, as its agent may have rewritten the page.
         .task(
             id: LoadKey(
-                file: directive.file, profile: profile, isOnline: isOnline,
+                file: directive.file, owner: owner, isOnline: isOnline,
                 attempt: attempt, turn: chat?.turnsEnded, isRunning: isRunning, isReplaced: isReplaced)
         ) {
             let turn = chat?.turnsEnded
@@ -205,9 +205,9 @@ struct InlineWidget: View {
 
     private func load() async {
         do {
-            guard let store, let profile else { throw GatewayError.disconnected }
+            guard let store, let owner else { throw GatewayError.disconnected }
             // Not from the media cache: the agent updates a widget by rewriting its page.
-            let data = try await store.file(at: directive.file, profile: profile, fresh: true)
+            let data = try await store.file(at: directive.file, of: owner, fresh: true)
             // The key changed while it read (the connection dropped or came back): the newer load
             // decides.
             guard !Task.isCancelled else { return }
@@ -227,7 +227,7 @@ struct InlineWidget: View {
 
     private struct LoadKey: Equatable {
         let file: String
-        let profile: String?
+        let owner: FileOwner?
         let isOnline: Bool
         let attempt: Int
         let turn: Int?

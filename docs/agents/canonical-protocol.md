@@ -80,6 +80,8 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   `@file:attachments/<name>` when the session's cwd holds it (the profile home, by default). The
   `/api/fs/*` routes resolve a relative path against a session only when given `session_id` (the
   stored one); without it they look in the gateway's own folder and answer 404.
+  Send the session of the chat that names the file, and key every cache by it (`FileOwner`): the same
+  relative path in two of a Bot's chats can be two files.
 - **Undo rewinds to your last message.** There's no `session.undo`: the app reads `session.history`
   and rewinds to the newest row `GatewayTurn` reads as yours, skipping routine results and other
   rows Hermes starts itself.

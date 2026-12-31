@@ -284,6 +284,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
             #endif
             // Another gateway's chats start afresh: its own selection, search and panels.
             .id(model.activeGateway?.id)
+            .onChange(of: model.activeGateway?.id, initial: true) { _, gateway in DecodedImages.use(gateway: gateway) }
         }
     }
 

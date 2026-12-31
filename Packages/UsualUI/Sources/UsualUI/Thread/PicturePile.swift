@@ -7,7 +7,7 @@ struct PicturePile: View {
     let blocks: [MarkdownBlock]
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.openPile) private var openPile
     @Environment(\.openFile) private var openFile
     @Environment(\.pictureViewing) private var pictureViewing
@@ -108,7 +108,7 @@ struct PicturePile: View {
     }
 
     var body: some View {
-        let pictures = Self.pictures(in: blocks, profile: profile)
+        let pictures = Self.pictures(in: blocks, owner: owner)
         let front = pictures.first
         let size = frontSize(front)
         Button {
@@ -221,13 +221,13 @@ struct PicturePile: View {
     }
 
     private func shown(_ picture: Picture) -> ReplyImageLoading.Phase {
-        ReplyImageLoading.shown(phases[picture.key] ?? .loading, source: picture.source, profile: profile)
+        ReplyImageLoading.shown(phases[picture.key] ?? .loading, source: picture.source, owner: picture.owner)
     }
 
     private func load(_ picture: Picture) async -> Bool {
         if loads.phases[picture.key] == .loaded { return true }
         let phase = await ReplyImageLoading.load(
-            picture.source, store: store, profile: profile, phase: phases[picture.key] ?? .loading)
+            picture.source, store: store, owner: picture.owner)
         // A cancelled load must not write: the task that replaced it is the one that finishes.
         guard !Task.isCancelled else { return false }
         phases[picture.key] = phase
@@ -245,7 +245,7 @@ struct PicturePile: View {
 
     private func open(_ pictures: [Picture]) {
         let requests = pictures.map {
-            PictureRequest(source: $0.source, name: $0.name, profile: profile, data: data(of: $0))
+            PictureRequest(source: $0.source, name: $0.name, owner: $0.owner, data: data(of: $0))
         }
         if let openPile {
             Diagnostics.note("picture.pile", "n=\(requests.count)")
@@ -258,7 +258,7 @@ struct PicturePile: View {
             // as it does for a single one.
             openFile(
                 ViewedFile(
-                    source: first.source, name: first.name, profile: first.profile, kind: .image, data: first.data))
+                    source: first.source, name: first.name, owner: first.owner, kind: .image, data: first.data))
         }
     }
 
@@ -270,17 +270,19 @@ struct PicturePile: View {
     struct Picture: Identifiable {
         let source: MediaSource
         let name: String
-        var key: String { "\(source) \(name)" }
+        let owner: FileOwner?
+        /// Which file it is, so one another chat names the same way isn't taken for it.
+        var key: String { "\(ReplyImageLoading.key(source, owner: owner)) \(name)" }
         var id: String { key }
     }
 
-    static func pictures(in blocks: [MarkdownBlock], profile: String?) -> [Picture] {
+    static func pictures(in blocks: [MarkdownBlock], owner: FileOwner?) -> [Picture] {
         blocks.compactMap { block in
             switch block {
             case .media(let path, _):
-                Picture(source: .gateway(path), name: (path as NSString).lastPathComponent)
+                Picture(source: .gateway(path), name: (path as NSString).lastPathComponent, owner: owner)
             case .image(let url, let alt):
-                Picture(source: .web(url), name: alt.isEmpty ? url.lastPathComponent : alt)
+                Picture(source: .web(url), name: alt.isEmpty ? url.lastPathComponent : alt, owner: owner)
             default: nil
             }
         }

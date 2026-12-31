@@ -10,7 +10,7 @@ struct AudioMessage: View {
     var transcript: String?
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.playbackScope) private var scope
     @State private var loaded = PlayablePhase<AudioSummary>.loading
     @State private var showsTranscript = false
@@ -24,7 +24,7 @@ struct AudioMessage: View {
 
     private var playback: MediaPlayback { .shared }
     private var name: String { (path as NSString).lastPathComponent }
-    private var key: String { MediaPlayback.key(scope: scope, profile: profile, path: path) }
+    private var key: String { MediaPlayback.key(scope: scope, owner: owner, path: path) }
     private var isCurrent: Bool { playback.isCurrent(key) }
 
     /// What's shown: a memo read before shows ready at once (`KnownAudio`).
@@ -252,8 +252,8 @@ struct AudioMessage: View {
         if case .loading = loaded, known?.url != nil { return }
         if phase.url == nil, known == nil { loaded = .loading }
         do {
-            guard let store, let profile else { throw GatewayError.disconnected }
-            let url = try await store.localFile(at: path, profile: profile)
+            guard let store, let owner else { throw GatewayError.disconnected }
+            let url = try await store.localFile(at: path, of: owner)
             if let summary = await AudioSummary.make(url) {
                 loaded = .ready(url, summary)
             } else {
@@ -278,7 +278,8 @@ struct AudioMessage: View {
                 playback.play(url, key: key, at: speed)
             } else {
                 // The copy may have made way for newer ones since it loaded.
-                let fresh = try? await store?.localFile(at: path, profile: profile ?? "")
+                let fresh =
+                    if let store, let owner { try? await store.localFile(at: path, of: owner) } else { URL?.none }
                 playback.play(fresh ?? url, key: key, at: speed)
             }
         case .loading, .unplayable:
@@ -357,4 +358,6 @@ struct Waveform: View {
     static func phase(_ key: String) -> PlayablePhase<AudioSummary>? { phases.value(key) }
 
     static func keep(_ phase: PlayablePhase<AudioSummary>, for key: String) { phases.keep(phase, for: key) }
+
+    static func clear() { phases = RecentCache(limit: 1000) }
 }

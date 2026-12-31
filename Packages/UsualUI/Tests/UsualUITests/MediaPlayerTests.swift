@@ -65,7 +65,8 @@ struct MediaPlayerTests {
     @MainActor @Test func leavingOnePlaceStopsOnlyWhatPlaysThere() {
         let playback = MediaPlayback()
         let url = URL(filePath: "/dev/null")
-        playback.play(url, key: MediaPlayback.key(scope: "panel", profile: "ops", path: "/a.mp3"))
+        playback.play(
+            url, key: MediaPlayback.key(scope: "panel", owner: FileOwner(profile: "ops", session: nil), path: "/a.mp3"))
         playback.stop(in: "window")
         #expect(playback.key != nil)
         playback.stop(in: "panel")

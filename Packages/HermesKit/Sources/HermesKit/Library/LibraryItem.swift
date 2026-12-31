@@ -19,7 +19,7 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
     public let source: MediaSource
     /// Whose files a gateway path names: the chat's Bot, or a room reply's author. `nil` for a link,
     /// or a file whose owner isn't known here.
-    public let profile: String?
+    public let owner: FileOwner?
     /// A file sent with a room message, kept by the room and read with `groups.attachment.download`
     /// (`AppModel.libraryData`). `source` then holds only its name.
     public let roomFile: RoomFile?
@@ -30,7 +30,7 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
 
     init(
         contactID: Contact.ID, itemID: Int, author: MessageHit.Author, date: Date?, kind: Kind, title: String,
-        source: MediaSource, profile: String?, roomFile: RoomFile? = nil, position: Int
+        source: MediaSource, owner: FileOwner?, roomFile: RoomFile? = nil, position: Int
     ) {
         self.contactID = contactID
         self.itemID = itemID
@@ -39,7 +39,7 @@ public struct LibraryItem: Identifiable, Equatable, Sendable {
         self.kind = kind
         self.title = title
         self.source = source
-        self.profile = profile
+        self.owner = owner
         self.roomFile = roomFile
         self.position = position
         let address =

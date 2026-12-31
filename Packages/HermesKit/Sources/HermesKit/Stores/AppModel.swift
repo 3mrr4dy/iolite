@@ -303,10 +303,7 @@ public final class AppModel {
     #endif
     /// Images and files agents name in chats, read from the gateway.
     @ObservationIgnored public private(set) lazy var media = MediaStore(
-        auth: { [weak self] in self?.auth },
-        chat: { [weak self] profile in
-            self?.contacts.first { $0.kind == .agent && ($0.details?.profile ?? $0.id) == profile }?.chatID
-        })
+        auth: { [weak self] in self?.auth })
     /// The state of pull requests and issues replies link to, read from the gateway.
     @ObservationIgnored public private(set) lazy var trackedLinks = TrackedLinkStore(
         auth: { [weak self] in self?.auth }, gateway: { [weak self] in self?.activeGateway?.id })

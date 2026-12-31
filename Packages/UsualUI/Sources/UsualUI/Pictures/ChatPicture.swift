@@ -9,7 +9,7 @@ struct ChatPicture: Identifiable, Equatable {
     let source: MediaSource
     let name: String
     /// Whose files a gateway path names.
-    let profile: String?
+    let owner: FileOwner?
     /// The Library's item, for a room file's bytes and Show in Chat.
     let item: LibraryItem?
     /// Who sent it and when, when known.
@@ -22,7 +22,7 @@ struct ChatPicture: Identifiable, Equatable {
         id = item.id
         source = item.source
         name = item.title
-        profile = item.profile
+        owner = item.owner
         self.item = item
         author = item.author
         date = item.date
@@ -33,7 +33,7 @@ struct ChatPicture: Identifiable, Equatable {
         self.id = id ?? Self.openedID(request)
         source = request.source
         name = request.name
-        profile = request.profile
+        owner = request.owner
         item = nil
         author = nil
         date = nil
@@ -43,7 +43,7 @@ struct ChatPicture: Identifiable, Equatable {
     /// Distinct for two files, so a pile's fallback list can hold more than one.
     static func openedID(_ request: PictureRequest) -> String {
         switch request.source {
-        case .gateway(let path): "opened:\(request.profile ?? ""):\(path)"
+        case .gateway(let path): "opened:\(request.owner?.key(for: path) ?? path)"
         case .web(let url): "opened:web:\(url.absoluteString)"
         }
     }
@@ -53,7 +53,7 @@ struct ChatPicture: Identifiable, Equatable {
         id = "waiting-\(attachment.id)"
         source = .gateway(attachment.name)
         name = attachment.name
-        profile = nil
+        owner = nil
         item = nil
         author = nil
         date = nil
@@ -88,7 +88,7 @@ struct ChatPicture: Identifiable, Equatable {
 struct PictureRequest {
     let source: MediaSource
     let name: String
-    let profile: String?
+    let owner: FileOwner?
     /// A room's own file, which isn't a gateway path.
     var roomFileID: String?
     /// Its bytes when this device has them, such as a picture it sent: no second download.
@@ -100,8 +100,9 @@ struct PictureRequest {
         pictures.lastIndex { picture in
             if let roomFileID { return picture.item?.roomFile?.id == roomFileID }
             guard picture.item?.roomFile == nil, picture.source == source else { return false }
-            // A link's picture has no profile; a gateway file is read as one.
-            return picture.profile == nil || profile == nil || picture.profile == profile
+            // A link's picture has no owner; a gateway file is read as one.
+            guard case .gateway(let path) = source, let owner, let other = picture.owner else { return true }
+            return owner.key(for: path) == other.key(for: path)
         }
     }
 }

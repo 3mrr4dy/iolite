@@ -885,12 +885,10 @@ struct ItemView: View, Equatable {
                             SplitReply(text: text, found: found)
                                 .marksMessageFoot()
                                 // Files a member names live in its own profile.
-                                .environment(
-                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                                .environment(\.fileOwner, author.map { FileOwner(roomMember: $0.contact) })
                             // A pull request's state is asked of the Bot that wrote it.
                             LinkPreviewRow(text: text)
-                                .environment(
-                                    \.mediaProfile, author.map { $0.contact.details?.profile ?? $0.contact.id })
+                                .environment(\.fileOwner, author.map { FileOwner(roomMember: $0.contact) })
                         }
                     }
                 }

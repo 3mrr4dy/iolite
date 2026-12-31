@@ -53,14 +53,14 @@ extension AppModel {
         let items: [TranscriptItem]
         var partial = false
         var found: [LibraryItem] = []
-        var profile: (MessageIndex.Author) -> String? = { _ in nil }
+        var owner: (MessageIndex.Author) -> FileOwner? = { _ in nil }
         var memberName: (String) -> String = { $0 }
         if let thread = threads[contact.id] {
             items = thread.state.items
             partial = !thread.hasFullHistory
-            let own = contact.details?.profile ?? contact.id
+            let own = FileOwner(contact)
             // Files you send land in the chat's workspace, which is the Bot's too.
-            profile = { _ in own }
+            owner = { _ in own }
         } else if let room = rooms[contact.id] {
             items = room.state.items
             memberName = { [contacts = self.contacts] id in
@@ -68,9 +68,9 @@ extension AppModel {
                 return contacts.first { $0.id == profile && $0.kind == .agent }?.name ?? room.state.name(id)
             }
             // A reply's files are in its author's profile; what you sent to a room has no one Bot's.
-            profile = { author in
+            owner = { author in
                 guard case .member(let id) = author else { return nil }
-                return room.state.member(id)?.profile
+                return (room.state.member(id)?.profile).map { FileOwner(profile: $0, session: nil) }
             }
             found += roomFiles(in: room, contact: contact, memberName: memberName)
         } else {
@@ -88,7 +88,7 @@ extension AppModel {
                 LibraryItem(
                     contactID: contact.id, itemID: entry.itemID, author: author, date: entry.date,
                     kind: thing.kind, title: thing.title, source: thing.source,
-                    profile: thing.kind == .link ? nil : profile(entry.author), position: entry.position))
+                    owner: thing.kind == .link ? nil : owner(entry.author), position: entry.position))
         }
         return (found, partial)
     }
@@ -143,7 +143,7 @@ extension AppModel {
                 LibraryItem(
                     contactID: contact.id, itemID: item.id, author: author, date: item.date,
                     kind: file.kind == .image ? .image : .file, title: file.name, source: .gateway(file.name),
-                    profile: nil, roomFile: file,
+                    owner: nil, roomFile: file,
                     // After whatever the message's words name, so the two never share an ID.
                     position: Self.roomFilePosition + index)
             }

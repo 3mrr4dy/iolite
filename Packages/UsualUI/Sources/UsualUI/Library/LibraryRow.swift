@@ -157,7 +157,7 @@ struct LibraryThumbnail: View {
         if item.roomFile != nil {
             data = try? await roomFile?(item)
         } else {
-            data = try? await MediaLoading.data(item.source, store: store, profile: item.profile)
+            data = try? await MediaLoading.data(item.source, store: store, owner: item.owner)
         }
         guard let data else { return }
         image = await MediaLoading.image(data, maxPixels: fills ? 480 : 160)

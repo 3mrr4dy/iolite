@@ -138,7 +138,7 @@ struct KeptTranscript: View, @MainActor Equatable {
         TranscriptView(thread: chat.thread, agentName: chat.contact.name, jump: jump, jumped: jumped)
             .equatable()
             .environment(\.sentImages, chat.thread.sentImages)
-            .environment(\.mediaProfile, chat.contact.details?.profile ?? chat.contact.id)
+            .environment(\.fileOwner, FileOwner(chat.contact))
             .environment(\.chatContact, chat.contact.inItsConversation)
             .environment(\.messageActions, actions)
             .environment(\.editingFrom, editing)

@@ -56,14 +56,14 @@
             .sheet(item: $page) { open in
                 if let group = groups.first(where: { $0.id == open.contactID }) {
                     RoutinePage(sheet: open.page, list: group.list, agentName: group.contact.name) { page = nil }
-                        .environment(\.mediaProfile, group.list.profile)
+                        .environment(\.fileOwner, FileOwner(profile: group.list.profile, session: nil))
                         .sheetPictureViewer(library: LibraryReading(model))
                 }
             }
             .sheet(item: opened) { chat in
                 let name = groups.first { $0.list.profile == chat.result.profile }?.contact.name
                 InboxResultView(chat: chat, agentName: name ?? chat.result.profile) { model.inbox.close() }
-                    .environment(\.mediaProfile, chat.result.profile)
+                    .environment(\.fileOwner, FileOwner(profile: chat.result.profile, session: chat.result.sessionID))
                     .sheetPictureViewer(library: LibraryReading(model))
             }
         }

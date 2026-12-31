@@ -107,12 +107,12 @@ import SwiftUI
                     closeResult()
                 }
                 .environment(\.routinePanel, RoutinePanel { closeResult() })
-                .environment(\.mediaProfile, result.result.profile)
+                .environment(\.fileOwner, FileOwner(profile: result.result.profile, session: result.result.sessionID))
                 .id(result.id)
             } else if let opened, let group = panelGroup(in: groups) {
                 RoutinePage(sheet: opened.page, list: group.list, agentName: group.contact.name) { self.opened = nil }
                     .environment(\.routinePanel, RoutinePanel { self.opened = nil })
-                    .environment(\.mediaProfile, group.list.profile)
+                    .environment(\.fileOwner, FileOwner(profile: group.list.profile, session: nil))
                     // Another routine starts on its own first page.
                     .id(opened)
             }

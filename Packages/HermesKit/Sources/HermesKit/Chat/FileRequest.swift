@@ -2,7 +2,7 @@ import Foundation
 
 /// Where a file named in a chat comes from.
 public enum MediaSource: Hashable, Sendable {
-    /// A path on the gateway, read as the message's profile.
+    /// A path on the gateway, read as the message's `FileOwner`.
     case gateway(String)
     case web(URL)
 }
@@ -13,12 +13,12 @@ public struct FileRequest: Equatable, Sendable {
     public let source: MediaSource
     public let name: String
     /// Whose files a gateway path names: the chat's Bot, or a room reply's author.
-    public let profile: String?
+    public let owner: FileOwner?
 
-    public init(contactID: Contact.ID, source: MediaSource, name: String, profile: String?) {
+    public init(contactID: Contact.ID, source: MediaSource, name: String, owner: FileOwner?) {
         self.contactID = contactID
         self.source = source
         self.name = name
-        self.profile = profile
+        self.owner = owner
     }
 }

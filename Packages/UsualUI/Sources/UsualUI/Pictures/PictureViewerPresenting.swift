@@ -110,7 +110,7 @@ private struct PictureViewerPresenting: ViewModifier {
             for _ in 0..<40 where !Task.isCancelled {
                 let pictures = library.pictures(chat)
                 if let picture = first ? pictures.first : pictures.last {
-                    open(chat, PictureRequest(source: picture.source, name: picture.title, profile: picture.profile))
+                    open(chat, PictureRequest(source: picture.source, name: picture.title, owner: picture.owner))
                     return
                 }
                 // sleep-ok: until the chat's history is in, as `USUALBOT_OPEN_PLUGINS` waits.

@@ -54,13 +54,26 @@ import os
         held.withLock { $0.remove(id) }
     }
 
-    /// `profile`: whose files a gateway path is read as; the same path can be two profiles' files.
-    static func key(_ source: MediaSource, profile: String?, maxPixels: Int) -> String {
+    /// `owner`: whose files a gateway path is read as; the same path can be two chats' files.
+    nonisolated static func key(_ source: MediaSource, owner: FileOwner?, maxPixels: Int) -> String {
         switch source {
-        case .gateway(let path): "gateway \(profile ?? "") \(maxPixels) \(path)"
+        case .gateway(let path): "gateway \(maxPixels) \(owner?.key(for: path) ?? path)"
         case .web(let url): "web \(maxPixels) \(url.absoluteString)"
         }
     }
+
+    /// The caches are the process's, not one gateway's: another gateway can have a Bot of the same
+    /// name with a different file at the same path. Called with the gateway the app is on now.
+    static func use(gateway: String?) {
+        guard let gateway, gateway != self.gateway else { return }
+        if self.gateway != nil {
+            shared.cache.removeAllObjects()
+            KnownAudio.clear()
+        }
+        self.gateway = gateway
+    }
+
+    private static var gateway: String?
 
     func entry(_ key: String) -> Entry? { cache.object(forKey: key as NSString) }
 

@@ -436,23 +436,27 @@ struct AttachmentTile: View {
     var view: (() -> Void)?
 
     @Environment(\.media) private var store
-    @Environment(\.mediaProfile) private var profile
+    @Environment(\.fileOwner) private var owner
     @Environment(\.openFile) private var openFile
     @Environment(\.pictureViewing) private var pictureViewing
-    @State private var loaded: Data?
+    /// What was read, and as which file (`key`): kept bytes are never another chat's.
+    @State private var read: (key: String, data: Data)?
     @State private var thumbnail: Image?
     @State private var failed = false
     @ScaledSize(relativeTo: .footnote) private var nameWidth: CGFloat = 180
 
+    private var key: String? {
+        gatewayPath.map { DecodedImages.key(.gateway($0), owner: owner, maxPixels: Self.thumbnailPixels) }
+    }
+    private var loaded: Data? { read?.key == key ? read?.data : nil }
     private var data: Data? { imageData ?? loaded ?? cached?.data }
 
     private static let thumbnailPixels = 400
 
     /// A gateway image's thumbnail made before, shown at once (`DecodedImages`).
     private var cached: DecodedImages.Entry? {
-        guard imageData == nil, let gatewayPath else { return nil }
-        return DecodedImages.shared.entry(
-            DecodedImages.key(.gateway(gatewayPath), profile: profile, maxPixels: Self.thumbnailPixels))
+        guard imageData == nil, let key else { return nil }
+        return DecodedImages.shared.entry(key)
     }
 
     var body: some View {
@@ -485,7 +489,12 @@ struct AttachmentTile: View {
             }
         }
         // Around both looks: shown by name, a picture is still read again once the gateway is back.
-        .pictureTask(id: imageData) { await show() }
+        .pictureTask(id: LoadKey(data: imageData, file: key)) { await show() }
+    }
+
+    private struct LoadKey: Equatable {
+        let data: Data?
+        let file: String?
     }
 
     private var named: some View {
@@ -524,7 +533,7 @@ struct AttachmentTile: View {
         guard openFile != nil, let gatewayPath, let kind = FileKind(path: gatewayPath), kind != .image else {
             return nil
         }
-        return ViewedFile(source: .gateway(gatewayPath), name: name, profile: profile, kind: kind)
+        return ViewedFile(source: .gateway(gatewayPath), name: name, owner: owner, kind: kind)
     }
 
     private var canOpenImage: Bool { data != nil || (openFile != nil && gatewayPath != nil) }
@@ -532,7 +541,7 @@ struct AttachmentTile: View {
     /// In the viewer when the image is on the gateway or the window has a picture viewer.
     private func openImage() {
         if let openFile, let gatewayPath {
-            openFile(ViewedFile(source: .gateway(gatewayPath), name: name, profile: profile, kind: .image, data: data))
+            openFile(ViewedFile(source: .gateway(gatewayPath), name: name, owner: owner, kind: .image, data: data))
         } else if let view {
             view()
         } else if let pictureViewing, let data {
@@ -546,18 +555,21 @@ struct AttachmentTile: View {
     private func show() async -> Bool {
         guard kind == .image, imageData != nil || gatewayPath != nil else { return true }
         if cached != nil {
+            thumbnail = nil
             failed = false
             return true
         }
-        if data == nil, let gatewayPath {
-            loaded = try? await MediaLoading.data(.gateway(gatewayPath), store: store, profile: profile)
+        if imageData == nil, loaded == nil { thumbnail = nil }
+        var data = data
+        if data == nil, let gatewayPath, let key {
+            data = try? await MediaLoading.data(.gateway(gatewayPath), store: store, owner: owner)
+            guard !Task.isCancelled else { return false }
+            read = data.map { (key, $0) }
         }
         var decoded: (image: Image, pixels: CGSize)?
         if let data { decoded = await MediaLoading.decodedAway(data, maxPixels: Self.thumbnailPixels) }
-        if let decoded, imageData == nil, let gatewayPath, let data {
-            DecodedImages.shared.keep(
-                .init(data: data, image: decoded.image, pixels: decoded.pixels),
-                as: DecodedImages.key(.gateway(gatewayPath), profile: profile, maxPixels: Self.thumbnailPixels))
+        if let decoded, imageData == nil, let key, let data {
+            DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)
         }
         guard !Task.isCancelled else { return false }
         thumbnail = decoded?.image

@@ -60,7 +60,7 @@ struct ReadAloudTests {
     @Test func aVoiceMemoStartingStopsTheReading() {
         let reading = reading
         reading.read("One.", key: "a")
-        playback.play(URL(filePath: "/dev/null"), key: MediaPlayback.key(scope: "window", profile: nil, path: "/a.mp3"))
+        playback.play(URL(filePath: "/dev/null"), key: MediaPlayback.key(scope: "window", owner: nil, path: "/a.mp3"))
         #expect(reading.key == nil)
         #expect(voice.stops == 1)
     }

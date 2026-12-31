@@ -65,13 +65,13 @@ public struct QuickMessageView: View {
                     answerHeader(contact)
                     QuickAnswer(model: model, contact: contact, start: sent.start, agents: agentsByProfile)
                         .environment(\.chatContact, contact.kind == .agent ? contact : nil)
-                        .environment(\.mediaProfile, contact.details?.profile ?? contact.id)
+                        .environment(\.fileOwner, FileOwner(contact))
                         // Too small for a file: it opens beside the chat in the main window.
                         .environment(
                             \.openFile,
                             FileOpener(place: "main window, \(contact.id)") { file in
                                 model.requestedFile = FileRequest(
-                                    contactID: contact.id, source: file.source, name: file.name, profile: file.profile)
+                                    contactID: contact.id, source: file.source, name: file.name, owner: file.owner)
                                 openChat(contact.id)
                             })
                     messageField(placeholder: answerPlaceholder(contact))

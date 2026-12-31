@@ -80,9 +80,9 @@ import Testing
             picture("/later.png", itemID: 5),
         ]
         let requests = [
-            PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "forge"),
-            PictureRequest(source: .gateway("/b.png"), name: "b.png", profile: "forge"),
-            PictureRequest(source: .gateway("/c.png"), name: "c.png", profile: "forge"),
+            PictureRequest(source: .gateway("/a.png"), name: "a.png", owner: FileOwner(profile: "forge", session: nil)),
+            PictureRequest(source: .gateway("/b.png"), name: "b.png", owner: FileOwner(profile: "forge", session: nil)),
+            PictureRequest(source: .gateway("/c.png"), name: "c.png", owner: FileOwner(profile: "forge", session: nil)),
         ]
         let shown = PicturePile.showing(requests, in: library, start: 0)
         #expect(shown.pictures.map(\.name) == ["a.png", "b.png", "c.png"])
@@ -94,8 +94,8 @@ import Testing
 
     @Test func aPictureTheLibraryLacksGetsAUniqueID() {
         let requests = [
-            PictureRequest(source: .gateway("/x.png"), name: "x.png", profile: "forge"),
-            PictureRequest(source: .gateway("/y.png"), name: "y.png", profile: "forge"),
+            PictureRequest(source: .gateway("/x.png"), name: "x.png", owner: FileOwner(profile: "forge", session: nil)),
+            PictureRequest(source: .gateway("/y.png"), name: "y.png", owner: FileOwner(profile: "forge", session: nil)),
         ]
         let shown = PicturePile.showing(requests, in: [], start: 0)
         #expect(shown.pictures.map(\.id) == ["opened-0", "opened-1"])
@@ -160,7 +160,8 @@ import Testing
         ChatPicture(
             LibraryItem(
                 contactID: "forge", itemID: itemID, author: .agent, date: nil, kind: .image,
-                title: (path as NSString).lastPathComponent, source: .gateway(path), profile: "forge",
+                title: (path as NSString).lastPathComponent, source: .gateway(path),
+                owner: FileOwner(profile: "forge", session: nil),
                 position: 0))
     }
 }

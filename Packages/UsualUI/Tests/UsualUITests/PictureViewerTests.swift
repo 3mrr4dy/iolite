@@ -7,36 +7,57 @@ import Testing
 
 struct PictureViewerTests {
     private func item(
-        _ path: String, itemID: Int, author: MessageHit.Author = .agent, profile: String? = "forge",
+        _ path: String, itemID: Int, author: MessageHit.Author = .agent,
+        owner: FileOwner? = FileOwner(profile: "forge", session: nil),
         roomFile: RoomFile? = nil
     ) -> ChatPicture {
         ChatPicture(
             HermesKit.LibraryItem(
                 contactID: "forge", itemID: itemID, author: author, date: nil, kind: .image,
-                title: (path as NSString).lastPathComponent, source: .gateway(path), profile: profile,
+                title: (path as NSString).lastPathComponent, source: .gateway(path), owner: owner,
                 roomFile: roomFile, position: 0))
     }
 
     @Test func twoOpenedPicturesHaveDifferentIDs() {
-        let first = ChatPicture(PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "forge"))
-        let second = ChatPicture(PictureRequest(source: .gateway("/b.png"), name: "b.png", profile: "forge"))
+        let first = ChatPicture(
+            PictureRequest(source: .gateway("/a.png"), name: "a.png", owner: FileOwner(profile: "forge", session: nil)))
+        let second = ChatPicture(
+            PictureRequest(source: .gateway("/b.png"), name: "b.png", owner: FileOwner(profile: "forge", session: nil)))
         #expect(first.id != second.id)
     }
 
     @Test func opensAtTheNewestCopyOfTheSameFile() {
         let pictures = [item("/a.png", itemID: 1), item("/b.png", itemID: 2), item("/a.png", itemID: 3)]
-        let request = PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "forge")
+        let request = PictureRequest(
+            source: .gateway("/a.png"), name: "a.png", owner: FileOwner(profile: "forge", session: nil))
         #expect(request.index(in: pictures) == 2)
         // Another Bot's file at the same path isn't this one.
-        #expect(PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "atlas").index(in: pictures) == nil)
-        #expect(PictureRequest(source: .gateway("/c.png"), name: "c.png", profile: "forge").index(in: pictures) == nil)
+        #expect(
+            PictureRequest(source: .gateway("/a.png"), name: "a.png", owner: FileOwner(profile: "atlas", session: nil))
+                .index(in: pictures) == nil)
+        #expect(
+            PictureRequest(source: .gateway("/c.png"), name: "c.png", owner: FileOwner(profile: "forge", session: nil))
+                .index(in: pictures) == nil)
+    }
+
+    @Test func aPictureNamedInAnotherChatIsNotThisOne() {
+        let chat = FileOwner(profile: "forge", session: "chat"), session = FileOwner(profile: "forge", session: "side")
+        let path = MediaSource.gateway("attachments/a.png")
+        let pictures = [item("attachments/a.png", itemID: 1, owner: chat), item("/a.png", itemID: 2, owner: chat)]
+        let here = PictureRequest(source: path, name: "a.png", owner: chat)
+        let there = PictureRequest(source: path, name: "a.png", owner: session)
+        #expect(here.index(in: pictures) == 0)
+        #expect(there.index(in: pictures) == nil)
+        #expect(ChatPicture(here).id != ChatPicture(there).id)
+        // An absolute path is one file from either chat.
+        #expect(PictureRequest(source: .gateway("/a.png"), name: "a.png", owner: session).index(in: pictures) == 1)
     }
 
     @Test func aRoomFileIsFoundByItsID() {
         let file = RoomFile(
             attachmentID: "att_1", eventID: "e1", kind: .image, name: "hero.png", size: 10, mime: "image/png")
-        let pictures = [item("hero.png", itemID: 1), item("hero.png", itemID: 2, profile: nil, roomFile: file)]
-        let request = PictureRequest(source: .gateway("hero.png"), name: "hero.png", profile: nil, roomFileID: "att_1")
+        let pictures = [item("hero.png", itemID: 1), item("hero.png", itemID: 2, owner: nil, roomFile: file)]
+        let request = PictureRequest(source: .gateway("hero.png"), name: "hero.png", owner: nil, roomFileID: "att_1")
         #expect(request.index(in: pictures) == 1)
     }
 
@@ -45,7 +66,8 @@ struct PictureViewerTests {
         let picture = ChatPicture(
             HermesKit.LibraryItem(
                 contactID: "forge", itemID: 1, author: .agent, date: now.addingTimeInterval(-86_400), kind: .image,
-                title: "shot.png", source: .gateway("/shot.png"), profile: "forge", position: 0))
+                title: "shot.png", source: .gateway("/shot.png"), owner: FileOwner(profile: "forge", session: nil),
+                position: 0))
         #expect(
             ChatPicture.spoken(picture, at: 2, of: 12, chatName: "Forge", now: now)
                 == "Picture 3 of 12, from Forge, Yesterday")
