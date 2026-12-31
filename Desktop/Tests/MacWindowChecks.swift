@@ -30,7 +30,14 @@ enum MacWindowChecks {
             app.run()
         }
         // Within one process, these calls reach AppKit on the calling thread, so stay on this one.
-        DispatchQueue.main.async {
+        Task { @MainActor in
+            // orderBack can return before the first AX main window is published.
+            // Let AppKit finish registering it before testing the first read.
+            let ax = AXUIElementCreateApplication(getpid())
+            for _ in 0..<100 {
+                if ax.element(kAXFocusedWindowAttribute) != nil || ax.element(kAXMainWindowAttribute) != nil { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
             do {
                 try controls(fixture)
             } catch { fail("\(error)") }
@@ -56,12 +63,15 @@ enum MacWindowChecks {
         let id = "com.apple.TextEdit"
         let reference = "ax_0123456789abcdef"
         let accepted = [
-            ["inspect", id], ["press", id, reference], ["set_text", id, reference, "مرحبا 👋"],
+            ["inspect", id], ["inspect", id, "Buy now"], ["inspect", id, String(repeating: "ب", count: 96)],
+            ["press", id, reference], ["set_text", id, reference, "مرحبا 👋"],
             ["set_text", id, reference, String(repeating: "a", count: 2048)],
         ]
         for arguments in accepted { check(MacWindowActions.valid(arguments), "refused \(arguments)") }
         let refused: [[String]] = [
-            [], ["inspect"], ["inspect", "TextEdit"], ["inspect", id, reference], ["inspect", id + "\n"],
+            [], ["inspect"], ["inspect", "TextEdit"], ["inspect", id, ""], ["inspect", id, "  "],
+            ["inspect", id, "a\nb"], ["inspect", id, "\u{200E}"], ["inspect", id, "token: example"],
+            ["inspect", id, String(repeating: "a", count: 97)], ["inspect", id, "a", "b"], ["inspect", id + "\n"],
             ["click", id],
             ["press", id], ["press", id, "1"], ["press", id, reference + "0"], ["press", id, reference + "\n"],
             ["press", id, "ax_0123456789ABCDEF"], ["press", id, reference, "x"], ["set_text", id, reference],
@@ -116,7 +126,7 @@ enum MacWindowChecks {
             expect(.denied, id) { try MacWindowActions.run(["inspect", id]) }
         }
         let own = "dev.usualbot.local.UsualBot"
-        check(MacWindowPolicy.permits(["inspect", own]), "cannot inspect the chat")
+        check(MacWindowPolicy.permits(["inspect", own]) && MacWindowPolicy.permits(["inspect", own, "Send"]), "cannot inspect the chat")
         for op in ["set_text", "press", "press_sequence"] {
             check(!MacWindowPolicy.permits([op, own]), "a chat could change its own controls")
         }
@@ -289,6 +299,7 @@ enum MacWindowChecks {
         expect(.window, "no window") { try inspect() }
         print("PASS limits and no window")
         try sequences()
+        try browser()
     }
 
     struct Sequence: Decodable { let completed: Int, unchanged_steps: [Int], error: String?, inspection: String }
@@ -394,6 +405,7 @@ enum MacWindowChecks {
         let long = try text(["1", "2"])
         check(long.utf8.count <= MacWindowActions.outputLimit, "\(long.utf8.count) bytes")
         check(long.contains("[More of the window was left out.]"), "the sequence limit isn’t shown")
+        pad.on { $0.window.orderOut(nil) }
         print("PASS sequence size limit")
     }
 }

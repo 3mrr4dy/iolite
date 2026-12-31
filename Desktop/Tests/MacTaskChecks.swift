@@ -8,7 +8,9 @@
         /// occupy the main queue that every sheet and task below needs.
         @MainActor static func main() {
             let app = NSApplication.shared
-            app.setActivationPolicy(CommandLine.arguments.contains("--probe-foreground") ? .accessory : .prohibited)
+            // Even the default permission checks need a visible window behind the active app.
+            // A prohibited application cannot reliably order that window.
+            app.setActivationPolicy(.accessory)
             let limit = DispatchTime.now() + 120
             DispatchQueue.global().asyncAfter(deadline: limit) {
                 print("FAILED the checks did not finish in two minutes")
@@ -486,6 +488,17 @@
                 saved.decision(.window, application: ["press", "dev.usualbot.local.UsualBot", fill[2]]) == .deny,
                 saved.decision(.window, application: ["inspect", "com.apple.SecurityAgent"]) == .deny
             else { throw Check.wrongResult }
+            // A focused reading is the same operation, so it follows the same decision.
+            let focused = inspect + ["Add to cart"]
+            precondition(MacTaskRequest(windowRequest.merging(["arguments": focused]) { _, b in b }, userAccount: true)?.applicationArguments == focused)
+            precondition(MacTaskRequest(windowRequest.merging(["arguments": inspect + [""]]) { _, b in b }, userAccount: true) == nil)
+            precondition(saved.decision(.window, application: focused) == .allow)
+            saved.change { $0.appRules["inspect " + fill[1]] = .deny }
+            precondition(saved.decision(.window, application: focused) == .deny)
+            saved.change { $0.appRules = [:] }
+            saved.rememberApp(.allow, arguments: focused)
+            precondition(saved.settings.appRules == ["inspect com.example.Editor": .allow])
+            saved.change { $0.appRules = [:] }
             saved.change { $0.reviewChanges = true }
             precondition(saved.decision(.window, application: inspect) == .allow)
             precondition(saved.decision(.window, application: fill) == .ask)

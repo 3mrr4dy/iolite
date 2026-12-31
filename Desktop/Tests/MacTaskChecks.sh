@@ -9,7 +9,7 @@ trap 'rm -rf "$scratch"' EXIT
 app="$scratch/Usual Mac Task Checks.app"
 mkdir -p "$app/Contents/MacOS"
 taskpolicy -c utility swiftc -swift-version 5 -D MAC_TASK_CHECKS -parse-as-library \
-    Desktop/MacWindowActions.swift Desktop/MacPressSequence.swift Desktop/WindowInput.swift Desktop/WebAppHost.swift Desktop/WindowSnapshot.swift Desktop/MacAccountFile.swift Desktop/MacApplications.swift Desktop/MacCommand.swift Desktop/MacPolicy.swift Desktop/MacProjectFiles.swift \
+    Desktop/MacWindowActions.swift Desktop/MacWindowTree.swift Desktop/MacWindowReport.swift Desktop/MacPressSequence.swift Desktop/WindowInput.swift Desktop/WebAppHost.swift Desktop/WindowSnapshot.swift Desktop/MacAccountFile.swift Desktop/MacApplications.swift Desktop/MacCommand.swift Desktop/MacPolicy.swift Desktop/MacProjectFiles.swift \
     Desktop/MacTaskAction.swift Desktop/MacTasks.swift Desktop/Tests/MacTaskChecks.swift -o "$app/Contents/MacOS/Checks"
 python3 - "$app" "$scratch" <<'PY'
 import pathlib, plistlib, sys

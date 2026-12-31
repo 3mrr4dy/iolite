@@ -4,27 +4,38 @@
   color: color-mix(in srgb, var(--ink) 38%, var(--secondary-ink));
   font-size: 14.5px;
   line-height: 22px;
-}
-.story-row {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  cursor: pointer;
-  padding: 6px 8px 6px 20px;
-  border-radius: 10px;
-  outline: none;
   text-align: left;
 }
-.story-row:is(:hover, [aria-expanded='true'], [data-state='running']) {
+/* The words keep their own direction inside, on the list's side. */
+.story-list[dir='rtl'] {
+  text-align: right;
+}
+.story-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+  padding-block: 6px;
+  padding-inline: 20px 22px;
+  border-radius: 10px;
+  outline: none;
+  text-align: inherit;
+}
+button.story-row {
+  cursor: pointer;
+}
+.story-row:is(button:hover, [aria-expanded='true'], [data-state='running']) {
   color: var(--ink);
 }
-.story-row:focus-visible,
-.story-earlier:focus-visible {
+.story-row:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .story-says {
-  text-align: left;
+  grid-column: 1;
   overflow-wrap: anywhere;
 }
 /* A clamped line is a box of its own; an open one has to be as well. */
@@ -32,40 +43,100 @@
   display: block;
 }
 .story-under {
-  display: block;
+  grid-column: 1 / -1;
   color: var(--secondary-ink);
   font-size: 12.5px;
   line-height: 18px;
+  overflow-wrap: anywhere;
 }
 .story-problem {
   color: var(--needs-you-ink);
 }
-.story-times {
-  opacity: 0.7;
+.story-times,
+.story-time {
   font-variant-numeric: tabular-nums;
 }
+.story-times {
+  opacity: 0.7;
+}
+.story-time {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--secondary-ink);
+  font-size: 12px;
+}
+/* One for each step, on the middle of its first line. */
+.story-mark,
 .story-light {
   position: absolute;
+  border-radius: 50%;
+}
+.story-mark {
+  top: 15px;
+  inset-inline-start: 7px;
+  width: 4px;
+  height: 4px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+[data-state='running'] > .story-mark {
+  background: var(--bot-accent, var(--primary));
+}
+:is([data-state='failed'] > .story-mark, .story-mark[data-failed]) {
+  background: var(--needs-you-ink);
+}
+.story-light {
   top: 14px;
-  left: 6px;
+  inset-inline-start: 6px;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
   background: var(--bot-accent, var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bot-accent, var(--primary)) 18%, transparent);
   opacity: 0;
 }
 .story-light[data-on] {
   opacity: 1;
 }
+/* Only where there's more. A finger has nothing to hover with, so there it always shows. */
+.story-chevron {
+  position: absolute;
+  top: 11px;
+  inset-inline-end: 5px;
+  width: 12px;
+  height: 12px;
+  color: var(--secondary-ink);
+  opacity: 0.55;
+}
+.story-row[aria-expanded='true'] > .story-chevron {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .story-row:not(.story-earlier, :hover, :focus-visible, [aria-expanded='true']) > .story-chevron {
+    opacity: 0;
+  }
+}
 .story-earlier {
-  cursor: pointer;
-  padding: 4px 8px 4px 20px;
-  border-radius: 10px;
   color: var(--secondary-ink);
   font-size: 12.5px;
 }
-.story-earlier:hover {
-  color: var(--ink);
+.story-earlier[aria-expanded='true']:not(:hover) {
+  color: var(--secondary-ink);
+}
+@media (pointer: coarse) {
+  .story-earlier {
+    padding-block: 10px;
+  }
+  .story-earlier > .story-mark {
+    top: 19px;
+  }
+  .story-earlier > .story-chevron {
+    top: 15px;
+  }
+}
+@media (forced-colors: active) {
+  .story-mark,
+  .story-light {
+    background: CanvasText;
+  }
 }
 
 /* In the conversation itself, where there's no room beside it. */
@@ -79,6 +150,9 @@
   }
   .story-light {
     transition: translate 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease-out;
+  }
+  .story-chevron {
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease-out;
   }
   .story-under {
     animation: story-under-in 0.3s ease-out backwards;

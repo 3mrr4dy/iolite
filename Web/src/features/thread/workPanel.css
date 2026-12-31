@@ -14,12 +14,12 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
   min-height: 30px;
   padding-left: 20px;
 }
 .work-panel-asked {
+  flex: 1;
   overflow: hidden;
   min-width: 0;
   color: var(--secondary-ink);
@@ -27,11 +27,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Closing waits until you reach for it. */
+/* Closing is always in sight, and quiet until you reach for it. */
 @media (hover: hover) {
   .work-panel-head button {
-    opacity: 0;
-    transition: opacity 0.2s ease-out;
+    opacity: 0.5;
   }
   .work-panel:is(:hover, :focus-within) .work-panel-head button {
     opacity: 1;
@@ -44,7 +43,7 @@
   overscroll-behavior: contain;
 }
 .work-panel-time {
-  padding: 4px 8px 0 20px;
+  flex-shrink: 0;
   color: var(--secondary-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

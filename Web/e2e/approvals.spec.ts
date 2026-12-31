@@ -49,10 +49,11 @@ test('lets one chat run without asking, from its card, and asks again at once', 
   await expect(sheet(page).getByRole('radio', { name: 'Always ask' })).toBeChecked()
   await sheet(page).getByRole('button', { name: 'Done' }).click()
 
-  // The header says so, and leads back.
+  // The header stays clear. The menu shows the active mode and leads back.
   const tag = page.getByRole('button', { name: 'Forge isn’t asking in this chat' })
-  await expect(tag).toBeVisible()
-  await tag.click()
+  await expect(tag).toHaveCount(0)
+  await page.locator('.chat-header button').filter({ hasText: 'Forge' }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: /Approvals….*Not asking in this chat/ }).click()
   await asks.click()
   await expect(asks).toBeChecked()
   await sheet(page).getByRole('button', { name: 'Done' }).click()
@@ -75,7 +76,7 @@ test('changes a Bot’s setting and removes a saved rule in Settings', async ({ 
   await expect(remove).toHaveCount(0)
 })
 
-test('says so in a session’s header', async ({ page }) => {
+test('shows the mode only in the session actions menu', async ({ page }) => {
   await page.goto('/g/demo-work/c/ops')
   await page.getByRole('group', { name: 'Conversation mode' }).getByRole('button', { name: 'Sessions', exact: true }).click()
   const main = page.getByRole('main')
@@ -86,13 +87,15 @@ test('says so in a session’s header', async ({ page }) => {
   await sheet(page).getByRole('radio', { name: 'Run without asking' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Run Without Asking' }).click()
   await sheet(page).getByRole('button', { name: 'Done' }).click()
-  await main.getByRole('button', { name: /isn’t asking in this chat$/ }).click()
+  await expect(main.getByRole('button', { name: /isn’t asking/ })).toHaveCount(0)
+  await main.getByRole('button', { name: /^Session actions for / }).click()
+  await page.getByRole('menuitem', { name: /Approvals….*Not asking in this chat/ }).click()
   await sheet(page).getByRole('radio', { name: 'Ask as usual' }).click()
   await sheet(page).getByRole('button', { name: 'Done' }).click()
   await expect(main.getByRole('button', { name: /isn’t asking/ })).toHaveCount(0)
 })
 
-test('says so in a phone’s header without hiding the name', async ({ page }) => {
+test('shows the mode under More on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('/g/demo-work/c/forge')
   await expect(page.getByRole('heading', { name: 'Forge', level: 1 })).toBeVisible()
@@ -102,11 +105,9 @@ test('says so in a phone’s header without hiding the name', async ({ page }) =
   await sheet(page).getByRole('radio', { name: 'Never ask' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Never Ask' }).click()
   await sheet(page).getByRole('button', { name: 'Done' }).click()
-  const tag = page.getByRole('button', { name: 'Forge isn’t asking in any chat' })
-  await expect(tag).toBeVisible()
-  const [mark, name] = [await tag.boundingBox(), await page.getByRole('heading', { name: 'Forge', level: 1 }).boundingBox()]
-  expect(mark!.width).toBeGreaterThanOrEqual(44)
-  expect(mark!.x + mark!.width).toBeLessThanOrEqual(name!.x)
+  await expect(page.getByRole('button', { name: /isn’t asking/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'More', exact: true }).first().click()
+  await expect(page.getByRole('menuitem', { name: /Approvals….*Not asking in any chat/ })).toBeVisible()
 })
 
 test.describe('narrow phone in dark, right to left', () => {

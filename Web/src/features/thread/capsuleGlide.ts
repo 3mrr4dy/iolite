@@ -25,8 +25,8 @@ export function glideCapsule(inside: HTMLElement | null, reduced: boolean): void
   const room = capsule.parentElement?.clientWidth ?? 0
   const next: Glide = { width, room, animation: null }
   glides.set(capsule, next)
-  // A window being resized moves it at once.
-  if (reduced || from === undefined || last?.room !== room || Math.abs(width - from) < 2) return
+  // A hidden WebView can freeze a width animation before the new timer fits.
+  if (capsule.ownerDocument.hidden || reduced || from === undefined || last?.room !== room || Math.abs(width - from) < 2) return
   capsule.setAttribute('data-gliding', '')
   const animation = capsule.animate([{ width: `${from}px` }, { width: `${width}px` }], { duration: glideTime, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
   next.animation = animation

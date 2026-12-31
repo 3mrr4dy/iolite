@@ -30,8 +30,8 @@ import { showSessions, useSessionsOpening } from '@/features/sessions/Sessions'
 import { showChatOutline } from '@/features/thread/ChatOutline'
 import { useLoadedFinder } from '@/features/thread/chatFinder'
 import { PauseStatus } from '@/features/pause/Pausing'
+import { useApprovalDetail } from '@/features/thread/useApprovalDetail'
 import { showApprovalSettings } from '@/features/thread/ApprovalSettings'
-import { NotAskingButton } from '@/features/thread/NotAsking'
 import { askNewChat } from '@/features/thread/NewChat'
 import { PinnedButton } from '@/features/thread/PinnedMessages'
 import { newChatUnavailable } from '@/model/chat/freshChat'
@@ -59,8 +59,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const { isPhone } = shell
   const isBot = contact.kind === 'agent'
   const finder = useLoadedFinder(contact.id)
+  const approvalDetail = useApprovalDetail(gateway, isBot ? contact : null, thread?.sessionId ?? null)
   const nameMenu = chatLinkEntries(gateway.id, contact.id)
-  if (isBot && thread) nameMenu.push(separator, { kind: 'item', label: 'Approvals…', icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) })
+  if (isBot && thread) nameMenu.push(separator, { kind: 'item', label: 'Approvals…', detail: approvalDetail, icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) })
   const sessions = () => { if (thread) showSessions(shell, gateway, contact, thread) }
   const outline = () => { if (thread && finder) showChatOutline(shell, gateway, contact, thread) }
   useSessionsOpening(shell, gateway, contact, thread)
@@ -76,13 +77,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
     <header className="chat-header relative z-[5] shrink-0" data-phone={isPhone || undefined}>
       <div className="flex items-center gap-0.5">
         {isPhone ? (
-          <>
-            <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} look="plain" size={phoneToolSize} className="chat-header-glass" onClick={() => navigation.closeChat()} />
-            {isBot && <NotAskingButton gateway={gateway} contact={contact} phone />}
-          </>
+          <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} look="plain" size={phoneToolSize} className="chat-header-glass" onClick={() => navigation.closeChat()} />
         ) : (
           <>
-            {isBot && <NotAskingButton gateway={gateway} contact={contact} />}
             {thread && <IconButton label="Sessions" tip={withShortcut('Sessions', 'sessions')} look="plain" size={toolSize} icon={History} onClick={sessions} className="chat-header-glass chat-header-tool" />}
             <PinnedButton gateway={gateway} contactId={contact.id} finder={finder} size={toolSize} />
             {thread && finder && (

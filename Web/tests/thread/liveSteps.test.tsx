@@ -314,6 +314,21 @@ describe('glideCapsule', () => {
     expect(animate).toHaveBeenCalledWith([{ width: '100px' }, { width: '180px' }], expect.anything())
   })
 
+  it('fits the timer while hidden and resumes gliding from that width', () => {
+    const { animate, change } = capsule()
+    change(74)
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      change(98)
+      expect(animate).not.toHaveBeenCalled()
+      hidden.mockReturnValue(false)
+      change(105)
+      expect(animate).toHaveBeenCalledWith([{ width: '98px' }, { width: '105px' }], expect.anything())
+    } finally {
+      hidden.mockRestore()
+    }
+  })
+
   it('jumps with a resized window or reduced motion', () => {
     const { animate, change } = capsule()
     change(100)

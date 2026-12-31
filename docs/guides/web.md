@@ -218,8 +218,9 @@ On a request, choose **More → Approval Settings…**. You still need to answer
 a request that's already waiting.
 
 - **Run without asking** lets this chat run risky commands, including ones
-  that change or delete files. Press the shield in the header and choose
-  **Ask as usual** to follow the profile's setting again.
+  that change or delete files. The **Approvals…** menu item shows
+  when this chat or its profile skips requests. Open it and choose **Ask as
+  usual** to follow the profile's setting again.
 - In **Settings → Bots**, choose the Bot and open **Approvals**. **Always
   ask** leaves the decision to you. **Smart** lets a model assess commands
   and approve some on your behalf. **Never ask** applies across that profile.

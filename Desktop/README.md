@@ -33,6 +33,16 @@ Use `mac_app` with an exact `app_name` or `bundle_id`. If multiple installed app
 
 For a known, reversible sequence of 2–12 buttons on one panel, pass `buttons` to `mac_app open` or use `mac_window press_sequence` with the inspected window reference. The Mac authorizes both inspection and pressing, validates the labels in advance and checks the window between presses. Read the final inspection. `completed` counts accepted presses and `unchanged_steps` lists one-based positions without a visible change. Never blindly replay a partial sequence. Use `focus` to narrow a long inspection to a literal label and nearby lines.
 
+`["inspect", bundle, focus]` applies the focus on the Mac, before the 16 KB limit, so a match far down a long page is still found. The focus is a literal phrase of 1 to 96 Unicode scalars without control characters or anything that looks like a credential. Case and accents don't matter. After the `App:` and `Window [win_…]` lines come the matching lines, what contains them and the nearest controls, with their `ax_` references. `…` marks a gap. Matching lines also show their help and description after `also`, and a switch shows `(checked)`, `(not checked)` or `(mixed)`. The last line always starts with `[Focus:` and says one of these:
+
+- `[Focus: 2 matches. Other lines were left out.]`
+- `[Focus: 5 of 40 matches fit. Use a longer phrase for the rest.]`
+- `[Focus: no matches.]`
+
+If the window has more elements than one reading covers, the line ends with `Part of the window couldn’t be read.]`, so no matches is then not conclusive. A focused reading follows the same permission and saved decision as `inspect`. Private controls are left out before anything is matched.
+
+A browser's own toolbar keeps its `ax_` references while an `http` or `https` page changes its content. They end when the page's address, the window, the toolbar, or the control's role, label, help, value or state changes, or when the window's title changes in more than its numbers. Controls in the page still need the whole reading, and so do toolbars in other apps, where a button may act on what is selected.
+
 ### Projects and applications
 
 - Choose a trusted project in Mac access. The picker can remember it across launches. Forgetting it or selecting a different folder clears project rules and command decisions. Keep home, system and hidden folders outside the project.

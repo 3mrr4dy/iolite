@@ -30,5 +30,5 @@ helper() {
 
 helper MacCommands commands "Mac Commands" "$desktop/CommandService/Sandbox.entitlements"
 helper MacUserCommands usercommands "Mac User Commands" "" -D USER_ACCOUNT \
-    "$desktop/MacWindowActions.swift" "$desktop/MacPressSequence.swift" "$desktop/WindowInput.swift" "$desktop/WebAppHost.swift" "$desktop/MacAccountFile.swift" "$desktop/MacApplications.swift" "$desktop/MacProjectFiles.swift" \
+    "$desktop/MacWindowActions.swift" "$desktop/MacWindowTree.swift" "$desktop/MacWindowReport.swift" "$desktop/MacPressSequence.swift" "$desktop/WindowInput.swift" "$desktop/WebAppHost.swift" "$desktop/MacAccountFile.swift" "$desktop/MacApplications.swift" "$desktop/MacProjectFiles.swift" \
     "$desktop/MacTaskAction.swift"

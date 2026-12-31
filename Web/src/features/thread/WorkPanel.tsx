@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IconButton } from '@/components/IconButton'
 import { textDirection } from '@/lib/bidi'
 import { prefersStillness } from '@/lib/motion'
-import { shownSeconds } from '@/model/chat/replyTime'
+import { shownSeconds, spokenSeconds } from '@/model/chat/replyTime'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 import { StoryList } from '@/features/thread/StoryList'
 import { toldSteps } from '@/features/thread/usedTools'
@@ -52,7 +52,7 @@ function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: {
     const box = list.current
     if (running && box && follows.current) box.scrollTop = box.scrollHeight
   }, [count, running])
-  const time = !running && seconds ? shownSeconds(seconds) : null
+  const took = !running && seconds !== null && seconds >= 1 ? seconds : null
   const title = asked ?? (running ? 'Working on it' : 'What it did')
   return (
     <aside
@@ -70,6 +70,7 @@ function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: {
     >
       <header className="work-panel-head">
         <h2 dir={textDirection(title)} title={title} className="work-panel-asked">{title}</h2>
+        {took !== null && <span role="img" aria-label={`Took ${spokenSeconds(took)}`} className="work-panel-time">{shownSeconds(took)}</span>}
         <IconButton label="Close" icon={X} look="plain" size={26} tip={false} onClick={onClose} />
       </header>
       <div
@@ -79,8 +80,7 @@ function Panel({ turn: { asked, steps, running, seconds }, leaving, onClose }: {
           follows.current = box.scrollHeight - box.scrollTop - box.clientHeight < 24
         }}
       >
-        <StoryList steps={steps} />
-        {time && <p className="work-panel-time">{time}</p>}
+        <StoryList steps={steps} asked={asked} />
       </div>
     </aside>
   )
