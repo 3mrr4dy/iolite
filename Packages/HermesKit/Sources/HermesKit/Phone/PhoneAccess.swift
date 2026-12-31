@@ -68,7 +68,7 @@ public final class PhoneAccess {
         String(
             localized: """
                 Turn on the Hermes Mobile plugin (hermes-mobile-app-connector) for every Bot, so they can use \
-                my iPhone's calendar, reminders, contacts and location through Usual Bot. If Hermes is older \
+                my iPhone's calendar, reminders, contacts and location through iolite. If Hermes is older \
                 than 0.23.6, update it first.
                 """)
     }
@@ -357,9 +357,9 @@ extension PhoneChoices {
 /// What the phone tells a Bot when it can't answer, in the Bot's terms: it passes them on.
 enum PhoneWords {
     static let notShared =
-        "The user hasn't shared this with you on their iPhone. They can turn it on in Usual Bot, in your profile's Phone page."
-    static let notSupported = "Usual Bot on the iPhone can't do this yet."
+        "The user hasn't shared this with you on their iPhone. They can turn it on in iolite, in your profile's Phone page."
+    static let notSupported = "iolite on the iPhone can't do this yet."
     static let notHere = "This device can't answer phone requests."
     static let notInForeground =
-        "Location works only while Usual Bot is open on the iPhone. Ask the user to open it, then try again."
+        "Location works only while iolite is open on the iPhone. Ask the user to open it, then try again."
 }

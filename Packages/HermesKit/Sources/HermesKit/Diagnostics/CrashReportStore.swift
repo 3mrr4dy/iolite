@@ -157,7 +157,7 @@ final class CrashReportStore: @unchecked Sendable {
             format:
                 "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits)",
             timeZone: timeZone, calendar: Calendar(identifier: .gregorian))
-        return "Usual Bot crash report \(crashedAt.formatted(format)).json"
+        return "iolite crash report \(crashedAt.formatted(format)).json"
     }
 
     static func id(of data: Data) -> String {
@@ -237,7 +237,8 @@ final class CrashReportStore: @unchecked Sendable {
     private func readReport(_ url: URL) -> CrashKeptReport? {
         guard let data = try? Data(contentsOf: url),
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            object["kind"] as? String == "Usual Bot crash report"
+            let kind = object["kind"] as? String,
+            kind == "iolite crash report" || kind == "Usual Bot crash report"
         else { return nil }
         let id = url.deletingPathExtension().lastPathComponent
         let crashed = Self.crashDate(object) ?? clock()

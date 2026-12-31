@@ -35,7 +35,7 @@ public struct AppLockCover: View {
         .ignoresSafeArea()
         .tint(Theme.ink)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(lock.isLocked ? Text("Usual Bot is locked. Unlock") : Text("Usual Bot"))
+        .accessibilityLabel(lock.isLocked ? Text("iolite is locked. Unlock") : Text("iolite"))
         .accessibilityHint(lock.isLocked && !lock.canAsk ? Text(Self.noPasscode) : Text(verbatim: ""))
         .accessibilityAddTraits(lock.isLocked ? .isButton : [])
         .accessibilityAction {

@@ -294,7 +294,7 @@ public struct SettingsView: View {
     private var connectionStatus: String { GatewaySettings.status(of: model) }
 
     private var about: some View {
-        Section("About Usual Bot") {
+        Section("About iolite") {
             LabeledContent("Version", value: version)
             if let newest = model.update.newest {
                 SettingsLink(

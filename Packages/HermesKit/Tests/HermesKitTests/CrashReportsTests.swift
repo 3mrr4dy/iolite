@@ -219,14 +219,14 @@ struct CrashReportsTests {
         #expect(!text.contains("formatString"))
         #expect(!text.contains("hangDiagnostics"))
         #expect(!text.contains("regionFormat"))
-        #expect(text.contains("Usual Bot crash report"))
+        #expect(text.contains("iolite crash report"))
         #expect(text.contains("exceptionType") || text.contains("NSException"))
         #expect(text.contains("\"signal\""))
         #expect(text.contains("4398046511104") || text.contains("address"))
         #expect(text.contains("99"))
         #expect(text.contains("NSInvalidArgumentException"))
         let object = try #require(try JSONSerialization.jsonObject(with: report.contents) as? [String: Any])
-        #expect(object["kind"] as? String == "Usual Bot crash report")
+        #expect(object["kind"] as? String == "iolite crash report")
         #expect(object["appBuildVersion"] as? String == "99")
         let meta = try #require(object["diagnosticMetaData"] as? [String: Any])
         #expect(meta["signal"] != nil)
@@ -423,7 +423,7 @@ struct CrashReportsTests {
 
     @Test func theSharedCopyIsNamedForTheCrashInLocalTime() {
         let name = CrashReportStore.shareFileName(crashedAt: Self.crashAt, timeZone: Self.zone)
-        #expect(name == "Usual Bot crash report 2026-12-24 10.41.json")
+        #expect(name == "iolite crash report 2026-12-24 10.41.json")
     }
 
     @Test func shareCopiesTheKeptFileWithoutMovingIt() throws {
@@ -434,7 +434,7 @@ struct CrashReportsTests {
         store.keep(payload: Self.plantedPayload(), appVersion: "1.0", appBuild: "99")
         let report = try #require(store.card())
         let copy = try store.shareCopy(of: report)
-        #expect(copy.lastPathComponent == "Usual Bot crash report 2026-12-24 10.41.json")
+        #expect(copy.lastPathComponent == "iolite crash report 2026-12-24 10.41.json")
         #expect(FileManager.default.fileExists(atPath: report.file.path))
         #expect(try Data(contentsOf: copy) == report.contents)
     }

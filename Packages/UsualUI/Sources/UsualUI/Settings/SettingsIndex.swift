@@ -58,7 +58,7 @@
                 title: "Push to Talk", page: .general, group: .pushToTalk,
                 words: "hold microphone key voice read aloud تحدث ميكروفون"),
             .init(
-                title: "About Usual Bot", page: .general, group: .about,
+                title: "About iolite", page: .general, group: .about,
                 words: "version update guide source licenses report problem help حول إصدار تحديث مساعدة"),
             .init(
                 title: "Alerts", page: .notifications, group: .alerts,
@@ -96,7 +96,7 @@
                 title: "Connection and sign-in", page: .gateway, group: .connection,
                 words: "status address name iphone sign out account اتصال تسجيل الخروج", needs: .gateway),
             .init(
-                title: "Usual Bot plugin", page: .plugins, words: "plugins add-ons install update إضافة تثبيت تحديث",
+                title: "iolite plugin", page: .plugins, words: "plugins add-ons install update إضافة تثبيت تحديث",
                 needs: .gateway),
             .init(
                 title: "Bot's Browser and Computer", page: .plugins,

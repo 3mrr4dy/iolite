@@ -31,7 +31,7 @@ enum CrashReportRedaction {
         else { return [] }
         return crashes.map { crash in
             var report: [String: Any] = [
-                "kind": "Usual Bot crash report",
+                "kind": "iolite crash report",
                 "appVersion": appVersion,
                 "appBuildVersion": appBuild,
                 "previousRun": previousRun,

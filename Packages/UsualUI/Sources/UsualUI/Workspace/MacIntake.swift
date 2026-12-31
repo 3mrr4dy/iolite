@@ -20,7 +20,7 @@
             error: AutoreleasingUnsafeMutablePointer<NSString?>
         ) {
             guard let model, let open, model.activeGateway != nil, model.isSignedIn, !model.lock.isLocked else {
-                error.pointee = "Open and unlock Usual Bot, then try again."
+                error.pointee = "Open and unlock iolite, then try again."
                 return
             }
             let workspace = DesktopWorkspace.shared
@@ -190,7 +190,7 @@
                         }
                         if let issue = intake.issue { DesktopNotice(text: Text(verbatim: issue)) }
                         Text(
-                            "In Finder or another app, select files or text and choose Services → Add to Usual Bot Draft."
+                            "In Finder or another app, select files or text and choose Services → Add to iolite Draft."
                         )
                         .desktopType(.caption).foregroundStyle(Theme.secondaryInk)
                     }.padding(2).frame(maxWidth: .infinity, alignment: .leading)

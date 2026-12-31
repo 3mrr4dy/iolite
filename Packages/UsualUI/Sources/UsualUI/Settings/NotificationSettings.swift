@@ -32,7 +32,7 @@ struct NotificationSettings: View {
                     Text("Notifications are off")
                         .clientFont(.headline)
                         .foregroundStyle(Theme.ink)
-                    Text("Turn them on for Usual Bot in \(Self.settingsName).")
+                    Text("Turn them on for iolite in \(Self.settingsName).")
                         .foregroundStyle(Theme.secondaryInk)
                 }
                 Button("Open \(Self.settingsName)", action: openSystemSettings)

@@ -75,7 +75,7 @@
                     }
                 } else {
                     DesktopState(
-                        symbol: "lock", title: Text("Open Usual Bot"),
+                        symbol: "lock", title: Text("Open iolite"),
                         detail: Text("Unlock the app and connect to a gateway to use this workspace.")
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

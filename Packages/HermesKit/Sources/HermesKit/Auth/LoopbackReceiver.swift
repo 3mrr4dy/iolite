@@ -134,12 +134,12 @@ final class LoopbackReceiver: @unchecked Sendable {
     }
 
     static let successPage = """
-        <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Signed in to Usual Bot</title>
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Signed in to iolite</title>
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#F6F6F7;color:#18181B;
         font:16px -apple-system,system-ui,sans-serif}@media(prefers-color-scheme:dark){body{background:#161618;
         color:#F2F2F3}}</style></head><body><main><h1 style="font-size:20px;font-weight:600">You're signed in</h1>
-        <p>You can close this tab and go back to Usual Bot.</p></main></body></html>
+        <p>You can close this tab and go back to iolite.</p></main></body></html>
         """
 }
 

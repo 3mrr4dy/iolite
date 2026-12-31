@@ -243,7 +243,7 @@ struct VideoPlanTests {
             try await VideoPreparing.prepare(clip, name: "Video 1", budget: Attachment.fileSizeLimit, in: folder)
         }
         let problem = VideoPreparing.problem(try #require(error))
-        #expect(problem == "That video can't be sent. Usual Bot can't convert it.")
+        #expect(problem == "That video can't be sent. iolite can't convert it.")
         #expect(VideoPreparing.cantPrepare(try #require(error)))
         #expect(!VideoPreparing.wasInterrupted(try #require(error)))
     }

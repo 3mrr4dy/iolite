@@ -448,7 +448,7 @@
                 }
                 if failed {
                     DesktopNotice(
-                        text: Text("Usual Bot couldn't save the prompt. Copy it so it isn't lost, then try again."))
+                        text: Text("iolite couldn't save the prompt. Copy it so it isn't lost, then try again."))
                 }
                 HStack(spacing: 8) {
                     if prompt != nil {

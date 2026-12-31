@@ -521,11 +521,11 @@ final class Dictation {
                 SFSpeechRecognizer.requestAuthorization { @Sendable status in continuation.resume(returning: status) }
             }
             guard status == .authorized else {
-                return String(localized: "Turn on Speech Recognition for Usual Bot in Settings › Privacy.")
+                return String(localized: "Turn on Speech Recognition for iolite in Settings › Privacy.")
             }
         }
         guard await AVAudioApplication.requestRecordPermission() else {
-            return String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")
+            return String(localized: "Turn on the microphone for iolite in Settings › Privacy.")
         }
         return nil
     }

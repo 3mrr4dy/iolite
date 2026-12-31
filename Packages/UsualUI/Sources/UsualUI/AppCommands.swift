@@ -191,7 +191,7 @@ struct ChatHistory: Equatable {
 
         public var body: some Commands {
             CommandGroup(replacing: .appTermination) {
-                Button("Quit Usual Bot", action: Self.quit).keyboardShortcut("q")
+                Button("Quit iolite", action: Self.quit).keyboardShortcut("q")
             }
             // Replaces New Window: a second main window would share the first one's open chat. A chat
             // opens in a window of its own instead (`ChatWindow`).
@@ -417,7 +417,7 @@ struct ChatHistory: Equatable {
             CommandGroup(replacing: .help) {
                 // Off behind Settings › Privacy's lock, like the window they act on.
                 Group {
-                    Link("Usual Bot Help", destination: Self.guide)
+                    Link("iolite Help", destination: Self.guide)
                     Button("Keyboard Shortcuts") { window?.showShortcuts?() }
                         .keyboardShortcut("/")
                         .disabled(window?.showShortcuts == nil)

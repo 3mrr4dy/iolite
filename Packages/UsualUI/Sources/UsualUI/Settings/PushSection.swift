@@ -24,7 +24,7 @@ struct PushSection: View {
             case .loading:
                 Text("Checking your gateway…").foregroundStyle(Theme.secondaryInk)
             case .notInstalled:
-                Text("Needs the Usual Bot plugin on your gateway.")
+                Text("Needs the iolite plugin on your gateway.")
                 Link("How to Install", destination: Self.guide)
             case .failed(let reason):
                 Text(reason).foregroundStyle(Theme.danger)
@@ -36,7 +36,7 @@ struct PushSection: View {
             Text("Push")
         } footer: {
             Text(
-                "Alerts even when Usual Bot is closed. Only this device can read them; Usual and Apple just pass them on."
+                "Alerts even when iolite is closed. Only this device can read them; Usual and Apple just pass them on."
             )
         }
         .onChange(of: choices) { _, choices in
@@ -78,7 +78,7 @@ struct PushSection: View {
             .disabled(isBusy)
         }
         if needsUpdate, !isOffHere {
-            Text("Update the Usual Bot plugin so notifications open the right chat.")
+            Text("Update the iolite plugin so notifications open the right chat.")
                 .foregroundStyle(Theme.secondaryInk)
             Link("How to Update", destination: Self.guide)
         }

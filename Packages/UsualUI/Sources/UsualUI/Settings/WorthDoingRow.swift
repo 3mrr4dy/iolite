@@ -95,7 +95,7 @@ struct WorthDoingRow: View {
             switch checkup.pluginProgress {
             case nil:
                 if profiles.contains("default") || profiles.isEmpty {
-                    secondary("Needs the Usual Bot plugin")
+                    secondary("Needs the iolite plugin")
                 } else {
                     Text(NeedsYou.names(profiles, bot: { model.botName(profile: $0) }))
                         .foregroundStyle(Theme.secondaryInk)

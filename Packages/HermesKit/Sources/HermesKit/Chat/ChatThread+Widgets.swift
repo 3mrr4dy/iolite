@@ -27,7 +27,7 @@ extension ChatThread {
             }
         #endif
         guard canSend, let sessionID = liveSessionID, let channel = channel() else {
-            return .undelivered(.offline, String(localized: "Usual Bot isn't connected to your gateway right now."))
+            return .undelivered(.offline, String(localized: "iolite isn't connected to your gateway right now."))
         }
         state.noteHidden(prompt)
         if state.isRunning {

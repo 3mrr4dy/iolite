@@ -69,7 +69,7 @@ struct ReportProblemView: View {
         #if os(macOS)
             .fileExporter(
                 isPresented: $saving, item: saved, contentTypes: [saved?.isImage == true ? .png : .plainText],
-                defaultFilename: saved?.isImage == true ? "Usual Bot window.png" : "Usual Bot problem report.txt"
+                defaultFilename: saved?.isImage == true ? "iolite window.png" : "iolite problem report.txt"
             ) { _ in }
         #endif
     }
@@ -159,7 +159,7 @@ struct ReportProblemView: View {
             ShareLink(
                 items: files,
                 preview: { file in
-                    SharePreview(file.isImage ? "Usual Bot window" : "Usual Bot problem report")
+                    SharePreview(file.isImage ? "iolite window" : "iolite problem report")
                 }
             ) {
                 Label("Share", systemImage: "square.and.arrow.up")
@@ -196,7 +196,7 @@ struct ReportProblemView: View {
                         .foregroundStyle(Theme.ink)
                 }
                 Text(
-                    "Nothing leaves this device until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. Usual Bot isn't made by Nous Research: report Hermes's own problems to Hermes."
+                    "Nothing leaves this device until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. iolite isn't made by Nous Research: report Hermes's own problems to Hermes."
                 )
             }
         }

@@ -40,8 +40,8 @@ struct AttachmentRefTests {
     /// A turn with an image keeps what Hermes added for the model in the stored text (#71998).
     @Test func historyDropsWhatHermesAddedToAnImageTurn() throws {
         let path = "/Users/h/.hermes/cache/documents/native-inputs/af16/upload_1.png"
-        let voice = "<usual-bot-voice>Usual Bot is a messenger: reply like a text.</usual-bot-voice>"
-        let context = "<usual-bot-context version=\"2\">\nThis chat is in Usual Bot.\n</usual-bot-context>"
+        let voice = "<usual-bot-voice>iolite is a messenger: reply like a text.</usual-bot-voice>"
+        let context = "<usual-bot-context version=\"2\">\nThis chat is in iolite.\n</usual-bot-context>"
         let memory = "<memory-context>\n[System note: recalled]\n\n- likes tea\n</memory-context>"
         let row = "What do you see in this image?\n\n[Image attached at: \(path)]\n[screenshot]"
         for added in [voice, context + "\n\n" + voice, memory + "\n\n" + context] {

@@ -81,7 +81,7 @@ extension AppModel {
             throw Self.said(
                 String(
                     localized:
-                        "Couldn't confirm that the new chat started. Usual Bot checks again when it reaches Hermes."
+                        "Couldn't confirm that the new chat started. iolite checks again when it reaches Hermes."
                 ))
         }
         guard self.auth === auth else { throw GatewayError.disconnected }

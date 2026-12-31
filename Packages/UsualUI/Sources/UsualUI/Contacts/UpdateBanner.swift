@@ -30,9 +30,9 @@ struct UpdateBanner: View {
     }
 
     private func title(_ build: AppUpdate.Build) -> String {
-        if build.version.isEmpty { return String(localized: "A new Usual Bot is out.") }
-        if build.isSameVersion { return String(localized: "A new build of Usual Bot \(build.version) is out.") }
-        return String(localized: "Usual Bot \(build.version) is out.")
+        if build.version.isEmpty { return String(localized: "A new iolite is out.") }
+        if build.isSameVersion { return String(localized: "A new build of iolite \(build.version) is out.") }
+        return String(localized: "iolite \(build.version) is out.")
     }
 }
 
@@ -71,7 +71,7 @@ private struct UpdatedTip: View {
 
     private var title: String {
         let version = update.installedVersionName
-        return version.isEmpty ? String(localized: "Updated Usual Bot.") : String(localized: "Updated to \(version).")
+        return version.isEmpty ? String(localized: "Updated iolite.") : String(localized: "Updated to \(version).")
     }
 
     /// You've seen what it was for, so it goes.

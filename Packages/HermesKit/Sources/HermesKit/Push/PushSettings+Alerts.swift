@@ -45,18 +45,18 @@ extension PushSettings {
         if phase == .notInstalled {
             return String(
                 localized:
-                    "On this device only. Install the Usual Bot plugin to use it on every device."
+                    "On this device only. Install the iolite plugin to use it on every device."
             )
         }
         if phase == .ready, isActive {
             return String(
                 localized:
-                    "On this device only. Update the Usual Bot plugin to use it on every device. Until then, muted notifications arrive here quietly."
+                    "On this device only. Update the iolite plugin to use it on every device. Until then, muted notifications arrive here quietly."
             )
         }
         return String(
             localized:
-                "On this device only. Update the Usual Bot plugin to use it on every device."
+                "On this device only. Update the iolite plugin to use it on every device."
         )
     }
 

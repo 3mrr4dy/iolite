@@ -431,7 +431,7 @@ public enum Diagnostics {
             try SessionHealth.summaries(in: folder, live: SessionHealth.liveURL(beside: folder))
                 .write(to: folder.appending(path: "summary.json"))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let name = "Usual Bot Diagnostics \(DiagnosticsRecorder.fileStamp(.now)).zip"
+            let name = "iolite Diagnostics \(DiagnosticsRecorder.fileStamp(.now)).zip"
             let destination = directory.appending(path: name)
             var failure: NSError?
             var copyError: (any Error)?

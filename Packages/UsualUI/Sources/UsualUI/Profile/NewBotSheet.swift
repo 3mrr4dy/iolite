@@ -74,7 +74,7 @@ struct NewBotSheet: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             } footer: {
-                Text("Without a picture, it gets a Usual Bot face.")
+                Text("Without a picture, it gets a iolite face.")
                     .frame(maxWidth: .infinity)
                     .multilineTextAlignment(.center)
             }
@@ -190,7 +190,7 @@ struct NewBotSheet: View {
 
     private func use(_ data: Data) {
         guard let square = BotPictureFile.prepare(data) else {
-            problem = String(localized: "That file isn't a picture Usual Bot can read.")
+            problem = String(localized: "That file isn't a picture iolite can read.")
             return
         }
         problem = nil

@@ -88,7 +88,7 @@ extension QuickMessageView {
             case .opening:
                 String(localized: "\(contact.name)'s chat is still opening. Send again in a moment.")
             case .holds:
-                String(localized: "Not sent: you're offline. Send again once Usual Bot reconnects.")
+                String(localized: "Not sent: you're offline. Send again once iolite reconnects.")
             case .blocked(let reason): reason
             }
         if let reason {
@@ -158,7 +158,7 @@ extension QuickMessageView {
             ? String(
                 localized: "You're offline. Queued in \(contact.name)'s chat.")
             : String(
-                localized: "Commands need a connection. Send it again once Usual Bot reconnects.")
+                localized: "Commands need a connection. Send it again once iolite reconnects.")
         problem = note
         AccessibilityNotification.Announcement(note).post()
         return held

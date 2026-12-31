@@ -237,7 +237,7 @@ private struct QueuedMessageRow: View {
                     "pencil", "Edit",
                     hint: message.canEdit
                         ? "Moves it to the message box"
-                        : "Can't edit: its files are from before Usual Bot last opened"
+                        : "Can't edit: its files are from before iolite last opened"
                 ) { thread.edit(message) }
                 .disabled(!ready || !message.canEdit)
                 button(

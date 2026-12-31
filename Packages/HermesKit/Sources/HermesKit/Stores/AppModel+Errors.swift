@@ -26,7 +26,7 @@ extension AppModel {
             }
         case let error as GatewaySetup.Problem:
             switch error {
-            case .notSetupCode: return String(localized: "That isn't a Usual Bot setup code.")
+            case .notSetupCode: return String(localized: "That isn't a iolite setup code.")
             case .address(let error): return describe(error)
             }
         case let error as GatewayError:

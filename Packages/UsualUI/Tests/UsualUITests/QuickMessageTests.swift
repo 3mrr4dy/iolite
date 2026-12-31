@@ -55,7 +55,7 @@ struct QuickMessageTests {
         #expect(QuickSend.readiness(canSend: false, link: .connecting, failure: nil) == .opening)
         #expect(
             QuickSend.readiness(canSend: false, link: .offline("No route to host"), failure: nil)
-                == .blocked("Not sent: you're offline. Send again once Usual Bot reconnects."))
+                == .blocked("Not sent: you're offline. Send again once iolite reconnects."))
         // A Bot's chat keeps it to send once reconnected; a room doesn't.
         #expect(
             QuickSend.readiness(canSend: false, link: .offline("No route to host"), failure: nil, canHold: true)

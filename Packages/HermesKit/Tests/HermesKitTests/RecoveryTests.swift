@@ -89,7 +89,7 @@ struct RecoveryTests {
         #expect(asked == ["bg_7"])
         #expect(
             thread.sideQuestions.first?.answer
-                == .failed("The answer was lost while Usual Bot was offline. Ask again."))
+                == .failed("The answer was lost while iolite was offline. Ask again."))
         #expect(
             thread.state.items.map(\.content) == [
                 .background(task: "check the backups", result: "All three backups are fine.")

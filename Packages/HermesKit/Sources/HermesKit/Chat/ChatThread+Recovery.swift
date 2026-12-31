@@ -114,14 +114,14 @@ extension ChatThread {
         for index in sideQuestions.indices
         where sideQuestions[index].answer == .waiting && unanswered.contains(sideQuestions[index].id) {
             sideQuestions[index].answer = .failed(
-                String(localized: "The answer was lost while Usual Bot was offline. Ask again."))
+                String(localized: "The answer was lost while iolite was offline. Ask again."))
         }
         // A task the gateway never confirmed may not have started at all.
         for task in backgroundTasks where task.id.hasPrefix("local-") && unanswered.contains(task.id) {
             state.addNotice(
                 String(
                     localized:
-                        "Usual Bot went offline as “\(task.task)” started. If no answer comes, start it again."))
+                        "iolite went offline as “\(task.task)” started. If no answer comes, start it again."))
         }
         backgroundTasks.removeAll { $0.id.hasPrefix("local-") && unanswered.contains($0.id) }
     }

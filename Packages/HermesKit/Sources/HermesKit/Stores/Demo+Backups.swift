@@ -5,7 +5,7 @@
     /// file you save opens like Hermes's. Nothing is written but where you choose to save it.
     enum DemoBackupArchive {
         static func make(profile: String, name: String) -> Data {
-            let soul = "# \(name)\n\nA made-up Bot from Usual Bot's demo. Restoring this file makes a new one.\n"
+            let soul = "# \(name)\n\nA made-up Bot from iolite’s demo. Restoring this file makes a new one.\n"
             var tar = header(path: "\(profile)/", size: 0, isFolder: true)
             tar += header(path: "\(profile)/SOUL.md", size: soul.utf8.count, isFolder: false)
             tar += Data(soul.utf8)

@@ -64,6 +64,6 @@ extension ChatThread {
         return await submit(text, sessionID: sessionID, channel: channel) ? .done : .failed(Self.notTaken)
     }
 
-    static var offline: String { String(localized: "Usual Bot isn't connected to your gateway right now.") }
+    static var offline: String { String(localized: "iolite isn't connected to your gateway right now.") }
     static var notTaken: String { String(localized: "The gateway didn't take it. The chat says why.") }
 }

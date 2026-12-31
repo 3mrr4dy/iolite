@@ -103,15 +103,15 @@ struct NeedsYouTests {
         #expect(
             NeedsYou.title(.pluginMissing(profiles: ["atlas", "ops", "forge", "scribe", "tutor"]), bot: bot)
                 == "No plugin in 5 Bots")
-        #expect(NeedsYou.title(.pluginMissing(profiles: ["default"]), bot: bot) == "No Usual Bot plugin")
+        #expect(NeedsYou.title(.pluginMissing(profiles: ["default"]), bot: bot) == "No iolite plugin")
         #expect(
-            NeedsYou.title(.pluginMissing(profiles: ["default", "ops"]), bot: bot) == "No Usual Bot plugin")
+            NeedsYou.title(.pluginMissing(profiles: ["default", "ops"]), bot: bot) == "No iolite plugin")
         #expect(NeedsYou.title(.pluginBroken(profiles: ["default"]), bot: { _ in "Hermes" }) == "Plugin broken")
         #expect(NeedsYou.title(.pluginBroken(profiles: ["atlas", "ops"]), bot: bot) == "Plugin broken")
         #expect(NeedsYou.title(.pluginRestart(notificationsAway: false), bot: bot) == "Restart to finish")
         #expect(
             NeedsYou.title(.pluginRestart(notificationsAway: true), bot: bot) == "Notifications think you're away")
-        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Usual Bot plugin")
+        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "iolite plugin")
     }
 
     @Test func theTooltipAndVoiceOverNameEveryBot() {
@@ -148,11 +148,11 @@ struct NeedsYouTests {
         let model = AppModel.demo(now: now)
         #expect(
             NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["default"])), in: model)
-                == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                == "Install the iolite plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         #expect(
             NeedsYou.message(.worthDoing(.usualPluginUpdate(version: UsualPlugin.version)), in: model)
-                == "Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                == "Update the iolite plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         #expect(BotRestart.askForIt == Self.restart)
     }
@@ -161,11 +161,11 @@ struct NeedsYouTests {
         let model = AppModel.demo(now: now)
         #expect(
             NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["ops"])), in: model)
-                == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Ops (Hermes profile `ops`), which doesn't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                == "Install the iolite plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Ops (Hermes profile `ops`), which doesn't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         #expect(
             NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["atlas", "ops"])), in: model)
-                == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Atlas (Hermes profile `atlas`) and Ops (Hermes profile `ops`), which don't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                == "Install the iolite plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Atlas (Hermes profile `atlas`) and Ops (Hermes profile `ops`), which don't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         let home = AppModel.demo(now: now)
         home.showDemoHome()
@@ -184,7 +184,7 @@ struct NeedsYouTests {
         }
         #expect(
             NeedsYou.message(.worthDoing(.pluginBroken(profiles: ["default"])), in: model)
-                == "The Usual Bot plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                == "The iolite plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
     }
 
@@ -222,7 +222,7 @@ struct NeedsYouTests {
     @Test func setUpRowsEndWithAskHermesCareAndThisMacOnlyHasNoMessage() throws {
         let model = AppModel.demo(now: now)
         let browser = try #require(NeedsYou.message(.browser, in: model))
-        #expect(browser.hasPrefix("Set up Usual Bot's browser view for Main Bot (Hermes profile `default`)"))
+        #expect(browser.hasPrefix("Set up iolite’s browser view for Main Bot (Hermes profile `default`)"))
         #expect(browser.hasSuffix(AskHermes.care(secretTool: model.hasSecretTool)))
         #expect(NeedsYou.message(.worthDoing(.thisMacOnly), in: model) == nil)
     }

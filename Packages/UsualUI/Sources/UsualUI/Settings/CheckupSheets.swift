@@ -40,7 +40,7 @@ struct PluginUpdatesSheet: View {
                             }
                     }
                 } footer: {
-                    Text("The Usual Bot plugin updates from its own row.")
+                    Text("The iolite plugin updates from its own row.")
                 }
                 if plugins.needsRestart { restartSection }
             }

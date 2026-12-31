@@ -101,7 +101,7 @@ struct DetectedEvent: Equatable {
     /// An iCalendar file of the event, which Calendar opens to add it.
     func calendarFile(now: Date) -> String {
         var lines = [
-            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Usual Bot//EN", "BEGIN:VEVENT",
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//iolite//EN", "BEGIN:VEVENT",
             "UID:\(UUID().uuidString)", "DTSTAMP:\(Self.stamp(now))",
         ]
         if allDay {

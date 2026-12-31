@@ -34,7 +34,7 @@ struct CanonicalRefusal: Error, Equatable {
         case "export_too_large": return String(localized: "This chat is too long for Hermes to export.")
         case "invalid_params":
             return detail.map { String(localized: "Hermes didn't accept the request: \($0)") }
-                ?? String(localized: "Hermes didn't accept the request. Try updating Usual Bot or Hermes.")
+                ?? String(localized: "Hermes didn't accept the request. Try updating iolite or Hermes.")
         default:
             return detail ?? String(localized: "Hermes refused: \(reason.replacingOccurrences(of: "_", with: " ")).")
         }

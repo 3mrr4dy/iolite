@@ -68,10 +68,10 @@ struct PluginsWordsTests {
 
     @Test func theBrowserRequestLeavesOutASideWithNoBots() {
         let on = PluginRequests.browser(on: [BotProfile(name: "Ops", profile: "ops")], off: [])
-        #expect(on.contains("Set up Usual Bot's browser view for Ops (Hermes profile `ops`)"))
+        #expect(on.contains("Set up iolite’s browser view for Ops (Hermes profile `ops`)"))
         #expect(!on.contains("off for"))
         let off = PluginRequests.browser(on: [], off: [BotProfile(name: "Ops", profile: "ops")])
-        #expect(!off.contains("Set up Usual Bot's browser view"))
+        #expect(!off.contains("Set up iolite’s browser view"))
         #expect(off.contains("off for Ops (Hermes profile `ops`)"))
     }
 

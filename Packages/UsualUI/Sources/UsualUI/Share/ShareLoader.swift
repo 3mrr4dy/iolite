@@ -29,8 +29,8 @@ enum ShareLoader {
         if refused > 0 {
             content.problems.append(
                 providers.count == 1
-                    ? String(localized: "Usual Bot can't take this kind of item.")
-                    : String(localized: "Usual Bot can't take \(refused) of these, so they're left out."))
+                    ? String(localized: "iolite can't take this kind of item.")
+                    : String(localized: "iolite can't take \(refused) of these, so they're left out."))
         }
         return content
     }

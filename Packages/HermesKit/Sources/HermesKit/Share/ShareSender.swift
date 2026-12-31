@@ -63,7 +63,7 @@ public struct ShareSender: Sendable {
         if targets.onlyTheAppReaches {
             return String(
                 localized:
-                    "Only Usual Bot itself can reach your gateway over its Tailscale.")
+                    "Only iolite itself can reach your gateway over its Tailscale.")
         }
         let size = files.reduce(0) { total, url in
             total + ((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? fileLimit + 1)

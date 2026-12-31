@@ -217,7 +217,7 @@ struct GatewaySettings: View {
                 }
                 Toggle("Notifications", isOn: notifies(saved))
                 if model.pushPluginNeedsUpdate {
-                    Text("Update the Usual Bot plugin so notifications open the right chat.")
+                    Text("Update the iolite plugin so notifications open the right chat.")
                         .foregroundStyle(Theme.secondaryInk)
                 }
             }
