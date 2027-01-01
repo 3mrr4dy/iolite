@@ -39,6 +39,8 @@ extension ConnectorList {
         /// The app's accounts before it started: one that already worked proves nothing.
         var before: [ConnectorAccount]
         var operation = ""
+        /// The account Hermes last said it's for. An operation is often gone by the time it has finished.
+        var connectionID: String?
         let open: @MainActor (URL) -> Void
     }
 
@@ -93,7 +95,7 @@ extension ConnectorList {
             }
             attempt.operation = operation
             update(id) { $0.operation = operation }
-            if try await settle(attempt, started) { return }
+            if try await settle(&attempt, started) { return }
             await wait(for: attempt)
         } catch let refused as Refused {
             fail(id, refused.message)
@@ -169,7 +171,7 @@ extension ConnectorList {
 
     /// Reads the app's row in an operation snapshot. Returns whether the sign-in is over; opens the
     /// page the first time one comes.
-    private func settle(_ attempt: Attempt, _ snapshot: JSONValue) async throws -> Bool {
+    private func settle(_ attempt: inout Attempt, _ snapshot: JSONValue) async throws -> Bool {
         guard case .array(let rows) = snapshot["targets"],
             let row = rows.compactMap(ConnectionRequest.Target.init).first(where: {
                 $0.name.lowercased() == attempt.connector.slug
@@ -179,9 +181,10 @@ extension ConnectorList {
         if case .another(let alias) = attempt.target, let named = row.alias, named != alias {
             throw GatewayError.invalidResponse
         }
+        attempt.connectionID = row.connectionID ?? attempt.connectionID
         switch row.state {
         case .connected:
-            if attempt.target == .first { finishFirst(attempt) } else { await confirm(attempt, row.connectionID) }
+            if attempt.target == .first { finishFirst(attempt) } else { await confirm(attempt, connected: true) }
             return true
         case .skipped: end(attempt.id)
         case .expired, .notConnected: fail(attempt.id, Self.notInTime)
@@ -207,7 +210,8 @@ extension ConnectorList {
 
     /// Asks over whichever link is up: signing in on a phone often takes the app away, and the
     /// socket with it.
-    private func wait(for attempt: Attempt) async {
+    private func wait(for started: Attempt) async {
+        var attempt = started
         let params: JSONValue = [
             "owner": owner, "profile": .string(profile), "op_id": .string(attempt.operation),
         ]
@@ -221,10 +225,10 @@ extension ConnectorList {
             do {
                 let snapshot = try await channel.call("connectors.operation.status", params: params)
                 guard isUnderWay(attempt.id) else { return }
-                if try await settle(attempt, snapshot) { return }
+                if try await settle(&attempt, snapshot) { return }
             } catch GatewayError.rpc(code: 4004, _) {
                 // Hermes let go of it; the list says how it ended.
-                guard attempt.target == .first else { return await confirm(attempt, nil) }
+                guard attempt.target == .first else { return await confirm(attempt, connected: false) }
                 end(attempt.id)
                 await reload()
                 return
@@ -236,8 +240,8 @@ extension ConnectorList {
     }
 
     /// Hermes can say "connected" for another account that already worked, so its list has to show
-    /// this one.
-    private func confirm(_ attempt: Attempt, _ connectionID: String?) async {
+    /// this one. `connected`: it did say so, and didn't only let go of the operation.
+    private func confirm(_ attempt: Attempt, connected: Bool) async {
         update(attempt.id) { $0.state = .checking }
         for look in 0..<4 {
             if look > 0 { try? await Task.sleep(for: pollInterval) }
@@ -247,7 +251,8 @@ extension ConnectorList {
             guard isUnderWay(attempt.id) else { return }
             guard
                 let account = Self.signedIn(
-                    attempt.target, in: accounts, before: attempt.before, connectionID: connectionID)
+                    attempt.target, in: accounts, before: attempt.before,
+                    connectionID: attempt.connectionID, connected: connected)
             else { continue }
             end(attempt.id)
             show(accounts, of: attempt.connector)
@@ -272,22 +277,28 @@ extension ConnectorList {
         Task { await reload() }
     }
 
-    /// The account a finished sign-in left, going by what Hermes lists now.
+    /// The account a finished sign-in left, going by what Hermes lists now. `connectionID` is the
+    /// account Hermes last said the sign-in is for, and `connected` whether it also said that one
+    /// finished.
     static func signedIn(
-        _ target: SignInTarget, in accounts: [ConnectorAccount], before: [ConnectorAccount], connectionID: String?
+        _ target: SignInTarget, in accounts: [ConnectorAccount], before: [ConnectorAccount], connectionID: String?,
+        connected: Bool
     ) -> ConnectorAccount? {
         let working = accounts.filter(\.isActive)
         func isNew(_ account: ConnectorAccount) -> Bool { !before.contains { $0.id == account.id } }
+        // One under the right name is still another sign-in's when Hermes named a different account.
+        func fits(_ account: ConnectorAccount) -> Bool { connectionID == nil || account.id == connectionID }
         switch target {
         case .first: return working.first
-        case .another(let alias): return working.first { $0.alias == alias && isNew($0) }
+        case .another(let alias): return working.first { $0.alias == alias && isNew($0) && fits($0) }
         case .again(let id):
-            if let connectionID { return working.first { $0.id == connectionID } }
-            // Hermes didn't say which account came of it: the same one if it had stopped working, or
-            // one in its place.
-            let old = before.first { $0.id == id }
-            return working.first {
-                $0.id == id ? old?.isActive == false : isNew($0) && $0.alias == old?.alias
+            guard let old = before.first(where: { $0.id == id }) else { return nil }
+            return working.first { account in
+                guard fits(account) else { return false }
+                if account.id == id { return !old.isActive || (connected && connectionID == id) }
+                // One in its place keeps its name. Without a name, only Hermes's word tells it from
+                // any other new account.
+                return isNew(account) && account.alias == old.alias && (old.alias != nil || connectionID != nil)
             }
         }
     }

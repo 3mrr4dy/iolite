@@ -49,16 +49,26 @@ export function aliasProblem(alias: string, others: readonly ConnectorAccount[] 
 /**
  * The account a finished sign-in left, going by what Hermes lists now, or `null` when it isn't there.
  * `before` is what it listed before the sign-in: an account that already worked proves nothing.
+ * `connectionId` is the account Hermes last said the sign-in is for, and `connected` whether it also
+ * said that one finished.
  */
-export function signedInAccount(target: SignInTarget, accounts: readonly ConnectorAccount[], before: readonly ConnectorAccount[], connectionId?: string): ConnectorAccount | null {
+export function signedInAccount(
+  target: SignInTarget, accounts: readonly ConnectorAccount[], before: readonly ConnectorAccount[], connectionId?: string, connected = true
+): ConnectorAccount | null {
   const works = accounts.filter((account) => account.active)
   if (target.kind === 'first') return works[0] ?? null
   const isNew = (account: ConnectorAccount) => !before.some((old) => old.id === account.id)
-  if (target.kind === 'add') return works.find((account) => account.alias === target.alias && isNew(account)) ?? null
-  if (connectionId) return works.find((account) => account.id === connectionId) ?? null
-  // Hermes didn't say which account came of it: the same one if it had stopped working, or one in its place.
+  // One under the right name is still another sign-in's when Hermes named a different account.
+  const fits = (account: ConnectorAccount) => !connectionId || account.id === connectionId
+  if (target.kind === 'add') return works.find((account) => account.alias === target.alias && isNew(account) && fits(account)) ?? null
   const old = before.find((account) => account.id === target.id)
-  return works.find((account) => (account.id === target.id ? old?.active === false : isNew(account) && account.alias === old?.alias)) ?? null
+  if (!old) return null
+  return works.find((account) => {
+    if (!fits(account)) return false
+    if (account.id === target.id) return !old.active || (connected && connectionId === target.id)
+    // One in its place keeps its name. Without a name, only Hermes's word tells it from any other new account.
+    return isNew(account) && account.alias === old.alias && (old.alias !== '' || connectionId !== undefined)
+  }) ?? null
 }
 
 /** Hermes's refusals about one account, in words; the rest as for any connector error. */

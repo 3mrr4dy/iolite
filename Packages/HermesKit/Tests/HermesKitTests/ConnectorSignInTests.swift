@@ -246,6 +246,155 @@ struct ConnectorSignInTests {
         }
     }
 
+    // MARK: - Which account it left
+
+    private struct Case: CustomTestStringConvertible, Sendable {
+        let testDescription: String
+        let before: [ConnectorAccount]
+        let now: [ConnectorAccount]
+        let reported: String?
+        var connected = true
+        let found: String?
+    }
+
+    private nonisolated static func held(_ id: String, _ alias: String? = nil, works: Bool = true) -> ConnectorAccount {
+        ConnectorAccount(
+            id: id, label: "\(id)@example.com", alias: alias, status: works ? "active" : "expired", isActive: works)
+    }
+
+    private nonisolated static let again: [Case] = [
+        Case(
+            testDescription: "the account itself", before: [held("old", "work", works: false)],
+            now: [held("old", "work")], reported: "old", found: "old"),
+        Case(
+            testDescription: "the account itself, which worked already", before: [held("old")], now: [held("old")],
+            reported: "old", found: "old"),
+        Case(
+            testDescription: "its replacement under the same name", before: [held("old", "work")],
+            now: [held("new", "work")], reported: "new", found: "new"),
+        Case(
+            testDescription: "a nameless one's replacement, as Hermes named it", before: [held("old", works: false)],
+            now: [held("new")], reported: "new", connected: false, found: "new"),
+        Case(
+            testDescription: "the account itself, with no ID reported", before: [held("old", works: false)],
+            now: [held("old")], reported: nil, connected: false, found: "old"),
+        Case(
+            testDescription: "a named replacement, with no ID reported", before: [held("old", "work")],
+            now: [held("new", "work")], reported: nil, connected: false, found: "new"),
+        Case(
+            testDescription: "not another account that was there", before: [held("old", works: false), held("other")],
+            now: [held("old", works: false), held("other")], reported: "other", found: nil),
+        Case(
+            testDescription: "not another one even as this one works",
+            before: [held("old", works: false), held("other")], now: [held("old"), held("other")],
+            reported: "other", found: nil),
+        Case(
+            testDescription: "not a new one under another name", before: [held("old", "work", works: false)],
+            now: [held("new", "home")], reported: "new", found: nil),
+        Case(
+            testDescription: "not a new one still without the name", before: [held("old", "work", works: false)],
+            now: [held("new")], reported: "new", found: nil),
+        Case(
+            testDescription: "not a new nameless one Hermes said nothing of", before: [held("old", works: false)],
+            now: [held("old", works: false), held("new")], reported: nil, connected: false, found: nil),
+        Case(
+            testDescription: "not an account that worked before, when Hermes didn't say it finished",
+            before: [held("old")], now: [held("old")], reported: "old", connected: false, found: nil),
+        Case(
+            testDescription: "not a new one when Hermes named this one", before: [held("old", "work", works: false)],
+            now: [held("new", "work")], reported: "old", found: nil),
+    ]
+
+    @Test(arguments: again) private func signingInAgainLeft(_ test: Case) {
+        let found = ConnectorList.signedIn(
+            .again("old"), in: test.now, before: test.before, connectionID: test.reported, connected: test.connected)
+        #expect(found?.id == test.found)
+    }
+
+    private nonisolated static let added: [Case] = [
+        Case(
+            testDescription: "the new one Hermes named", before: [held("one")], now: [held("new", "work")],
+            reported: "new", found: "new"),
+        Case(
+            testDescription: "the new one under that name, with no ID reported", before: [held("one")],
+            now: [held("new", "work")], reported: nil, found: "new"),
+        Case(
+            testDescription: "not one under that name when Hermes named another", before: [held("one")],
+            now: [held("theirs", "work"), held("new")], reported: "new", found: nil),
+        Case(
+            testDescription: "not one that was there and took the name", before: [held("one")],
+            now: [held("one", "work")], reported: "one", found: nil),
+        Case(
+            testDescription: "not one listed without the name yet", before: [held("one")], now: [held("new")],
+            reported: "new", found: nil),
+    ]
+
+    @Test(arguments: added) private func addingLeft(_ test: Case) {
+        let found = ConnectorList.signedIn(
+            .another("work"), in: test.now, before: test.before, connectionID: test.reported, connected: true)
+        #expect(found?.id == test.found)
+    }
+
+    @Test func aListThatLagsIsReadAgain() async throws {
+        try await with([Self.account("one")]) { list, hermes, connector in
+            hermes.finish(connectionID: "two")
+            let looks = Mutex(0)
+            hermes.on("connectors.accounts") { _ in
+                let look = looks.withLock { count in
+                    count += 1
+                    return count
+                }
+                // The first look is the one before signing in.
+                let second: [JSONValue] =
+                    look < 3 ? [] : [look == 3 ? Self.account("two") : Self.account("two", alias: "work")]
+                return ["result": ["accounts": .array([Self.account("one")] + second)]]
+            }
+            await list.signIn(to: .another("work"), of: connector) { _ in }
+            #expect(looks.withLock { $0 } >= 4)
+            #expect(list.notice == "Added “work”.")
+        }
+    }
+
+    /// Hermes named the account as the page opened, then let go of the operation.
+    private func whenTheOperationIsGone(
+        _ now: [JSONValue], _ check: @escaping (ConnectorList) -> Void
+    ) async throws {
+        try await with([Self.account("old", status: "expired")]) { list, hermes, connector in
+            hermes.on("connectors.connect") { _ in
+                [
+                    "result": [
+                        "op_id": "op",
+                        "targets": [
+                            [
+                                "name": "mail", "state": "initiated", "connection_id": "new",
+                                "connect_url": "https://portal.example.com/mail",
+                            ]
+                        ],
+                    ]
+                ]
+            }
+            hermes.on("connectors.operation.status") { _ in
+                hermes.accounts.withLock { $0 = now }
+                return ["error": ["code": 4004, "message": "gone"]]
+            }
+            await list.signIn(to: .again("old"), of: connector) { _ in }
+            check(list)
+        }
+    }
+
+    @Test func theAccountNamedBeforeTheOperationWentCounts() async throws {
+        try await whenTheOperationIsGone([Self.account("old", disabled: true), Self.account("new")]) { list in
+            #expect(list.notice == "Signed in to “new@example.com” again.")
+            #expect(mail(list)?.accountIDs == ["new"])
+        }
+    }
+
+    @Test func anotherNewAccountIsNotTakenForIt() async throws {
+        try await whenTheOperationIsGone([Self.account("old", status: "expired"), Self.account("theirs")]) { list in
+            #expect(list.notice == nil && failure(list) != nil)
+        }
+    }
+
     // MARK: - Names
 
     @Test func takesOnlyNamesHermesTakes() {

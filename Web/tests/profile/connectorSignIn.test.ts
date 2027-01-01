@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { JsonRpcGatewayError } from '@vendor/hermes/json-rpc-channel'
 import { ConnectorList, mergeConnectors } from '@/model/apps/ConnectorList'
-import { aliasProblem, toAlias } from '@/model/apps/connectorSignIn'
+import type { ConnectorAccount } from '@/model/apps/connectorInventory'
+import { aliasProblem, signedInAccount, toAlias } from '@/model/apps/connectorSignIn'
 import { FakeLink } from '../model/fakes'
 
 const account = (id: string, more: object = {}) => ({ connection_id: id, connector: 'mail', label: `${id}@example.com`, status: 'active', active: false, ...more })
@@ -108,6 +109,75 @@ describe('signing in to one account again', () => {
     expect(link.sent.filter((call) => call.method === 'connection.respond').map((call) => call.params!.op_id)).toEqual(['op-one'])
     await list.cancelConnecting(mail(), { kind: 'again', id: 'two' })
     await Promise.all(both)
+  })
+})
+
+describe('which account a sign-in left', () => {
+  const held = (id: string, more: Partial<ConnectorAccount> = {}): ConnectorAccount => ({ id, label: `${id}@example.com`, alias: '', status: 'active', active: true, ...more })
+  const lapsed = { status: 'expired', active: false }
+  const again = { kind: 'again', id: 'old' } as const
+  const add = { kind: 'add', alias: 'work' } as const
+
+  it.each([
+    ['the account itself', held('old', { alias: 'work', ...lapsed }), [held('old', { alias: 'work' })], 'old', true, 'old'],
+    ['the account itself, which worked already', held('old'), [held('old')], 'old', true, 'old'],
+    ['its replacement under the same name', held('old', { alias: 'work' }), [held('new', { alias: 'work' })], 'new', true, 'new'],
+    ['a nameless one’s replacement, as Hermes named it', held('old', lapsed), [held('new')], 'new', false, 'new'],
+    ['the account itself, with no ID reported', held('old', lapsed), [held('old')], undefined, false, 'old'],
+    ['a named replacement, with no ID reported', held('old', { alias: 'work' }), [held('new', { alias: 'work' })], undefined, false, 'new'],
+    ['not another account that was there', held('old', lapsed), [held('old', lapsed), held('other')], 'other', true, undefined],
+    ['not another one even as this one works', held('old', lapsed), [held('old'), held('other')], 'other', true, undefined],
+    ['not a new one under another name', held('old', { alias: 'work', ...lapsed }), [held('new', { alias: 'home' })], 'new', true, undefined],
+    ['not a new one still without the name', held('old', { alias: 'work', ...lapsed }), [held('new')], 'new', true, undefined],
+    ['not a new nameless one Hermes said nothing of', held('old', lapsed), [held('old', lapsed), held('new')], undefined, false, undefined],
+    ['not an account that worked before, when Hermes didn’t say it finished', held('old'), [held('old')], 'old', false, undefined],
+    ['not a new one when Hermes named this one', held('old', { alias: 'work', ...lapsed }), [held('new', { alias: 'work' })], 'old', true, undefined]
+  ])('again: %s', (_, old, now, reported, connected, found) => {
+    expect(signedInAccount(again, now, [old, held('other')], reported, connected)?.id).toBe(found)
+  })
+
+  it.each([
+    ['the new one Hermes named', [held('new', { alias: 'work' })], 'new', 'new'],
+    ['the new one under that name, with no ID reported', [held('new', { alias: 'work' })], undefined, 'new'],
+    ['not one under that name when Hermes named another', [held('theirs', { alias: 'work' }), held('new')], 'new', undefined],
+    ['not one that was there and took the name', [held('one', { alias: 'work' })], 'one', undefined],
+    ['not one listed without the name yet', [held('new')], 'new', undefined]
+  ])('add: %s', (_, now, reported, found) => {
+    expect(signedInAccount(add, now, [held('one')], reported)?.id).toBe(found)
+  })
+})
+
+describe('an account list that lags or an operation that is gone', () => {
+  it('waits for the named account to appear under its name', async () => {
+    const { list, link, mail } = await setup([account('one')], undefined, { connection_id: 'two' })
+    let looks = 0
+    link.answers['connectors.accounts'] = () => ({ accounts: [account('one'), ...[[], [], [account('two')], [account('two', { alias: 'work' })]][Math.min(looks++, 3)]!] })
+    await list.addAccount(mail(), 'work', () => {})
+    expect(looks).toBeGreaterThanOrEqual(4)
+    expect(list.notice).toBe('Added “work”.')
+  })
+
+  const gone = async (before: object[], now: object[]) => {
+    const made = await setup(before)
+    made.link.answers['connectors.connect'] = () => ({ op_id: 'op', targets: [{ name: 'mail', state: 'initiated', connection_id: 'new', connect_url: 'https://portal.example.com/mail' }] })
+    made.link.answers['connectors.operation.status'] = () => {
+      made.link.answers['connectors.accounts'] = () => ({ accounts: now })
+      throw new JsonRpcGatewayError('gone', { code: 4004 })
+    }
+    await made.list.reconnectAccount(made.mail(), 'old', () => {})
+    return made
+  }
+
+  it('goes by the account Hermes named before it let go of the sign-in', async () => {
+    const { list, mail } = await gone([account('old', { status: 'expired' })], [account('old', { disabled: true }), account('new')])
+    expect(list.notice).toBe('Signed in to “new@example.com” again.')
+    expect(mail().accountIds).toEqual(['new'])
+  })
+
+  it('doesn’t take another new account for it', async () => {
+    const { list } = await gone([account('old', { status: 'expired' })], [account('old', { status: 'expired' }), account('theirs')])
+    expect(list.notice).toBeNull()
+    expect(list.attemptsOf('mail')).toMatchObject([{ state: { kind: 'failed' } }])
   })
 })
 

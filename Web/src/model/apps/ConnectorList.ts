@@ -28,6 +28,8 @@ interface Attempt {
   key: string
   /** The app's accounts before it started. */
   before: ConnectorAccount[]
+  /** The account Hermes last said it's for. An operation is often gone by the time it has finished. */
+  connectionId?: string
   open: (url: string | null) => void
 }
 
@@ -222,10 +224,11 @@ export class ConnectorList extends Observable {
     const row = rows?.map(parseTarget).find((item): item is ConnectionTarget => item?.name === connector.slug)
     // An answer about another account says nothing about this one.
     if (!row || (target.kind === 'add' && row.alias !== undefined && row.alias !== target.alias)) throw new Error(notUnderstood)
+    attempt.connectionId = row.connectionId ?? attempt.connectionId
     switch (row.state) {
       case 'connected':
         if (target.kind === 'first') this.finishFirst(attempt)
-        else await this.confirm(attempt, operation, row.connectionId)
+        else await this.confirm(attempt, operation, true)
         return true
       case 'skipped':
         this.end(attempt)
@@ -269,7 +272,7 @@ export class ConnectorList extends Observable {
         if (this.operations.get(key) !== operation) return
         if (rpcCode(error) === 4004) {
           // Hermes let go of it; the list says how it ended.
-          if (attempt.target.kind !== 'first') return await this.confirm(attempt, operation)
+          if (attempt.target.kind !== 'first') return await this.confirm(attempt, operation, false)
           this.end(attempt)
           await this.refresh()
           return
@@ -279,8 +282,11 @@ export class ConnectorList extends Observable {
     if (this.operations.get(key) === operation) this.fail(attempt, notInTime)
   }
 
-  /** Hermes can say "connected" for another account that already worked, so its list has to show this one. */
-  private async confirm(attempt: Attempt, operation: string, connectionId?: string) {
+  /**
+   * Hermes can say "connected" for another account that already worked, so its list has to show this one.
+   * `connected`: it did say so, and didn't only let go of the operation.
+   */
+  private async confirm(attempt: Attempt, operation: string, connected: boolean) {
     const { connector, target, key, before } = attempt
     this.setConnecting(key, { kind: 'checking' })
     for (let look = 0; look < 4; look++) {
@@ -288,7 +294,7 @@ export class ConnectorList extends Observable {
       const rpc = this.rpc()
       const accounts = rpc ? await this.readAccounts(connector.slug, rpc).catch(() => null) : null
       if (this.operations.get(key) !== operation) return
-      const account = accounts && signedInAccount(target, accounts, before, connectionId)
+      const account = accounts && signedInAccount(target, accounts, before, attempt.connectionId, connected)
       if (!accounts || !account) continue
       this.end(attempt)
       this.replaceAccounts(connector.slug, accounts)
