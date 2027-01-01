@@ -132,8 +132,8 @@ public final class ChatThread {
     /// the gateway (`ChatThread+Outbox.swift`).
     public internal(set) var queue: [QueuedMessage] = [] {
         didSet {
-            let outbox = queue.filter { $0.outbox != nil }
-            if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(pendingDirect + outbox) }
+            let kept = queue.compactMap(\.keptForDelivery)
+            if kept != oldValue.compactMap(\.keptForDelivery) { outboxChanged?(pendingDirect + kept) }
         }
     }
     /// The messages you sent that the outbox kept to send later. What it takes back from before
@@ -1100,6 +1100,7 @@ public final class ChatThread {
             }
         #endif
         guard let sessionID, let channel = channel() else { return false }
+        let canonical = queuesOnGateway
         isUploading = true
         defer { isUploading = false }
         var sent: [AttachmentRef] = []
@@ -1115,6 +1116,17 @@ public final class ChatThread {
                 state.addNotice(String(localized: "Couldn't attach \(attachment.name): \(AppModel.describe(error))"))
                 return false
             }
+        }
+        // Uploading suspends. A new Bot Chat must never receive paths uploaded in the old one.
+        guard liveSessionID == sessionID, canSend else {
+            guard canonical else { return false }
+            var held = QueuedMessage(
+                id: UUID().uuidString, text: text, files: sent, originals: attachments, outbox: .waiting)
+            held.submittedTo = sessionID
+            queue.append(held)
+            noteSent()
+            flushOutbox()
+            return true
         }
         for (ref, attachment) in zip(sent, attachments) where ref.kind == .image {
             sentImages[ref.path] = attachment.data

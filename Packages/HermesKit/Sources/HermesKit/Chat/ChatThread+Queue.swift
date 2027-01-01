@@ -131,6 +131,7 @@ extension ChatThread {
     private func enqueue(_ item: QueuedMessage) {
         var item = item
         if isDemo { item.admissionID = "demo" }
+        if queuesOnGateway { item.submittedTo = liveSessionID }
         queue.append(item)
         if !isDemo { Task { await admit(item) } }
     }
@@ -240,6 +241,13 @@ extension ChatThread {
     func admit(_ item: QueuedMessage) async -> (any Error)? {
         do {
             guard let sessionID = liveSessionID, let channel = channel() else { throw GatewayError.disconnected }
+            if let target = item.submittedTo, target != sessionID || !queuesOnGateway {
+                if let index = queue.firstIndex(where: { $0.id == item.id }) {
+                    queue[index].outbox = .failed
+                    queue[index].missingReceipt = true
+                }
+                return GatewayError.disconnected
+            }
             var params = item.submitParams
             params["session_id"] = .string(sessionID)
             params["submission_id"] = .string(item.id)

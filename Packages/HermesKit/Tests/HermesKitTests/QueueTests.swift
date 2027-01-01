@@ -382,6 +382,37 @@ struct QueueTests {
         return submitted
     }
 
+    @Test func disconnectDuringUploadKeepsTheFileWithItsOriginalChat() async throws {
+        let (thread, gateway, routing) = try await open(resume: runningSnapshot([]))
+        defer { routing.cancel() }
+        async let sent = thread.send("Read it", attachments: [notes])
+        try await waitUntilOnMain { gateway.socket.sent.count == 2 }
+        thread.detach()
+        _ = try await gateway.answer(1, method: "file.attach", result: ["ref_text": "@file:uploads/notes.txt"])
+        #expect(try await sent)
+        let kept = try #require(thread.outbox.first)
+        #expect(kept.files.first?.name == "notes.txt")
+        #expect(kept.submittedTo == "local-chat")
+        #expect(kept.outbox == .waiting)
+        #expect(gateway.socket.sent.count == 2)
+    }
+
+    @Test func aMessageQueuedDuringAReplySurvivesAQuitBeforeAcknowledgement() async throws {
+        let (thread, gateway, routing) = try await open(resume: runningSnapshot([]))
+        defer { routing.cancel() }
+        var saved: [QueuedMessage] = []
+        thread.outboxChanged = { saved = $0 }
+        thread.enqueue("Once only")
+        let kept = try #require(saved.first)
+        #expect(kept.submittedTo == "local-chat")
+        #expect(kept.unconfirmed)
+        let submission = try await gateway.answer(
+            1, method: "prompt.submit", result: ["status": "queued", "admission_id": "admitted"])
+        #expect(submission["submission_id"]?.stringValue == kept.id)
+        try await waitUntilOnMain { saved.isEmpty }
+        #expect(thread.queuedOnGateway.map(\.id) == [kept.id])
+    }
+
     @Test func filesSentDuringAReplyWaitInTheQueueWithTheirMessage() async throws {
         let (thread, gateway, routing) = try await open(resume: runningSnapshot([]))
         defer { routing.cancel() }

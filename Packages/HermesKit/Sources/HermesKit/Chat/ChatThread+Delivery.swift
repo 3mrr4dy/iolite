@@ -1,5 +1,18 @@
 import Foundation
 
+extension QueuedMessage {
+    /// An enqueue can be cut off between writing the request and getting its admission ID.
+    /// Keep it just like a direct send until the gateway takes custody of the queued turn.
+    var keptForDelivery: QueuedMessage? {
+        if outbox != nil { return self }
+        guard !isFromWidget, isSending, submittedTo != nil else { return nil }
+        var copy = self
+        copy.missingReceipt = true
+        copy.outbox = .failed
+        return copy
+    }
+}
+
 extension ChatThread {
     /// Persist before dispatch, not after the socket fails. A quit between those points
     /// leaves a message that needs confirmation, never an instruction to send it again.
@@ -13,7 +26,7 @@ extension ChatThread {
         item.voiceTurn = spoken ? true : nil
         item.missingReceipt = true
         pendingDirect.append(item)
-        outboxChanged?(pendingDirect + outbox)
+        outboxChanged?(pendingDirect + queue.compactMap(\.keptForDelivery))
         return item
     }
 
@@ -38,7 +51,7 @@ extension ChatThread {
     func forgetPending(_ id: String) {
         guard let index = pendingDirect.firstIndex(where: { $0.id == id }) else { return }
         pendingDirect.remove(at: index)
-        outboxChanged?(pendingDirect + outbox)
+        outboxChanged?(pendingDirect + queue.compactMap(\.keptForDelivery))
     }
 
     func holdSend(_ sent: QueuedMessage, error: any Error) {
@@ -64,7 +77,7 @@ extension ChatThread {
         if queue.contains(where: { $0.outbox == .failed && acknowledged($0) }) {
             queue.removeAll { $0.outbox == .failed && acknowledged($0) }
         } else if before != pendingDirect.count {
-            outboxChanged?(pendingDirect + outbox)
+            outboxChanged?(pendingDirect + queue.compactMap(\.keptForDelivery))
         }
     }
 }
