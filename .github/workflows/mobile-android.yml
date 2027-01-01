@@ -1,6 +1,12 @@
 name: iolite for Android
 on:
   workflow_dispatch:
+    inputs:
+      pair_host:
+        description: Public server to take sign-in codes for, as a lowercase host name alone. Empty for Tailscale servers only.
+        type: string
+        required: false
+        default: ''
   push:
     paths:
       - 'Mobile/android/**'
@@ -15,7 +21,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-${{ github.ref }}
+  # A push mustn’t stop a build someone asked for.
+  group: android-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -30,6 +37,20 @@ jobs:
           sparse-checkout: |
             Mobile/android
             Mobile/shared
+      - name: Read the public server
+        # Straight from the event, so the log masks the name before anything can print it. Checked here
+        # because a second line would set other variables. Gradle applies the whole rule.
+        run: |
+          set -euo pipefail
+          host=$(jq -j '.inputs.pair_host // ""' "$GITHUB_EVENT_PATH")
+          if [[ -n $host ]]; then
+            if [[ ! $host =~ ^[a-z0-9.-]{4,253}$ ]]; then
+              echo "::error::pair_host must be one lowercase host name, without https://, a port or a path."
+              exit 1
+            fi
+            echo "::add-mask::$host"
+          fi
+          echo "IOLITE_PAIR_HOST=$host" >> "$GITHUB_ENV"
       - name: Test connection rules
         run: node --test Mobile/android/tests/*.test.mjs
       - name: Prepare build tools
@@ -48,15 +69,33 @@ jobs:
           echo "20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78  gradle.zip" | sha256sum -c -
           unzip -q gradle.zip
           echo "$RUNNER_TEMP/gradle-8.13/bin" >> "$GITHUB_PATH"
+      - name: Check that a build can name a public server
+        if: env.IOLITE_PAIR_HOST == ''
+        # Exported here, not under env:, which the condition above would see.
+        run: |
+          set -euo pipefail
+          export IOLITE_PAIR_HOST=iolite.example.com
+          gradle -p Mobile/android --no-daemon --max-workers 2 :app:assembleRelease
+          node Mobile/android/scripts/verify-apk.mjs Mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Compile, lint and run JVM tests
         working-directory: Mobile/android
         run: gradle --no-daemon --max-workers 2 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
-      - name: Keep test results and installation packages
+      - name: Check the host and signing of each package
+        run: >-
+          node Mobile/android/scripts/verify-apk.mjs
+          Mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          Mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Keep test results
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: iolite-Android-reports
+          retention-days: 7
+          path: Mobile/android/app/build/reports/
+      - name: Keep installation packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: iolite-Android
           retention-days: 7
-          path: |
-            Mobile/android/app/build/reports/
-            Mobile/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          path: Mobile/android/app/build/outputs/apk/**/*.apk

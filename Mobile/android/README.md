@@ -23,6 +23,18 @@ Build with `-PiolitePairHost=iolite.example.com`, or set `IOLITE_PAIR_HOST`, to 
 
 Scanning is the only way to sign in there. The app never shows that server's `/login` or `/auth/` pages. When a sign-in ends, it asks for a new code. A phone that can't scan can't use that server.
 
+## Building on GitHub
+
+[The Android workflow](../../.github/workflows/mobile-android.yml) tests and builds every change. To build for one public server:
+
+```sh
+gh workflow run mobile-android.yml --ref <branch> -f pair_host=iolite.example.com
+```
+
+- It fails unless both APKs were compiled for exactly that host, or for none when it's left out. `scripts/verify-apk.mjs` reads it from the compiled app, and checks that no signing key is inside.
+- The log hides the host. The APKs hold it, and anyone signed in to GitHub can download a public repository's artifacts for the 7 days they're kept.
+- No signing key is used. Sign `app-release-unsigned.apk` yourself, with the installed app's key, then check it with `apksigner verify --print-certs`. `app-debug.apk` has a throwaway key from that run, so it can't update another install.
+
 ## Google's code scanner
 
 Scanning uses `play-services-code-scanner`, so the app needs no camera permission. Google says codes are read on the phone and never sent to its servers. Its library does [send usage data](https://developers.google.com/ml-kit/android-data-disclosure), such as the phone's model, the app's package name, speed and errors. Google asks apps to tell people so.
