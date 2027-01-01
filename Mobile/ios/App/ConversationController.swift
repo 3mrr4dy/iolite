@@ -127,13 +127,28 @@ final class PhoneState {
         let old = model
         model = nil
         if old?.isSignedIn == true { old?.signOut() }
+        // Also what was kept for it before this phone connected, or while it was signed out.
+        if let address = service.address { AppModel.forgetPhone(at: address) }
+        endSignIn(telling: signOutFailed, after: old?.signingOut)
+    }
+
+    /// The server ended the sign-in. What wasn't sent waits here for the same account.
+    func expired() {
+        work?.cancel()
+        work = nil
+        connected = false
+        model = nil
+        needsSignIn = true
+        if let address = service.address { AppModel.phoneSignInEnded(at: address) }
+        // No word if that fails: it's over there already.
+        endSignIn(telling: nil, after: nil)
+    }
+
+    private func endSignIn(telling failed: ((PhoneSignOut) -> Void)?, after goodbye: Task<Void, Never>?) {
         let leaving = service
         leaving.forgetSignIn()
         // Signing in again on this screen starts afresh.
         service = PhoneService(server: leaving.server)
-        // One the server ended needs no word about it.
-        let failed = old?.problemCode == .signIn(GatewayError.signInRequired) ? nil : signOutFailed
-        let goodbye = old?.signingOut
         PhoneBackground.run {
             if let goodbye { await PhoneSignOut.wait(for: goodbye, atMost: .seconds(6)) }
             let signOut = PhoneSignOut(server: leaving.server, cookies: leaving.close())
@@ -147,8 +162,9 @@ final class PhoneState {
         work?.cancel()
         work = nil
         connected = false
-        model?.setForeground(false)
+        model?.letGo()
         model = nil
+        if let address = service.address { AppModel.phoneSignInEnded(at: address) }
         return service.close()
     }
 
@@ -162,7 +178,7 @@ final class PhoneState {
                 if let user, let password { try await service.signIn(user: user, password: password) }
                 try Task.checkCancellation()
                 let model = try await service.connect()
-                if Task.isCancelled { model.setForeground(false); return }
+                if Task.isCancelled { model.abandon(); return }
                 self?.model = model
                 self?.needsSignIn = false
             } catch {
@@ -171,6 +187,7 @@ final class PhoneState {
                 switch error {
                 case PhoneService.Failure.signIn:
                     self?.needsSignIn = true
+                    if let address = service.address { AppModel.phoneSignInEnded(at: address) }
                     if user != nil { self?.problem = "Hermes couldn’t verify that username and password." }
                 case PhoneService.Failure.rateLimit:
                     self?.problem = "Too many attempts. Wait a moment before signing in again."
@@ -340,8 +357,12 @@ struct PhoneWorkspace: View {
                 }
                 .onChange(of: model.session) { _, value in
                     if case .signedOut = value {
-                        state.leave()
-                        state.needsSignIn = true
+                        if model.problemCode == .signIn(GatewayError.signInRequired) {
+                            state.expired()
+                        } else {
+                            state.leave()
+                            state.needsSignIn = true
+                        }
                     }
                 }
             } else if state.needsSignIn && state.service.server.takesOnlyCodes() && SetupController.canScan {

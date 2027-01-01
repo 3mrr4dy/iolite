@@ -48,8 +48,13 @@ struct OfflineCache: Sendable {
             to: fileURL(for: gateway), options: [.atomic, .completeFileProtection])
     }
 
+    /// After any write `saveLater` queued, which would otherwise bring the file back.
     func delete(for gateway: GatewayAddress) {
-        try? FileManager.default.removeItem(at: fileURL(for: gateway))
+        Self.writes.sync { try? FileManager.default.removeItem(at: fileURL(for: gateway)) }
+    }
+
+    func deleteAll() {
+        Self.writes.sync { try? FileManager.default.removeItem(at: directory) }
     }
 
     private func fileURL(for gateway: GatewayAddress) -> URL {

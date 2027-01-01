@@ -134,6 +134,7 @@ extension AppModel {
     func signInEnded(on gateway: GatewayAddress) {
         let other = gateways.first { $0.address != gateway }
         alertsCleared?(nil)
+        if keepsWorkForOwner { return keepWorkForOwner(of: gateway) }
         leave(forgetting: true)
         if let gone = gateways.first(where: { $0.address == gateway }) {
             forgetSavedPrompts(of: gone.id)

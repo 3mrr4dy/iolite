@@ -219,6 +219,9 @@ public final class AppModel {
     var signInTask: Task<Void, Never>?
     /// What signing out still tells the gateway, which needs the old sign-in to work until it's done.
     @ObservationIgnored public internal(set) var signingOut: Task<Void, Never>?
+    /// The phone knows whose sign-in this is, so one that ends by itself keeps their unsent work
+    /// (`PhoneConnection.swift`).
+    @ObservationIgnored var keepsWorkForOwner = false
     var linkTask: Task<Void, Never>?
     /// Whether the app is on screen; the socket stays closed while it isn't.
     var isForeground = true
@@ -819,6 +822,8 @@ public final class AppModel {
                     try await waitForRosterRead()
                 }
             } catch GatewayError.signInRequired {
+                // A late answer to a link that was let go says nothing about the sign-in in use.
+                guard !Task.isCancelled, self.auth === auth else { return }
                 signInEnded(on: auth.gateway)
                 return
             } catch {

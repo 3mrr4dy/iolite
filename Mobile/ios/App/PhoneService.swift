@@ -69,6 +69,8 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         UserDefaults.standard.set(done + [server.origin], forKey: Self.migratedKey)
     }
 
+    var address: GatewayAddress? { try? GatewayAddress(parsing: server.origin) }
+
     /// Keeps what the server renewed on a socket, which no request here saw.
     func saveSignIn() { signIn.save() }
 
@@ -151,7 +153,7 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         let transport = PhoneService(self, gatewayID: route.id)
         return try await AppModel.connectedPhone(
             address: GatewayAddress(parsing: server.origin), account: account.user_id,
-            provider: account.provider ?? "", transport: transport, session: transport.urlSession)
+            provider: account.provider ?? "", gatewayID: route.id, transport: transport, session: transport.urlSession)
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

@@ -23,7 +23,9 @@ Use a server with one authenticated iolite gateway, Hermes password sign-in, coo
 
 When updating the earlier iPhone app in place, the app looks once for a matching secure WebKit sign-in cookie. Sign in again if that session has expired. Conversations saved on the server stay there. Finish or copy unsent web drafts before updating. The new app keeps its own drafts and offline cache per server and account.
 
-Touch and hold the app icon for **New Session**, **Bots**, **Reload** or **Server Address**. Switching servers signs out the active account. Save drafts first. Switching from a connected account clears its drafts and offline chats. Switching before the app has connected can leave local data for the previous server on the phone.
+Touch and hold the app icon for **New Session**, **Bots**, **Reload** or **Server Address**. Switching servers signs out the active account. Save drafts first. Signing out or switching deletes the drafts and offline chats of every account used with that server on the phone, whether or not the app is connected.
+
+If the server ends the sign-in, the phone keeps drafts, unsent messages and offline chats, out of sight, for the same account on the same server and gateway (`provider` and `user_id` from `GET /api/auth/me`). Another account never sees them. A message that was waiting is then “Not sent” until you choose Retry, as the server may already have it. If the server doesn’t name the provider, nothing is kept. Files you hadn’t sent yet aren’t kept.
 
 Where the gateway has the `whatsapp-desk` plugin on, the WhatsApp Bot (profile `whatsapp`) has **WhatsApp Status** in its chat's **…** menu and its profile. It shows counts and times only, and reads them on opening and on **Refresh**, never by itself: the plugin answers ten reads a minute for all devices together.
 

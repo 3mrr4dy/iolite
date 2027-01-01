@@ -1,57 +1,238 @@
-#if os(iOS)
-    import CryptoKit
-    import Foundation
+import CryptoKit
+import Foundation
 
-    /// A phone attached to a single authenticated deployment. The deployment owns
-    /// HTTP credentials. Hermes still issues a single-use ticket for each socket.
-    extension AppModel {
+/// A phone attached to a single authenticated deployment. The deployment owns
+/// HTTP credentials. Hermes still issues a single-use ticket for each socket.
+extension AppModel {
+    #if os(iOS)
+        /// `gatewayID`: the deployment's own ID for the gateway it puts the phone through to.
         public static func connectedPhone(
-            address: GatewayAddress, account: String, provider: String,
+            address: GatewayAddress, account: String, provider: String, gatewayID: String,
             transport: any HTTPTransport, session: URLSession
         ) async throws -> AppModel {
-            guard address.baseURL.scheme == "https", !account.isEmpty else { throw GatewayError.signInRequired }
-            // Two accounts may share an HTTPS origin. Never display or send a draft
-            // restored from another account, even briefly while the roster loads.
-            let scope = SHA256.hash(
-                data: try JSONEncoder().encode([address.baseURL.absoluteString, provider, account])
-            )
-            .map { String(format: "%02x", $0) }.joined()
-            guard let defaults = UserDefaults(suiteName: "phone." + scope) else { throw GatewayError.signInRequired }
-            let store = PhoneSessionStore()
-            let model = AppModel(
-                tokenStore: store, http: transport, defaults: defaults,
-                cache: OfflineCache(directory: URL.cachesDirectory.appending(path: "UsualBot/" + scope)),
-                draftsDirectory: Drafts.deviceDirectory.appending(path: scope),
-                lockStore: KeychainAppLockStore(),
+            try await phone(
+                PhoneOwner(address: address, provider: provider, account: account, gatewayID: gatewayID),
+                in: PhoneStorage(), transport: transport, lockStore: KeychainAppLockStore(),
                 makeSocket: { url in URLSessionWebSocket(url: url, session: session) },
                 makeScreenSocket: { url in URLSessionScreenSocket(url: url, session: session) })
-            // Complete the ordinary restoration gate. No bearer credentials are
-            // read from another app or written for cookie-backed connections.
-            await model.restore()
-            let saved =
-                model.gateways.first { $0.address == address }
-                ?? SavedGateway(address: address, name: "Hermes", notifies: false)
-            model.gateways = [saved]
-            model.gatewayList.save(model.gateways)
-            model.gatewayList.activeAddress = address
-            model.gatewayInput = address.baseURL.absoluteString
-            model.loadCache(for: address)
-            let identity = TokenSet(
-                accessToken: "", refreshToken: "", expiresAt: .distantFuture,
-                provider: provider, userID: account)
-            let auth = AuthSession(
-                gateway: address, tokens: identity, store: store, http: transport,
-                renewal: { _ in throw GatewayError.signInRequired })
-            model.begin(auth)
-            return model
+        }
+
+        /// The server ended this phone's sign-in, or a new one is taking its place: what each account
+        /// kept for it waits for that account, and nothing it was sending goes out by itself.
+        public static func phoneSignInEnded(at address: GatewayAddress) {
+            phoneSignInEnded(at: address, in: PhoneStorage())
+        }
+
+        /// You signed out of a server, or left it for another: deletes what this phone kept for it,
+        /// connected or not.
+        public static func forgetPhone(at address: GatewayAddress) { forgetPhone(at: address, in: PhoneStorage()) }
+    #endif
+
+    static func phone(
+        _ owner: PhoneOwner, in storage: PhoneStorage, transport: any HTTPTransport,
+        lockStore: (any AppLockStore)? = nil, makeSocket: @escaping GatewayConnector.SocketFactory,
+        makeScreenSocket: @escaping ScreenSocketFactory = { URLSessionScreenSocket(url: $0) }
+    ) async throws -> AppModel {
+        guard owner.address.baseURL.scheme == "https", owner.account.nonBlank != nil else {
+            throw GatewayError.signInRequired
+        }
+        // Two accounts may share an HTTPS origin. Never display or send a draft
+        // restored from another account, even briefly while the roster loads.
+        let scope = try storage.scope(for: owner)
+        guard let defaults = storage.defaults(scope) else { throw GatewayError.signInRequired }
+        if !owner.isConfirmed, defaults.bool(forKey: PhoneStorage.heldKey) {
+            forget(scope, defaults, at: owner.address, in: storage)
+        }
+        let model = phoneModel(
+            scope, defaults, in: storage, transport: transport, lockStore: lockStore, makeSocket: makeSocket,
+            makeScreenSocket: makeScreenSocket)
+        // Complete the ordinary restoration gate. No bearer credentials are
+        // read from another app or written for cookie-backed connections.
+        await model.restore()
+        // Signed out meanwhile: what was just deleted isn't made again.
+        try Task.checkCancellation()
+        storage.note(scope, of: owner)
+        model.keepsWorkForOwner = owner.isConfirmed
+        model.drafts.holdsOutbox = defaults.bool(forKey: PhoneStorage.heldKey)
+        model.drafts.outboxHeld = { defaults.removeObject(forKey: PhoneStorage.heldKey) }
+        model.showPhone(owner, transport: transport)
+        return model
+    }
+
+    static func phoneSignInEnded(at address: GatewayAddress, in storage: PhoneStorage) {
+        for scope in storage.scopes(at: address) {
+            guard let defaults = storage.defaults(scope) else { continue }
+            if defaults.bool(forKey: PhoneStorage.unconfirmedKey) {
+                // Whoever signs in next can't be told from who this was.
+                forget(scope, defaults, at: address, in: storage)
+            } else {
+                defaults.set(true, forKey: PhoneStorage.heldKey)
+            }
         }
     }
 
-    /// Cookies are kept by the origin-bound transport. Empty account metadata
-    /// must never be saved or later mistaken for a native bearer credential.
-    private struct PhoneSessionStore: TokenStore {
-        func load(for gateway: GatewayAddress) throws -> TokenSet? { nil }
-        func save(_ tokens: TokenSet, for gateway: GatewayAddress) throws {}
-        func delete(for gateway: GatewayAddress) throws {}
+    static func forgetPhone(at address: GatewayAddress, in storage: PhoneStorage) {
+        for scope in storage.scopes(at: address) {
+            guard let defaults = storage.defaults(scope) else { continue }
+            forget(scope, defaults, at: address, in: storage)
+        }
+        storage.forgetScopes(at: address)
     }
-#endif
+
+    /// Signs out as from a connected phone, with nobody to tell.
+    private static func forget(
+        _ scope: String, _ defaults: UserDefaults, at address: GatewayAddress, in storage: PhoneStorage
+    ) {
+        let transport = NoTransport()
+        let model = phoneModel(
+            scope, defaults, in: storage, transport: transport, lockStore: nil,
+            makeSocket: { _ in throw GatewayError.disconnected },
+            makeScreenSocket: { URLSessionScreenSocket(url: $0) })
+        model.setForeground(false)
+        model.showPhone(PhoneOwner(address: address, provider: "", account: "", gatewayID: ""), transport: transport)
+        model.signOut()
+        storage.delete(scope)
+    }
+
+    private static func phoneModel(
+        _ scope: String, _ defaults: UserDefaults, in storage: PhoneStorage, transport: any HTTPTransport,
+        lockStore: (any AppLockStore)?, makeSocket: @escaping GatewayConnector.SocketFactory,
+        makeScreenSocket: @escaping ScreenSocketFactory
+    ) -> AppModel {
+        AppModel(
+            tokenStore: PhoneSessionStore(), http: transport, defaults: defaults,
+            cache: OfflineCache(directory: storage.cache(scope)), draftsDirectory: storage.drafts(scope),
+            lockStore: lockStore, makeSocket: makeSocket, makeScreenSocket: makeScreenSocket)
+    }
+
+    private func showPhone(_ owner: PhoneOwner, transport: any HTTPTransport) {
+        let address = owner.address
+        let saved =
+            gateways.first { $0.address == address } ?? SavedGateway(address: address, name: "Hermes", notifies: false)
+        gateways = [saved]
+        gatewayList.save(gateways)
+        gatewayList.activeAddress = address
+        gatewayInput = address.baseURL.absoluteString
+        loadCache(for: address)
+        let identity = TokenSet(
+            accessToken: "", refreshToken: "", expiresAt: .distantFuture, provider: owner.provider,
+            userID: owner.account)
+        begin(
+            AuthSession(
+                gateway: address, tokens: identity, store: tokenStore, http: transport,
+                renewal: { _ in throw GatewayError.signInRequired }))
+    }
+
+    /// The sign-in ended by itself. What its owner hadn't sent stays on this device, for them alone.
+    func keepWorkForOwner(of gateway: GatewayAddress) {
+        defaults.set(true, forKey: PhoneStorage.heldKey)
+        leave(forgetting: false)
+        session = .signedOut
+        problem = GatewayError.signInRequired.errorDescription
+        problemCode = .signIn(GatewayError.signInRequired)
+        gatewayInput = gateway.baseURL.absoluteString
+    }
+
+    /// Makes way for a new sign-in on this phone: saves what's here and never writes again, so an
+    /// answer still on its way can't change what the next sign-in reads.
+    public func letGo() { leave(forgetting: false) }
+
+    /// Connected after it was no longer wanted: saves nothing, as it may all have been deleted since.
+    public func abandon() {
+        auth = nil
+        drafts.abandon()
+        leave(forgetting: false)
+    }
+}
+
+/// Whose phone this is, as `GET /api/auth/me` and the deployment's gateway list answered.
+struct PhoneOwner {
+    let address: GatewayAddress
+    let provider: String
+    let account: String
+    let gatewayID: String
+
+    /// A user ID means something only beside the provider that gave it. Without one, the next
+    /// sign-in can't be known to be the same person.
+    var isConfirmed: Bool { provider.nonBlank != nil && account.nonBlank != nil && gatewayID.nonBlank != nil }
+}
+
+/// What the phone keeps apart for each owner.
+struct PhoneStorage {
+    /// What waits to be sent needs your word first (`Drafts.holdsOutbox`).
+    static let heldKey = "phoneWorkHeld"
+    static let unconfirmedKey = "phoneOwnerUnconfirmed"
+    static let gatewayKey = "phoneGatewayID"
+    static let listKey = "PhoneAccounts"
+
+    var draftsRoot = Drafts.deviceDirectory
+    var cacheRoot = URL.cachesDirectory.appending(path: "UsualBot", directoryHint: .isDirectory)
+    var list = UserDefaults.standard
+    var prefix = "phone."
+
+    func drafts(_ scope: String) -> URL { draftsRoot.appending(path: scope, directoryHint: .isDirectory) }
+    func cache(_ scope: String) -> URL { cacheRoot.appending(path: scope, directoryHint: .isDirectory) }
+    func defaults(_ scope: String) -> UserDefaults? { UserDefaults(suiteName: prefix + scope) }
+
+    /// The first gateway an account used here keeps the name earlier versions gave its data. Another
+    /// one behind the same address has Bots of its own, so it gets its own.
+    func scope(for owner: PhoneOwner) throws -> String {
+        let account = [owner.address.baseURL.absoluteString, owner.provider, owner.account]
+        let first = try Self.hash(account)
+        guard owner.isConfirmed, let used = defaults(first)?.string(forKey: Self.gatewayKey), used != owner.gatewayID
+        else { return first }
+        return try Self.hash(account + [owner.gatewayID])
+    }
+
+    private static func hash(_ parts: [String]) throws -> String {
+        SHA256.hash(data: try JSONEncoder().encode(parts)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func note(_ scope: String, of owner: PhoneOwner) {
+        defaults(scope)?.set(owner.gatewayID, forKey: Self.gatewayKey)
+        defaults(scope)?.set(!owner.isConfirmed, forKey: Self.unconfirmedKey)
+        var known = list.dictionary(forKey: Self.listKey) as? [String: [String]] ?? [:]
+        let here = known[owner.address.fileName] ?? []
+        guard !here.contains(scope) else { return }
+        known[owner.address.fileName] = here + [scope]
+        list.set(known, forKey: Self.listKey)
+    }
+
+    /// Every account with something kept for `address`, those from before the list included: their
+    /// files carry the address's name.
+    func scopes(at address: GatewayAddress) -> [String] {
+        let known = list.dictionary(forKey: Self.listKey) as? [String: [String]] ?? [:]
+        let files = FileManager.default
+        let found = [draftsRoot, cacheRoot].flatMap { root in
+            ((try? files.contentsOfDirectory(atPath: root.path)) ?? []).filter {
+                $0.count == 64 && $0.allSatisfy(\.isHexDigit)
+                    && files.fileExists(atPath: root.appending(path: $0).appending(path: address.fileName).path)
+            }
+        }
+        return Set((known[address.fileName] ?? []) + found).sorted()
+    }
+
+    func forgetScopes(at address: GatewayAddress) {
+        var known = list.dictionary(forKey: Self.listKey) as? [String: [String]] ?? [:]
+        known[address.fileName] = nil
+        list.set(known, forKey: Self.listKey)
+    }
+
+    func delete(_ scope: String) {
+        OfflineCache(directory: cache(scope)).deleteAll()
+        try? FileManager.default.removeItem(at: drafts(scope))
+        for key in [Self.heldKey, Self.unconfirmedKey, Self.gatewayKey] { defaults(scope)?.removeObject(forKey: key) }
+    }
+}
+
+private struct NoTransport: HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw GatewayError.disconnected }
+}
+
+/// Cookies are kept by the origin-bound transport. Empty account metadata
+/// must never be saved or later mistaken for a native bearer credential.
+private struct PhoneSessionStore: TokenStore {
+    func load(for gateway: GatewayAddress) throws -> TokenSet? { nil }
+    func save(_ tokens: TokenSet, for gateway: GatewayAddress) throws {}
+    func delete(for gateway: GatewayAddress) throws {}
+}

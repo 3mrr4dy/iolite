@@ -62,10 +62,16 @@ public final class Drafts {
     private var unreadable = false
     /// Set by the app: what couldn't be read at first was read now, waiting messages included.
     var recovered: (() -> Void)?
+    /// The sign-in these were written under ended, perhaps in the middle of sending one. Set before
+    /// `load`: in each chat the first message that waits is "Not sent" until you retry it, and the
+    /// ones behind it wait for that.
+    var holdsOutbox = false
+    /// Set by the app: what was held is saved that way.
+    var outboxHeld: (() -> Void)?
 
     private static let log = Logger(subsystem: "UsualBot", category: "drafts")
 
-    static var deviceDirectory: URL {
+    nonisolated static var deviceDirectory: URL {
         URL.applicationSupportDirectory.appending(path: "UsualBot/Drafts", directoryHint: .isDirectory)
     }
 
@@ -173,6 +179,7 @@ public final class Drafts {
         pendingSave?.cancel()
         pendingSave = nil
         guard let url = fileURL, var directory else { return }
+        let held = holdsOutbox
         guard !unreadable || recover(from: url) else {
             Self.log.error("Drafts aren't readable yet, so they weren't saved")
             return
@@ -187,6 +194,7 @@ public final class Drafts {
             guard !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
             else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+                if held { finishHolding() }
                 return
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -198,6 +206,7 @@ public final class Drafts {
             // doesn't find it empty.
             try JSONEncoder().encode(kept).write(
                 to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if held { finishHolding() }
         } catch {
             Self.log.error("Couldn't save drafts: \(error.localizedDescription, privacy: .public)")
         }
@@ -211,13 +220,38 @@ public final class Drafts {
         unreadable = data == nil && FileManager.default.fileExists(atPath: url.path)
         if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             show(
-                texts: stored.texts, quotes: stored.quotes, outboxes: stored.outbox ?? [:], pins: stored.pins ?? [:])
+                texts: stored.texts, quotes: stored.quotes, outboxes: takingBack(stored.outbox),
+                pins: stored.pins ?? [:])
             if (try? JSONDecoder().decode(LeftOver.self, from: data))?.hasEarlierChats == true { saveSoon() }
         } else {
             show(
                 texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
                 quotes: [:])
         }
+        // Before anything can go.
+        if holdsOutbox, !unreadable {
+            saveSoon()
+            save()
+        }
+    }
+
+    private func takingBack(_ saved: [Contact.ID: [QueuedMessage]]?) -> [Contact.ID: [QueuedMessage]] {
+        guard holdsOutbox else { return saved ?? [:] }
+        return (saved ?? [:]).mapValues { messages in
+            messages.enumerated().map { index, message in
+                guard index == 0 || message.outbox == .sending, message.outbox != .failed else { return message }
+                var message = message
+                message.outbox = .failed
+                message.failure = String(
+                    localized: "Your sign-in ended before this was confirmed. Check the chat, then send it again.")
+                return message
+            }
+        }
+    }
+
+    private func finishHolding() {
+        holdsOutbox = false
+        outboxHeld?()
     }
 
     /// Reads the file again if it couldn't be read at load.
@@ -235,8 +269,8 @@ public final class Drafts {
         for (id, text) in stored.texts where entry(id).text.isEmpty { entry(id).text = text }
         for (id, quotes) in stored.quotes where entry(id).quotes.isEmpty { entry(id).quotes = quotes }
         for (id, pins) in stored.pins ?? [:] where entry(id).pins.isEmpty { entry(id).pins = pins }
-        for (id, waiting) in stored.outbox ?? [:] where outboxes[id] == nil { outboxes[id] = waiting }
-        if (try? JSONDecoder().decode(LeftOver.self, from: data))?.hasEarlierChats == true { saveSoon() }
+        for (id, waiting) in takingBack(stored.outbox) where outboxes[id] == nil { outboxes[id] = waiting }
+        if holdsOutbox || (try? JSONDecoder().decode(LeftOver.self, from: data))?.hasEarlierChats == true { saveSoon() }
         recovered?()
         return true
     }
@@ -246,8 +280,16 @@ public final class Drafts {
         pendingSave?.cancel()
         pendingSave = nil
         unreadable = false
+        holdsOutbox = false
         if let url = fileURL { try? FileManager.default.removeItem(at: url) }
         show(texts: [:], quotes: [:])
+        gateway = nil
+    }
+
+    /// Lets go of this gateway's without saving.
+    func abandon() {
+        pendingSave?.cancel()
+        pendingSave = nil
         gateway = nil
     }
 
