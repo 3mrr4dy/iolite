@@ -85,7 +85,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         title.font = UIFont(descriptor: rounded.withSymbolicTraits(.traitBold) ?? rounded, size: 0)
         title.accessibilityTraits = .header
         let help = label(
-            current?.takesOnlyCodes() ?? (ServerAddress.pairHost != nil)
+            ServerAddress.pairHost != nil && (scansAtOnce || current == nil || current?.takesOnlyCodes() == true)
                 ? "Scan the code from iolite on Mac or the web. No password needed."
                 : current == nil
                     ? "Turn on Tailscale to connect to your private server."
@@ -288,7 +288,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     }
 
     private func welcomeMark() -> UIImageView {
-        let art = current == nil ? UIImage(named: "IoLaunch") : nil
+        let art = current == nil || scansAtOnce ? UIImage(named: "IoLaunch") : nil
         let symbol = current == nil ? "bubble.left.and.bubble.right.fill" : "server.rack"
         mark.image = art ?? SetupIcons.image(symbol, UIImage.SymbolConfiguration(pointSize: 34))
         mark.contentMode = art == nil ? .center : .scaleAspectFill
@@ -501,8 +501,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             let alert = UIAlertController(
                 title: "Camera unavailable",
                 message: denied
-                    ? "Allow camera access in Settings or type your server address."
-                    : "Try again or type your server address.",
+                    ? "Allow camera access in Settings to scan the code."
+                    : "Use the camera directly on your iPhone. If iPhone Mirroring is open, close it and try again.",
                 preferredStyle: .alert)
             if denied {
                 alert.addAction(

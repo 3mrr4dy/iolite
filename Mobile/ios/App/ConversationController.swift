@@ -216,6 +216,107 @@ enum PhoneBackground {
     }
 }
 
+/// A saved private server may be unreachable away from its network. Never transfer its cookies
+/// to the new address. Offer a fresh, explicit scan without making the person edit the old URL.
+private struct PhoneRecovery: View {
+    let state: PhoneState
+    let receivingCode: Bool
+    let problem: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showDetails = false
+
+    private var privateServer: Bool { state.service.server.isTailnet }
+    private var scanFirst: Bool { privateServer || receivingCode }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground))
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            Image("IoLaunch")
+                .resizable().scaledToFill()
+                .frame(width: 72, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .accessibilityHidden(true)
+                .padding(.bottom, 24)
+            Text(scanFirst ? "Connect to iolite" : "Can’t reach iolite")
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            if scanFirst {
+                if privateServer && !receivingCode {
+                    Text("Can’t reach your saved server. Scan a new code to connect from any network.")
+                        .padding(.top, 10)
+                }
+                Text("On Mac or the web, open iolite and go to **Settings → General → Connect Phone by QR**.")
+                    .padding(.top, 12)
+            } else if let problem {
+                Text(problem).padding(.top, 10)
+            }
+            VStack(spacing: 10) {
+                if scanFirst {
+                    action("Scan Code", icon: "qrcode.viewfinder", primary: true) { state.scanCode?() }
+                }
+                if !receivingCode {
+                    action(
+                        privateServer ? "Retry Private Connection" : "Try Again", icon: "arrow.clockwise",
+                        primary: !scanFirst
+                    ) { state.retry() }
+                }
+                if !scanFirst {
+                    action("Scan Code", icon: "qrcode.viewfinder", primary: false) { state.scanCode?() }
+                }
+            }
+            .padding(.top, 26)
+            if let problem, scanFirst {
+                Button {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { showDetails.toggle() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text("Connection Details")
+                        Image(systemName: "chevron.down").font(.caption2)
+                            .rotationEffect(.degrees(showDetails ? 180 : 0))
+                    }
+                    .font(.subheadline).frame(minHeight: 44)
+                }
+                .accessibilityValue(showDetails ? "Expanded" : "Collapsed")
+                if showDetails {
+                    Text(problem).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Button("Server Address") { state.changeServer?() }
+                .font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 340)
+        .padding(.horizontal, 24).padding(.vertical, 26)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func action(_ title: LocalizedStringKey, icon: String, primary: Bool, perform: @escaping () -> Void)
+        -> some View
+    {
+        Button(action: perform) {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .padding(.vertical, 8)
+                .foregroundStyle(primary ? Color(uiColor: PhonePalette.ink) : Color.primary)
+                .background(
+                    primary ? Color(uiColor: PhonePalette.lilac) : Color(uiColor: .secondarySystemFill), in: Capsule()
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct PhoneWorkspace: View {
     let state: PhoneState
 
@@ -238,8 +339,12 @@ struct PhoneWorkspace: View {
                         state.needsSignIn = true
                     }
                 }
+            } else if state.needsSignIn && state.service.server.takesOnlyCodes() && SetupController.canScan {
+                PhoneRecovery(state: state, receivingCode: true, problem: state.problem)
             } else if state.needsSignIn {
                 PhoneLogin(state: state)
+            } else if let problem = state.problem, ServerAddress.pairHost != nil, SetupController.canScan {
+                PhoneRecovery(state: state, receivingCode: false, problem: problem)
             } else if let problem = state.problem {
                 ContentUnavailableView {
                     Label("Can’t connect", systemImage: "wifi.exclamationmark")
