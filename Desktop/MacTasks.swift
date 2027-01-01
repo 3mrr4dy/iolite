@@ -308,7 +308,7 @@ final class MacTasks {
                             defer { session.close() }
                             // The external AX tree can be unavailable while WebKit is updating.
                             // The app already knows which of its own draft controls is visible.
-                            let inspection = try? await session.windowAction(args)
+                            let inspection = try? await session.windowAction(args, targetPID: target.processIdentifier)
                             report = draft + "\n" + (inspection ?? "iolite chat. Only the composer is available.")
                         } else {
                             report = draft
@@ -316,16 +316,16 @@ final class MacTasks {
                     } else {
                         let session = MacCommandSession(userAccount: true)
                         defer { session.close() }
-                        // Only the local policy selects a PID. The gateway cannot request
-                        // an unreviewed delivery mode or supply another process as a target.
-                        let backgroundPID = background ? target.processIdentifier : 0
+                        // Keep the same local PID through approval, activation and delivery.
+                        // Only local policy selects the delivery mode.
+                        let pid = target.processIdentifier
                         if args[0] == "screenshot" || args[0] == "read_screen" {
                             guard CGPreflightScreenCaptureAccess() else {
                                 return finish(ticket, error: "screen_recording_required")
                             }
                             let bounds: String?
                             do {
-                                bounds = try await session.windowAction(args, backgroundPID: backgroundPID)
+                                bounds = try await session.windowAction(args, targetPID: pid, background: background)
                             } catch MacCommandSession.Failure.window("accessibility_required") where !background && args[2] == "front" {
                                 // Without an AX tree we cannot check private fields. Require a local
                                 // image review, never downgrade an inspected or denied reference.
@@ -337,7 +337,7 @@ final class MacTasks {
                         } else {
                             let first: String
                             do {
-                                first = try await session.windowAction(args, backgroundPID: backgroundPID)
+                                first = try await session.windowAction(args, targetPID: pid, background: background)
                             } catch MacCommandSession.Failure.window("foreground_required") where background {
                                 // Only this error guarantees that no input was posted. Keep the
                                 // original win_ reference so a changed target cannot receive it.
@@ -345,7 +345,7 @@ final class MacTasks {
                                 try await foreground(target, item: item, ticket: ticket, automatic: automatic)
                                 let front = MacCommandSession(userAccount: true)
                                 defer { front.close() }
-                                first = try await front.windowAction(args)
+                                first = try await front.windowAction(args, targetPID: pid)
                             }
                             // A newly attached native AX tree can finish setting up after the
                             // first client disconnects. Refresh from a second connection once
@@ -359,7 +359,7 @@ final class MacTasks {
                                 }
                                 let refresh = MacCommandSession(userAccount: true)
                                 defer { refresh.close() }
-                                let updated = try await refresh.windowAction(args, backgroundPID: backgroundPID)
+                                let updated = try await refresh.windowAction(args, targetPID: pid, background: background)
                                 guard first.split(separator: "\n").prefix(2) == updated.split(separator: "\n").prefix(2)
                                 else { return finish(ticket, error: "stale_reference") }
                                 lastInspected = target
@@ -460,7 +460,8 @@ final class MacTasks {
         case .always: policy.rememberForeground(id)
         case .once, nil: break
         }
-        try await raise(target, id)
+        let reference = item.action == .macWindow && args.count > 2 && args[2].hasPrefix("win_") ? args[2] : ""
+        try await raise(target, id, reference: reference)
         guard valid(ticket, item), permitted(), !target.isTerminated, Self.isFront(target)
         else { throw ForegroundFailure.unavailable }
     }
@@ -493,14 +494,19 @@ final class MacTasks {
         NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
     }
 
-    /// macOS ignores an activation request from an app that isn't in front, which is the usual case when
-    /// the answer comes from another device. The helper sets the exact process in front through
-    /// Accessibility, which has no such rule. Launch Services is the second way.
-    private func raise(_ target: NSRunningApplication, _ id: String) async throws {
-        guard !Self.isFront(target) else { return }
+    /// An approval can arrive from another device while iolite is in the background.
+    /// A changed target ends this attempt before the application fallback.
+    private func raise(_ target: NSRunningApplication, _ id: String, reference: String) async throws {
+        guard !Self.isFront(target) || !reference.isEmpty else { return }
         let session = MacCommandSession(userAccount: true)
         defer { session.close() }
-        if (try? await session.bringForward(target.processIdentifier, id)) == true {
+        let raised: Bool
+        do { raised = try await session.bringForward(target.processIdentifier, id, window: reference) }
+        catch {
+            guard reference.isEmpty else { throw error }
+            raised = false
+        }
+        if raised || Self.isFront(target) {
             for _ in 0..<20 {
                 if Self.isFront(target) { return try await Task.sleep(for: .milliseconds(120)) }
                 try await Task.sleep(for: .milliseconds(50))

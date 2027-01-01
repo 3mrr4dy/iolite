@@ -284,6 +284,7 @@ enum MacWindowChecks {
         }
         expect(.stale, "wrong window") { try actBehind("click", app, "win_0000000000000000", "1,2") }
         print("PASS background press and editing without global input")
+        try input(fixture)
 
         fixture.on { $0.showSheet() }
         report = try inspect()
@@ -300,6 +301,133 @@ enum MacWindowChecks {
         print("PASS limits and no window")
         try sequences()
         try browser()
+    }
+
+    /// Keys and clicks with every system call replaced, so nothing is posted to this Mac.
+    static func input(_ fixture: Fixture) throws {
+        let app = AXUIElementCreateApplication(getpid())
+        guard let window = app.element(kAXFocusedWindowAttribute) ?? app.element(kAXMainWindowAttribute) else {
+            fail("no window for input")
+        }
+        guard let inspected = WindowInput(target, window) else { fail("missing inspected window") }
+        let approved = try MacWindowActions.checkedWindow(app, target: target, reference: inspected.reference)
+        check(CFEqual(approved, window), "the approved window stayed selected")
+        expect(.stale, "an approval cannot follow a different window or PID") {
+            let wrong = MacWindowActions.Target(pid: getpid() + 1)
+            _ = try MacWindowActions.checkedWindow(app, target: wrong, reference: inspected.reference)
+            return ""
+        }
+        expect(.stale, "an unrelated approval must not raise the document") {
+            _ = try MacWindowActions.checkedWindow(app, target: target, reference: "win_old")
+            return ""
+        }
+        var focused: AXUIElement?
+        var main: AXUIElement?
+        var field: AXUIElement?
+        var typed = ""
+        var keys = 0
+        var pointers: [CGEventType] = []
+        var afterEvent: () -> Void = {}
+        var system = WindowInput.System()
+        system.canPost = { true }
+        system.focusedWindow = { _ in focused }
+        system.mainWindow = { _ in main }
+        system.focusedElement = { _ in field }
+        system.elementAt = { _ in window }
+        system.postKey = { event, pid in
+            check(pid == getpid(), "a key for another process")
+            keys += 1
+            if event.type == .keyDown {
+                var units = [UniChar](repeating: 0, count: 32)
+                var count = 0
+                event.keyboardGetUnicodeString(maxStringLength: 32, actualStringLength: &count, unicodeString: &units)
+                typed += String(decoding: units.prefix(count), as: UTF16.self)
+            }
+            afterEvent()
+        }
+        system.postPointer = { pointers.append($0.type); afterEvent() }
+        func reset() {
+            (focused, main, field, typed, keys, pointers) = (window, window, nil, "", 0, [])
+            afterEvent = {}
+            front = true
+        }
+        func send(_ operation: String, _ value: String) throws -> String {
+            guard let input = WindowInput(target, window, system: system) else { fail("no input") }
+            let arguments = [operation, Self.app, input.reference, value]
+            check(WindowInput.valid(arguments), "invalid \(arguments)")
+            return try input.perform(arguments, privateRects: [])
+        }
+        let long = String(repeating: "a", count: 45)
+
+        reset()
+        _ = try send("type", long)
+        check(typed == long && keys == 6, "typed \(typed.count) in \(keys) events")
+        reset()
+        _ = try send("key", "right")
+        check(keys == 2, "a key sent \(keys) events")
+        reset()
+        _ = try send("double_click", "5,5")
+        check(pointers == [.leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp], "\(pointers)")
+        print("PASS whole keys, typing and clicks")
+
+        // Another element stands in for another window. Only the app's focused window gets keys.
+        for (operation, value) in [("key", "right"), ("type", "abc")] {
+            reset()
+            focused = nil
+            expect(.window, "\(operation) without a focused window") { try send(operation, value) }
+            reset()
+            focused = app
+            expect(.stale, "\(operation) with another window focused") { try send(operation, value) }
+            reset()
+            front = false
+            expect(.stale, "\(operation) behind another app") { try send(operation, value) }
+            check(keys == 0, "a refused \(operation) sent \(keys) events")
+        }
+        // A pointer is checked at the point it hits, so a main window is still enough for it.
+        reset()
+        focused = nil
+        _ = try send("click", "5,5")
+        check(pointers == [.leftMouseDown, .leftMouseUp], "a click in the main window: \(pointers)")
+        reset()
+        front = false
+        expect(.stale, "click behind another app") { try send("click", "5,5") }
+        check(pointers.isEmpty, "a refused click sent \(pointers)")
+        print("PASS keys only for the focused window")
+
+        // Once something was sent, no failure may say that nothing changed, and nothing is sent again.
+        guard let secure = privateField(in: window) else { fail("no private field") }
+        let losses: [(String, () -> Void)] = [
+            ("no focus", { focused = nil }), ("another window", { focused = app }), ("behind", { front = false }),
+            ("a private field", { field = secure }),
+        ]
+        for (name, lose) in losses {
+            reset()
+            afterEvent = { if keys == 2 { lose() } }
+            expect(.runFailed, "typing, then \(name)") { try send("type", long) }
+            check(keys == 2 && typed.count == 20, "typing, then \(name): \(keys) events")
+        }
+        for (name, lose) in losses[1...2] {
+            reset()
+            afterEvent = { if pointers.count == 2 { lose() } }
+            expect(.runFailed, "one of two clicks, then \(name)") { try send("double_click", "5,5") }
+            check(pointers == [.leftMouseDown, .leftMouseUp], "one of two clicks, then \(name): \(pointers)")
+        }
+        reset()
+        afterEvent = { front = false }
+        expect(.runFailed, "an interrupted drag") { try send("drag", "5,5,50,50") }
+        check(pointers == [.leftMouseDown, .leftMouseUp], "an interrupted drag: \(pointers)")
+        reset()
+        field = secure
+        expect(.denied, "typing in a private field") { try send("type", "abc") }
+        check(keys == 0, "typed in a private field")
+        front = true
+        print("PASS interrupted input is uncertain and isn't repeated")
+    }
+
+    private static func privateField(in window: AXUIElement) -> AXUIElement? {
+        (window.value(kAXChildrenAttribute) as? [AnyObject] ?? []).lazy
+            .filter { CFGetTypeID($0) == AXUIElementGetTypeID() }.map { unsafeDowncast($0, to: AXUIElement.self) }
+            .first { Node($0)?.secure == true }
     }
 
     struct Sequence: Decodable { let completed: Int, unchanged_steps: [Int], error: String?, inspection: String }

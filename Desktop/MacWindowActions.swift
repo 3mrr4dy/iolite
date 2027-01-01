@@ -57,37 +57,60 @@ enum MacWindowActions {
     /// Blocks while the app answers, so call it off the main thread. `shouldStop` ends a
     /// `press_sequence` before its next press.
     static func run(
-        _ arguments: [String], backgroundPID: pid_t = 0, shouldStop: @escaping () -> Bool = { false }
+        _ arguments: [String], targetPID: pid_t? = nil, background: Bool = false, shouldStop: @escaping () -> Bool = { false }
     ) throws -> String {
         guard valid(arguments) else { throw Failure.invalid }
         guard MacWindowPolicy.permits(arguments) else { throw Failure.denied }
         guard AXIsProcessTrusted() else { throw Failure.permission }
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 2)
         // Ask each process itself: NSWorkspace's idea of the front app needs a running main loop.
+        guard !background || targetPID != nil else { throw Failure.invalid }
         let targets = NSRunningApplication.runningApplications(withBundleIdentifier: arguments[1])
-            .filter { !$0.isTerminated && (backgroundPID == 0 || $0.processIdentifier == backgroundPID) }
-            .map { Target(pid: $0.processIdentifier, background: backgroundPID != 0) }
+            .filter { !$0.isTerminated && (targetPID == nil || $0.processIdentifier == targetPID) }
+            .map { Target(pid: $0.processIdentifier, background: background) }
             .filter { $0.eligible }
         guard targets.count == 1 else { throw Failure.window }
         return try perform(arguments, on: targets[0], shouldStop: shouldStop)
     }
 
-    /// Put one running process in front. It sends no input. Accessibility works whichever app is in
-    /// front now, unlike `NSRunningApplication.activate`.
-    static func bringForward(_ pid: pid_t, bundle: String) -> Bool {
-        guard bundle != ownApp, AXIsProcessTrusted(), let running = NSRunningApplication(processIdentifier: pid),
+    /// Resolve the same window the owner was asked about. A change of window
+    /// while the card was open must not activate a different document.
+    static func checkedWindow(_ app: AXUIElement, target: Target, reference: String) throws -> AXUIElement {
+        guard let window = MacWindowTree.frontWindow(app),
+            WindowInput(target, window)?.reference == reference
+        else { throw Failure.stale }
+        return window
+    }
+
+    /// Bring forward only the running target. No input is posted here.
+    static func bringForward(_ pid: pid_t, bundle: String, window: String) throws -> Bool {
+        guard bundle != ownApp, let running = NSRunningApplication(processIdentifier: pid),
             !running.isTerminated, running.bundleIdentifier == bundle
-        else { return false }
+        else { throw Failure.window }
+        guard AXIsProcessTrusted() else {
+            if !window.isEmpty { throw Failure.permission }
+            return false
+        }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 2)
+        let target = Target(pid: pid)
+        let approved = window.isEmpty ? nil : try checkedWindow(app, target: target, reference: window)
         if app.value(kAXHiddenAttribute) as? Bool == true {
             AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
         }
-        guard AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
-        else { return false }
-        for _ in 0..<20 {
-            if app.value(kAXFrontmostAttribute) as? Bool == true { return true }
-            usleep(50_000)
+        if target.isFront() { return true }
+        // Some apps accept AXFrontmost without actually raising a window.
+        // Give activation a chance to settle before raising the inspected one.
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        for step in 0..<15 {
+            if target.isFront() { return true }
+            if step == 5, let approved {
+                let current = try checkedWindow(app, target: target, reference: window)
+                guard CFEqual(current, approved), !running.isTerminated else { throw Failure.stale }
+                AXUIElementPerformAction(approved, kAXRaiseAction as CFString)
+                AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+            }
+            usleep(40_000)
         }
         return false
     }

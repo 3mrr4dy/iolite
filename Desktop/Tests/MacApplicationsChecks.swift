@@ -16,7 +16,11 @@
             }
             Task { @MainActor in
                 do {
-                    try await checks(CommandLine.arguments[2], outside: CommandLine.arguments[3])
+                    if CommandLine.arguments.last == "--running" {
+                        try await existing(CommandLine.arguments[3])
+                    } else {
+                        try await checks(CommandLine.arguments[2], outside: CommandLine.arguments[3])
+                    }
                     exit(0)
                 } catch {
                     print("FAILED", error)
@@ -95,6 +99,25 @@
                 }
             }
             precondition(instances(fixture).count == 1, "a second copy opened")
+        }
+
+        @MainActor static func existing(_ identifier: String) async throws {
+            for _ in 0..<60 {
+                if let target = instances(identifier).first, target.isFinishedLaunching, target.activationPolicy == .regular {
+                    precondition(!target.isActive, "fixture must start behind another application")
+                    try await expect("\(identifier) is in front.", ["activate", identifier])
+                    precondition(target.isActive && !target.isTerminated && instances(identifier) == [target])
+                    print("PASS foreground reuses the same running application outside Applications")
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            failMissingFixture()
+        }
+
+        static func failMissingFixture() -> Never {
+            print("FAILED the second fixture did not start")
+            exit(1)
         }
 
         @MainActor static func instances(_ identifier: String) -> [NSRunningApplication] {

@@ -146,12 +146,12 @@ private final class Runner: NSObject, MacCommandService, @unchecked Sendable {
         #endif
     }
 
-    func windowAction(_ args: [String], backgroundPID: Int32, reply: @escaping (String?, String?) -> Void) {
+    func windowAction(_ args: [String], targetPID: Int32, background: Bool, reply: @escaping (String?, String?) -> Void) {
         #if USER_ACCOUNT
         guard begin() else { return reply(nil, "policy_denied") }
         Thread.detachNewThread {
             do {
-                let report = try MacWindowActions.run(args, backgroundPID: backgroundPID, shouldStop: {
+                let report = try MacWindowActions.run(args, targetPID: targetPID, background: background, shouldStop: {
                     self.lock.withLock { self.stopping || self.abandoned }
                 })
                 reply(report, nil)
@@ -163,12 +163,15 @@ private final class Runner: NSObject, MacCommandService, @unchecked Sendable {
         #endif
     }
 
-    func bringForward(_ pid: Int32, bundle: String, reply: @escaping (Bool) -> Void) {
+    func bringForward(_ pid: Int32, bundle: String, window: String, reply: @escaping (Bool, String?) -> Void) {
         #if USER_ACCOUNT
-        guard begin() else { return reply(false) }
-        Thread.detachNewThread { reply(MacWindowActions.bringForward(pid, bundle: bundle)) }
+        guard begin() else { return reply(false, "policy_denied") }
+        Thread.detachNewThread {
+            do { reply(try MacWindowActions.bringForward(pid, bundle: bundle, window: window), nil) }
+            catch { reply(false, (error as? MacWindowActions.Failure)?.rawValue ?? "window_unavailable") }
+        }
         #else
-        reply(false)
+        reply(false, "policy_denied")
         #endif
     }
 

@@ -115,7 +115,7 @@ struct MacWindowTree {
     }
 
     /// A sheet blocks the window under it, so only the sheet counts.
-    private static func frontWindow(_ app: AXUIElement) -> AXUIElement? {
+    static func frontWindow(_ app: AXUIElement) -> AXUIElement? {
         guard
             var window = app.element(kAXFocusedWindowAttribute) ?? app.element(kAXMainWindowAttribute),
             window.value(kAXMinimizedAttribute) as? Bool != true

@@ -14,13 +14,37 @@ struct WindowInput {
     let element: AXUIElement
     let bounds: CGRect
     let reference: String
+    private let system: System
 
-    init?(_ target: MacWindowActions.Target, _ element: AXUIElement) {
+    /// What reaches macOS outside the window's own tree. The tests replace it, so they post nothing.
+    struct System {
+        var canPost: () -> Bool = { CGPreflightPostEventAccess() }
+        var focusedWindow: (pid_t) -> AXUIElement? = {
+            AXUIElementCreateApplication($0).element(kAXFocusedWindowAttribute)
+        }
+        var mainWindow: (pid_t) -> AXUIElement? = {
+            AXUIElementCreateApplication($0).element(kAXMainWindowAttribute)
+        }
+        var focusedElement: (pid_t) -> AXUIElement? = {
+            AXUIElementCreateApplication($0).element(kAXFocusedUIElementAttribute)
+        }
+        var elementAt: (CGPoint) -> AXUIElement? = { point in
+            var hit: AXUIElement?
+            let found = AXUIElementCopyElementAtPosition(
+                AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
+            return found == .success ? hit : nil
+        }
+        var postKey: (CGEvent, pid_t) -> Void = { $0.postToPid($1) }
+        var postPointer: (CGEvent) -> Void = { $0.post(tap: .cghidEventTap) }
+    }
+
+    init?(_ target: MacWindowActions.Target, _ element: AXUIElement, system: System = System()) {
         guard let frame = Self.frame(element), !frame.isEmpty, frame.width < 32768, frame.height < 32768 else {
             return nil
         }
         self.target = target
         self.element = element
+        self.system = system
         bounds = frame
         let title = element.value(kAXTitleAttribute) as? String ?? ""
         let key = "\(target.pid)/\(frame)/\(title)"
@@ -100,10 +124,16 @@ struct WindowInput {
 
     func verify() throws {
         guard target.eligible,
-            let front = AXUIElementCreateApplication(target.pid).element(kAXFocusedWindowAttribute)
-                ?? AXUIElementCreateApplication(target.pid).element(kAXMainWindowAttribute),
+            let front = system.focusedWindow(target.pid) ?? system.mainWindow(target.pid),
             CFEqual(front, element), Self.frame(front) == bounds
         else { throw Failure.stale }
+    }
+
+    /// Keys go to the app's focused window, which its main window need not be. Without that focus the
+    /// app drops them or gives them to another of its windows.
+    private func verifyKeyboard() throws {
+        try verify()
+        guard let focused = system.focusedWindow(target.pid), CFEqual(focused, element) else { throw Failure.window }
     }
 
     func perform(_ args: [String], privateRects: [CGRect]) throws -> String {
@@ -117,9 +147,10 @@ struct WindowInput {
         }
         // Never post global keyboard or pointer events during background work.
         guard !target.background else { throw Failure.foreground }
-        guard CGPreflightPostEventAccess() else { throw Failure.permission }
+        guard system.canPost() else { throw Failure.permission }
         let value = args[3]
         let source = CGEventSource(stateID: .privateState)
+        var posted = false
         func point(_ x: Int, _ y: Int) throws -> CGPoint {
             let p = CGPoint(x: bounds.minX + CGFloat(x), y: bounds.minY + CGFloat(y))
             guard bounds.contains(p) else { throw Failure.invalid }
@@ -134,15 +165,12 @@ struct WindowInput {
                     mouseButton: button)
             else { throw Failure.runFailed }
             event.setIntegerValueField(.mouseEventClickState, value: count)
-            event.post(tap: .cghidEventTap)
+            posted = true
+            system.postPointer(event)
         }
         func hitTest(_ at: CGPoint) throws {
-            var hit: AXUIElement?
             var pid: pid_t = 0
-            guard target.isFront(),
-                AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(at.x), Float(at.y), &hit)
-                    == .success,
-                let hit, AXUIElementGetPid(hit, &pid) == .success,
+            guard target.isFront(), let hit = system.elementAt(at), AXUIElementGetPid(hit, &pid) == .success,
                 pid == target.pid || MacWindowPolicy.allowsContent(from: pid)
                     || (pid == target.browserPID && hit.element(kAXWindowAttribute).map { CFEqual($0, element) } == true)
             else { throw Failure.window }
@@ -153,8 +181,8 @@ struct WindowInput {
             }
         }
         func stroke(_ code: CGKeyCode, flags: CGEventFlags, units: [UniChar] = []) throws {
-            try verify()
-            let focused = AXUIElementCreateApplication(target.pid).element(kAXFocusedUIElementAttribute)
+            try verifyKeyboard()
+            let focused = system.focusedElement(target.pid)
             if let focused, let node = Node(focused) {
                 guard !node.secure, !node.names.contains(where: { MacWindowPolicy.isPrivate($0, field: true) }),
                     !privateRects.contains(where: { Self.frame(focused)?.intersects($0) == true })
@@ -166,58 +194,65 @@ struct WindowInput {
             for event in [down, up] {
                 event.flags = flags
                 if !units.isEmpty { event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units) }
-                event.postToPid(target.pid)
+                posted = true
+                system.postKey(event, target.pid)
             }
         }
-        if op == "key", let (code, flags) = Self.chord(value) {
-            try stroke(code, flags: flags)
-        } else if op == "type" {
-            var chunk: [UniChar] = []
-            for scalar in value.unicodeScalars {
-                if chunk.count + scalar.utf16.count > 20 {
-                    try stroke(0, flags: [], units: chunk)
-                    usleep(12000)
-                    chunk.removeAll(keepingCapacity: true)
+        do {
+            if op == "key", let (code, flags) = Self.chord(value) {
+                try stroke(code, flags: flags)
+            } else if op == "type" {
+                var chunk: [UniChar] = []
+                for scalar in value.unicodeScalars {
+                    if chunk.count + scalar.utf16.count > 20 {
+                        try stroke(0, flags: [], units: chunk)
+                        usleep(12000)
+                        chunk.removeAll(keepingCapacity: true)
+                    }
+                    chunk.append(contentsOf: scalar.utf16)
                 }
-                chunk.append(contentsOf: scalar.utf16)
+                if !chunk.isEmpty { try stroke(0, flags: [], units: chunk) }
+            } else {
+                guard let n = Self.numbers(value) else { throw Failure.invalid }
+                let start = try point(n[0], n[1])
+                try hitTest(start)
+                switch op {
+                case "scroll":
+                    guard
+                        let event = CGEvent(
+                            scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
+                            wheel1: Int32(-n[3]), wheel2: Int32(-n[2]), wheel3: 0)
+                    else { throw Failure.runFailed }
+                    event.location = start
+                    posted = true
+                    system.postPointer(event)
+                case "move": try mouse(.mouseMoved, start)
+                case "drag":
+                    let end = try point(n[2], n[3])
+                    try hitTest(end)
+                    try mouse(.leftMouseDown, start)
+                    var current = start
+                    defer { try? mouse(.leftMouseUp, current) }
+                    for i in 1...24 {
+                        usleep(12000)
+                        guard target.isFront() else { throw Failure.runFailed }
+                        let f = CGFloat(i) / 24
+                        current = CGPoint(x: start.x + (end.x - start.x) * f, y: start.y + (end.y - start.y) * f)
+                        try mouse(.leftMouseDragged, current)
+                    }
+                default:
+                    let right = op == "right_click"
+                    for count in 1...(op == "double_click" ? 2 : 1) {
+                        if count == 2 { usleep(60000); try verify(); try hitTest(start) }
+                        try mouse(right ? .rightMouseDown : .leftMouseDown, start, Int64(count))
+                        usleep(18000)
+                        try mouse(right ? .rightMouseUp : .leftMouseUp, start, Int64(count))
+                    }
+                }
             }
-            if !chunk.isEmpty { try stroke(0, flags: [], units: chunk) }
-        } else {
-            guard let n = Self.numbers(value) else { throw Failure.invalid }
-            let start = try point(n[0], n[1])
-            try hitTest(start)
-            switch op {
-            case "scroll":
-                guard
-                    let event = CGEvent(
-                        scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
-                        wheel1: Int32(-n[3]), wheel2: Int32(-n[2]), wheel3: 0)
-                else { throw Failure.runFailed }
-                event.location = start
-                event.post(tap: .cghidEventTap)
-            case "move": try mouse(.mouseMoved, start)
-            case "drag":
-                let end = try point(n[2], n[3])
-                try hitTest(end)
-                try mouse(.leftMouseDown, start)
-                var current = start
-                defer { try? mouse(.leftMouseUp, current) }
-                for i in 1...24 {
-                    usleep(12000)
-                    guard target.isFront() else { throw Failure.runFailed }
-                    let f = CGFloat(i) / 24
-                    current = CGPoint(x: start.x + (end.x - start.x) * f, y: start.y + (end.y - start.y) * f)
-                    try mouse(.leftMouseDragged, current)
-                }
-            default:
-                let right = op == "right_click"
-                for count in 1...(op == "double_click" ? 2 : 1) {
-                    if count == 2 { usleep(60000); try verify(); try hitTest(start) }
-                    try mouse(right ? .rightMouseDown : .leftMouseDown, start, Int64(count))
-                    usleep(18000)
-                    try mouse(right ? .rightMouseUp : .leftMouseUp, start, Int64(count))
-                }
-            }
+        } catch {
+            // The other failures promise that nothing was changed. After the first event that isn't so.
+            throw posted ? Failure.runFailed : error
         }
         return "Sent \(op) to \(args[1]). Inspect again to verify the result."
     }

@@ -82,8 +82,10 @@ enum MacApplications {
         guard valid(arguments), let operation = Operation(rawValue: arguments[0]) else { throw Failure.invalid }
         try Task.checkCancellation()
         let identifier = arguments[1]
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
-            .first { !$0.isTerminated && ($0.activationPolicy == .regular || $0.bundleURL.map(allowed) == true) }
+        let candidates = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            .filter { !$0.isTerminated && ($0.activationPolicy == .regular || $0.bundleURL.map(allowed) == true) }
+        if !background, operation != .status, candidates.count > 1 { throw Failure.notFrontmost }
+        let running = candidates.first
         if background, operation != .status {
             if running == nil {
                 guard operation == .open else { throw Failure.notRunning }
@@ -137,23 +139,33 @@ enum MacApplications {
         return folders
     }()
 
+    /// Activation uses the exact running process. Do not use an installed copy
+    /// with the same identifier, or search for an application outside Applications.
+    private static func activationURL(_ app: NSRunningApplication, _ identifier: String) -> URL? {
+        guard !app.isTerminated, app.bundleIdentifier == identifier,
+            let url = app.bundleURL, url.isFileURL, url.pathExtension == "app"
+        else { return nil }
+        if allowed(url) { return url }
+        guard app.activationPolicy == .regular, app.isFinishedLaunching,
+            let executable = app.executableURL, executable.isFileURL,
+            executable.deletingLastPathComponent().standardizedFileURL.path
+                == url.appendingPathComponent("Contents/MacOS").standardizedFileURL.path,
+            !url.standardizedFileURL.path.contains(".app/")
+        else { return nil }
+        return url
+    }
+
     static func bringForward(_ app: NSRunningApplication, _ identifier: String) async throws -> String {
         try Task.checkCancellation()
         guard !app.isTerminated, app.bundleIdentifier == identifier else { throw Failure.notRunning }
         if app.isActive { return "\(identifier) is in front." }
-        // A nonactivating permission card does not give iolite the foreground.
-        // Yielding it in that state silently fails. Ask Launch Services to open
-        // the already running bundle, and verify the exact original PID.
+        // An inline card (including on another device) doesn't make iolite
+        // active. Yielding from the background cannot transfer that focus.
         let shim = app.executableURL?.lastPathComponent == "app_mode_loader"
-        if let url = app.bundleURL, allowed(url), shim || !NSApp.isActive {
-            try await launch(url, identifier, expectedPID: app.processIdentifier)
+        if shim || !NSApp.isActive {
+            guard let url = activationURL(app, identifier) else { throw Failure.notFrontmost }
+            try await launch(url, identifier, existing: app)
         } else {
-            if !NSApp.isActive {
-                NSApp.activate()
-                for _ in 0..<10 where !NSApp.isActive {
-                    try await Task.sleep(for: .milliseconds(40))
-                }
-            }
             try Task.checkCancellation()
             guard !app.isTerminated else { throw Failure.notRunning }
             NSApp.yieldActivation(to: app)
@@ -167,15 +179,27 @@ enum MacApplications {
         throw Failure.notFrontmost
     }
 
-    private static func launch(_ url: URL, _ identifier: String, activate: Bool = true, expectedPID: pid_t? = nil) async throws {
+    private static func launch(
+        _ url: URL, _ identifier: String, activate: Bool = true, existing: NSRunningApplication? = nil
+    ) async throws {
         let options = NSWorkspace.OpenConfiguration()
         options.addsToRecentItems = false
         options.activates = activate
         // macOS may hold the launch behind its own warning, so stop waiting after a while.
         // Neither the limit nor a cancelled request can take back a launch.
         let reply = Reply()
+        if let existing {
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+                .filter { !$0.isTerminated }
+            guard running.count == 1, running.first == existing, activationURL(existing, identifier) == url
+            else { throw Failure.notRunning }
+            options.createsNewApplicationInstance = false
+            options.allowsRunningApplicationSubstitution = false
+            options.promptsUserIfNeeded = false
+        }
+        try Task.checkCancellation()
         NSWorkspace.shared.openApplication(at: url, configuration: options) { app, _ in
-            let opened = app?.bundleIdentifier == identifier && (expectedPID == nil || app?.processIdentifier == expectedPID)
+            let opened = app?.bundleIdentifier == identifier && (existing == nil || app == existing)
             Task { @MainActor in reply.opened = opened }
         }
         for _ in 0..<150 {

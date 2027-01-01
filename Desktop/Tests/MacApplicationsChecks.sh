@@ -26,7 +26,7 @@ let log = "$logs/" + Bundle.main.bundleIdentifier!
 let lines = ["started"] + CommandLine.arguments.dropFirst()
 try! lines.joined(separator: "\\n").write(toFile: log, atomically: true, encoding: .utf8)
 let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
+app.setActivationPolicy(Bundle.main.bundleIdentifier!.hasSuffix(".outside") ? .regular : .accessory)
 DispatchQueue.main.asyncAfter(deadline: .now() + 60) { exit(0) }
 app.run()
 SWIFT
@@ -71,3 +71,5 @@ codesign --force --sign - --options runtime --entitlements "$scratch/checks.plis
 [ -s "$logs/$fixture" ] || { echo "FAILED the app did not start"; exit 1; }
 [ ! -e "$logs/$fixture.outside" ] || { echo "FAILED an app outside the allowed folder started"; exit 1; }
 echo "PASS the app started without arguments, and nothing else started"
+open -g "$outside"
+"$checks/Contents/MacOS/Main" "$scratch/Allowed" "$fixture" "$fixture.outside" --running

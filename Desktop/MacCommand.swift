@@ -158,8 +158,8 @@ struct MacCommandResult {
         reply: @escaping (Data?, Data?, Int, Int, Int, Double) -> Void)
     func file(_ action: String, arguments: [String], directory: String, reply: @escaping (String?, String?) -> Void)
     func resolveApplication(_ name: String, reply: @escaping (String?) -> Void)
-    func windowAction(_ args: [String], backgroundPID: Int32, reply: @escaping (String?, String?) -> Void)
-    func bringForward(_ pid: Int32, bundle: String, reply: @escaping (Bool) -> Void)
+    func windowAction(_ args: [String], targetPID: Int32, background: Bool, reply: @escaping (String?, String?) -> Void)
+    func bringForward(_ pid: Int32, bundle: String, window: String, reply: @escaping (Bool, String?) -> Void)
     func accessibility(_ prompt: Bool, reply: @escaping (Bool) -> Void)
     func stop()
 }
@@ -234,10 +234,10 @@ final class MacCommandSession: @unchecked Sendable {
         }
     }
 
-    func windowAction(_ args: [String], backgroundPID: pid_t = 0) async throws -> String {
+    func windowAction(_ args: [String], targetPID: pid_t, background: Bool = false) async throws -> String {
         guard userAccount else { throw Failure.unavailable }
         return try await call { service, reply in
-            service.windowAction(args, backgroundPID: backgroundPID) { result, error in
+            service.windowAction(args, targetPID: targetPID, background: background) { result, error in
                 if let result { reply(.success(result)) }
                 else { reply(.failure(Failure.window(error ?? "run_failed"))) }
             }
@@ -245,10 +245,13 @@ final class MacCommandSession: @unchecked Sendable {
     }
 
     /// Whether that exact process is now in front. The caller checks the person's permission first.
-    func bringForward(_ pid: pid_t, _ bundle: String) async throws -> Bool {
+    func bringForward(_ pid: pid_t, _ bundle: String, window: String) async throws -> Bool {
         guard userAccount else { throw Failure.unavailable }
         return try await call { service, reply in
-            service.bringForward(pid, bundle: bundle) { reply(.success($0)) }
+            service.bringForward(pid, bundle: bundle, window: window) { raised, failure in
+                if let failure { reply(.failure(Failure.window(failure))) }
+                else { reply(.success(raised)) }
+            }
         }
     }
 
