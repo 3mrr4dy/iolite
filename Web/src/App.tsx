@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { desktop, desktopAction, desktopDemo, watchDesktopConnection } from '@/desktop'
 import { ApiFailure } from '@/api'
 import { IoStone } from '@/components/avatar/IoStone'
@@ -15,7 +15,9 @@ import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesS
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
+import { gatewayName, SignOutDialog } from '@/features/sidebar/GatewayStatusButton'
 import { AppModel } from '@/model/AppModel'
+import { finishSignOut } from '@/model/browserSession'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
@@ -48,7 +50,7 @@ export function App() {
     // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
     const source = desktopDemo
       ? Promise.resolve({ demo: true, gateways: [], allowedGateways: [], build: { build: 0, commit: 'demo', version: 'demo' } })
-      : loadAppInfo()
+      : finishSignOut().then(() => loadAppInfo())
     // Only the demo needs its made-up gateways' code.
     const opening = source.then(async (info) => ({ info, demo: info.demo ? await import('@/demo') : null }))
     opening.then(
@@ -139,11 +141,63 @@ export function App() {
   )
 }
 
+function PlainScreen({ state, text, children }: { state: 'ready' | 'disconnected'; text: string; children: ReactNode }) {
+  return (
+    <main className="flex h-full flex-col items-center justify-center gap-5 bg-pane px-6 text-secondary-ink">
+      <IoStone className="size-14" state={state} />
+      <p role="status" className="max-w-sm text-center leading-relaxed">
+        {text}
+      </p>
+      <div className="flex flex-wrap justify-center gap-2">{children}</div>
+    </main>
+  )
+}
+
+/** Instead of the connect screen where the server's gateways can't be changed: it can only wait for a sign-in made where iolite runs. */
+function SignedOutGateways({ app }: { app: AppModel }) {
+  const [signingOut, setSigningOut] = useState(false)
+  const other = app.signedIn.find((gateway) => gateway.id !== app.connect?.gatewayId)
+  const ended = app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId)
+  const which = ended ? gatewayName(ended) : 'Hermes'
+  return (
+    <PlainScreen state="disconnected" text={`The iolite server is signed out of ${which}. Sign in to it again on the computer where iolite runs, then try again here.`}>
+      <Button onClick={() => window.location.reload()}>Try Again</Button>
+      {other && (
+        <Button variant="secondary" onClick={() => app.switchTo(other.id)}>
+          Switch to {gatewayName(other)}
+        </Button>
+      )}
+      <Button variant="secondary" onClick={() => setSigningOut(true)}>
+        Sign Out…
+      </Button>
+      <SignOutDialog app={app} gatewayId="" name="" open={signingOut} onOpenChange={setSigningOut} />
+    </PlainScreen>
+  )
+}
+
 /** Sign-in while the app asks for it (nothing signed in, Add Gateway, a sign-in that ended), the app otherwise. */
-function Screen({ app }: { app: AppModel }) {
+export function Screen({ app }: { app: AppModel }) {
   useModel(app)
   const setups = useModel(gatewaySetups(app))
   const reload = () => void app.reload()
+  if (app.signingOut === 'done') {
+    return (
+      <div role="status" className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center text-secondary-ink">
+        <IoStone className="size-14" state="ready" />
+        Signing out…
+      </div>
+    )
+  }
+  if (app.signingOut === 'unsure') {
+    return (
+      <PlainScreen state="disconnected" text="Couldn’t confirm that you’re signed out here. Your chats stay hidden until the server answers, and nothing has been deleted.">
+        <Button disabled={app.askingAgain} onClick={() => void app.signOut()}>
+          {app.askingAgain ? 'Trying…' : 'Try Again'}
+        </Button>
+      </PlainScreen>
+    )
+  }
+  if (app.showsConnect && app.gatewaysFixed) return <SignedOutGateways app={app} />
   const info = { ...app.info, gateways: app.gateways }
   // The Welcome when this server keeps no gateway, and in the demo with `?demo-welcome`.
   const welcomes = app.isDemo ? new URLSearchParams(window.location.search).has('demo-welcome') : app.showsConnect && app.gateways.length === 0 && app.returnGatewayId === null

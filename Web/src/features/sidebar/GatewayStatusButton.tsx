@@ -57,7 +57,12 @@ export function NewsDot() {
 }
 
 /** What signing out does, under the button and in its confirmation. On the web it's the whole deployment's. */
-export const signOutNote = 'Signing out removes this gateway’s sign-in from the iolite server, for every browser that uses it, and its cached chats and drafts from this browser.'
+const signOutNote = 'Signing out removes this gateway’s sign-in from the iolite server, for every browser that uses it, and its cached chats and drafts from this browser.'
+/** The same where only this browser signs out (`BrowserSession`). The public address takes only a code from another device. */
+const signOutBrowserNote =
+  'Signing out ends the session only in this browser or app. The chats, drafts and files waiting to send that it kept are deleted. Your other devices stay signed in.'
+export const signOutNoteFor = (app: AppModel) =>
+  app.signsOutBrowser ? `${signOutBrowserNote} ${app.gatewaysFixed ? 'To come back, you need a new code from one of them.' : 'To come back, sign in with Hermes again.'}` : signOutNote
 
 /** The gateway's initial on a disc, with its state on the edge. */
 function GatewayDisc({ name, state, size }: { name: string; state: LinkState; size: number }) {
@@ -165,10 +170,12 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
           {railWatch && <RailActions gateway={gateway} watch={railWatch} worthDoing={worthDoing} />}
           <GatewayChoices app={app} onPick={(id) => navigation.openGateway(id)} />
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setRenaming(true)}>
-            <Pencil aria-hidden="true" />
-            Rename Gateway…
-          </DropdownMenuItem>
+          {!app.gatewaysFixed && (
+            <DropdownMenuItem onSelect={() => setRenaming(true)}>
+              <Pencil aria-hidden="true" />
+              Rename Gateway…
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem variant="destructive" onSelect={() => setSigningOut(true)}>
             <LogOut aria-hidden="true" />
             Sign Out…
@@ -217,7 +224,7 @@ function RailActions({ gateway, watch, worthDoing }: { gateway: GatewayModel; wa
   )
 }
 
-/** Each gateway, a check on the one in use: choosing another switches to it. Then Add Gateway, until there are as many as the app takes. */
+/** Each gateway, a check on the one in use: choosing another switches to it. Then Add Gateway, until there are as many as the app takes; none where they can't be changed (`gatewaysFixed`). */
 export function GatewayChoices({ app, onPick }: { app: AppModel; onPick: (gatewayId: string) => void }) {
   const activeId = app.active?.id
   return (
@@ -233,18 +240,20 @@ export function GatewayChoices({ app, onPick }: { app: AppModel; onPick: (gatewa
           <span className="flex min-w-0 flex-col">
             <span dir={textDirection(gatewayName(summary))} className="truncate">{gatewayName(summary)}</span>
             {!summary.signedIn ? (
-              <span className="text-[12px] text-secondary-ink">Signed out. Choose it to sign in again.</span>
+              <span className="text-[12px] text-secondary-ink">{app.gatewaysFixed ? 'Signed out' : 'Signed out. Choose it to sign in again.'}</span>
             ) : app.gatewaysWithNews.has(summary.id) ? (
               <span className="text-[12px] text-secondary-ink">New notifications</span>
             ) : null}
           </span>
         </DropdownMenuItem>
       ))}
-      <DropdownMenuItem disabled={!app.canAddGateway} onSelect={() => app.addGateway()}>
-        <Plus aria-hidden="true" />
-        Add Gateway…
-      </DropdownMenuItem>
-      {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && (
+      {!app.gatewaysFixed && (
+        <DropdownMenuItem disabled={!app.canAddGateway} onSelect={() => app.addGateway()}>
+          <Plus aria-hidden="true" />
+          Add Gateway…
+        </DropdownMenuItem>
+      )}
+      {app.isFull && (
         <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">iolite connects to two gateways at most.</DropdownMenuLabel>
       )}
       {app.isDemo && <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">The demo’s gateways are made up.</DropdownMenuLabel>}
@@ -294,17 +303,28 @@ export function RenameGatewayDialog({ app, gatewayId, open, onOpenChange }: { ap
 
 /** Asks before signing out: it can't be undone, and the chats come back only from the gateway. */
 export function SignOutDialog({ app, gatewayId, name, open, onOpenChange }: { app: AppModel; gatewayId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const asking = useModel(app).signingOut !== null
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="bg-floating shadow-float">
         <AlertDialogHeader>
-          <AlertDialogTitle>Sign out of {name}?</AlertDialogTitle>
-          <AlertDialogDescription>{signOutNote}</AlertDialogDescription>
+          <AlertDialogTitle>{app.signsOutBrowser ? 'Sign out of iolite here?' : `Sign out of ${name}?`}</AlertDialogTitle>
+          <AlertDialogDescription>{signOutNoteFor(app)}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={() => void app.signOut(gatewayId)}>
-            Sign Out
+          <AlertDialogCancel disabled={asking}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            className="bg-danger-fill text-on-color hover:bg-danger-fill/90"
+            disabled={asking}
+            onClick={(event) => {
+              const leaving = app.signOut(gatewayId)
+              if (!app.signsOutBrowser) return
+              // The server answers first. If it can't, this closes and the page says so.
+              event.preventDefault()
+              void leaving.then(() => onOpenChange(false))
+            }}
+          >
+            {asking ? 'Signing Out…' : 'Sign Out'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

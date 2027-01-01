@@ -9,7 +9,8 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" sizes="any" href="/favicon.svg?v=io2" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=io2" />
-    <link rel="manifest" href="/manifest.webmanifest?v=io2" />
+    <!-- Browsers fetch a manifest without cookies unless told to, and a sign-in in front of the server refuses that. -->
+    <link rel="manifest" href="/manifest.webmanifest?v=io2" crossorigin="use-credentials" />
     <title>iolite</title>
   </head>
   <body>

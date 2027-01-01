@@ -415,7 +415,9 @@ and is reachable only there, over `https`. It can also reach a gateway on your t
    that address and paste it into iolite within two minutes.
 
 The sign-in stays on the server, shared by every browser you open the page in, and renews itself.
-You can add a second gateway in Settings, as on the Mac.
+In a standalone installation you can add another gateway in Settings. In a managed deployment
+with a pinned public origin, the operator configures the shared gateway. The signed-in browser
+uses that gateway without changing its credentials.
 
 ## Notifications
 
@@ -542,7 +544,9 @@ link previews.
 
 Each browser keeps its own appearance, drafts, notification choices, pinned messages, snoozed chats
 and an offline copy of your chats, so you can read them while the gateway is away. Signing out of a
-gateway removes them. A Bot's pause and each chat's notifications are kept on your gateway, so every
+gateway removes them. On the managed public host, **Sign Out** ends only the current browser
+session, including its other tabs. Other devices keep their sessions. Wait for the sign-in page
+before leaving a shared computer. A Bot's pause and each chat's notifications stay on your gateway, so every
 device sees them.
 
 ## Build it yourself

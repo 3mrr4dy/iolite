@@ -48,10 +48,22 @@ interface WorkerAPI {
   openChat(data: unknown): Promise<void>
   resubscribe(event: Record<string, unknown>): Promise<void>
   keepFiles(files: unknown): Promise<void>
-  onFetch(event: { request: { method: string; url: string; mode: string }; respondWith(response: unknown): void }): void
+  onFetch(event: { request: { method: string; url: string; mode: string }; respondWith(response: unknown): void; waitUntil(work: Promise<unknown>): void }): void
 }
 
-function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows = [] as FakeWindow[], state = { badge: 0, names: { gw: 'Work' } } } = {}) {
+/** What a same-origin fetch gives; a made Response says `default`, and so does its clone. */
+function basic(body: BodyInit, { redirected = false, ...init }: ResponseInit & { redirected?: boolean } = {}): Response {
+  const mark = (response: Response): Response => {
+    const clone = response.clone.bind(response)
+    return Object.defineProperties(response, { type: { value: 'basic' }, redirected: { value: redirected }, clone: { value: () => mark(clone()) } })
+  }
+  return mark(new Response(body, init))
+}
+
+const shell = '<!doctype html><div id="root"></div>'
+const html = { 'content-type': 'text/html; charset=utf-8' }
+
+function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows = [] as FakeWindow[], state = { badge: 0, names: { gw: 'Work' } }, answer = undefined as ((url: string) => Response | Promise<Response> | undefined) | undefined, put = undefined as ((key: string) => Promise<void>) | undefined, open = undefined as (() => Promise<void>) | undefined } = {}) {
   const shown: Array<{ title: string; options: Record<string, unknown>; closed?: boolean }> = []
   const opened: string[] = []
   const badges: number[] = []
@@ -60,11 +72,15 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
   const stores = new Map<string, Map<string, Response>>()
   const caches = {
     open: async (name: string) => {
+      await open?.()
       const store = stores.get(name) ?? new Map<string, Response>()
       stores.set(name, store)
       return {
         match: async (key: string) => store.get(key)?.clone(),
-        put: async (key: string, response: Response) => void store.set(key, response),
+        put: async (key: string, response: Response) => {
+          if (name === 'usualbot-app-v1') await put?.(key)
+          store.set(key, response)
+        },
         delete: async (key: string) => store.delete(key),
         keys: async () => [...store.keys()]
       }
@@ -74,11 +90,12 @@ function worker({ scope = 'https://bot.example.com/push/gw/device-1/', windows =
   const fetch = async (target: string | { url: string }, init?: RequestInit) => {
     const url = typeof target === 'string' ? target : target.url
     fetched.push({ url, init })
+    const given = await answer?.(url)
+    if (given) return given
     if (url.endsWith('/web-push')) return new Response(JSON.stringify({ key: 'BAEC' }))
-    if (url === '/') return Object.defineProperty(new Response('app shell', { headers: { 'content-type': 'text/html' } }), 'type', { value: 'basic' })
+    if (url === '/') return basic(shell, { headers: html })
     if (url.includes('/assets/gone')) throw new TypeError('Failed to fetch')
-    // What a same-origin fetch gives; a made Response says `default`.
-    return url.includes('/assets/') ? Object.defineProperty(new Response('file'), 'type', { value: 'basic' }) : new Response('{}')
+    return url.includes('/assets/') ? basic('file') : new Response('{}')
   }
   const self: Record<string, unknown> = {
     location: new URL(scope),
@@ -261,7 +278,7 @@ describe('resubscribe', () => {
 describe('onFetch', () => {
   function request(url: string, mode = 'no-cors', method = 'GET') {
     const responded: unknown[] = []
-    return { event: { request: { url, mode, method }, respondWith: (response: unknown) => void responded.push(response) }, responded }
+    return { event: { request: { url, mode, method }, respondWith: (response: unknown) => void responded.push(response), waitUntil: () => undefined }, responded }
   }
 
   it('keeps the page and build files in the app’s registration, never the API', () => {
@@ -289,6 +306,111 @@ describe('onFetch', () => {
   })
 })
 
+/** A page's request: what it's answered, and the work the worker stays up for. */
+function load(api: WorkerAPI, path: string, mode = 'cors') {
+  let response!: Promise<Response>
+  let saved!: Promise<unknown>
+  api.onFetch({
+    request: { url: `https://bot.example.com${path}`, mode, method: 'GET' },
+    respondWith: (given) => void (response = given as Promise<Response>),
+    waitUntil: (work) => void (saved = work)
+  })
+  return { response, saved }
+}
+
+describe('answering the page', () => {
+  const app = { scope: 'https://bot.example.com/' }
+  const names = (stored: (name: string) => Map<string, Response>) => [...stored('usualbot-app-v1').keys()]
+
+  it.each([
+    ['/assets/index-a.js', 'cors', 'file'],
+    ['/g/gw/c/forge', 'navigate', shell]
+  ])('answers %s before its copy is saved, and stays up until it is', async (path, mode, body) => {
+    let finish!: () => void
+    const disk = new Promise<void>((resolve) => (finish = resolve))
+    const { api, stored } = worker({ ...app, put: () => disk, answer: (url) => (url.includes('/g/') ? basic(shell, { headers: html }) : undefined) })
+    const { response, saved } = load(api, path, mode)
+    let done = false
+    void saved.then(() => (done = true))
+    expect(await (await response).text()).toBe(body)
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(done).toBe(false)
+    finish()
+    await saved
+    expect(await [...stored('usualbot-app-v1').values()][0].text()).toBe(body)
+  })
+
+  it('uses a kept build file without the network', async () => {
+    const { api, fetched } = worker(app)
+    await load(api, '/assets/index-a.js').saved
+    expect(await (await load(api, '/assets/index-a.js').response).text()).toBe('file')
+    expect(fetched).toHaveLength(1)
+  })
+
+  it('still answers when nothing can be saved or the storage can’t be opened', async () => {
+    const full = worker({ ...app, put: () => Promise.reject(new Error('QuotaExceededError')) })
+    const first = load(full.api, '/assets/index-a.js')
+    expect(await (await first.response).text()).toBe('file')
+    await expect(first.saved).resolves.toBeUndefined()
+    const broken = worker({ ...app, open: () => Promise.reject(new Error('SecurityError')) })
+    const second = load(broken.api, '/assets/index-a.js')
+    expect(await (await second.response).text()).toBe('file')
+    await expect(second.saved).resolves.toBeUndefined()
+  })
+
+  it('gives the page the network’s failure when it has no copy', async () => {
+    const { response, saved } = load(worker(app).api, '/assets/gone-b.js')
+    await expect(response).rejects.toThrow('Failed to fetch')
+    await expect(saved).resolves.toBeUndefined()
+  })
+
+  it('opens the kept page without a network', async () => {
+    let online = true
+    const { api } = worker({ ...app, answer: () => (online ? basic(shell, { headers: html }) : Promise.reject(new TypeError('Failed to fetch'))) })
+    await load(api, '/g/gw', 'navigate').saved
+    online = false
+    expect(await (await load(api, '/g/other', 'navigate').response).text()).toBe(shell)
+  })
+
+  it.each<[string, string, string, Parameters<typeof basic>[1]]>([
+    ['a sign-in page in a build file’s place', '/assets/index-a.js', 'cors', { headers: html }],
+    ['a redirected build file', '/assets/index-a.js', 'cors', { redirected: true }],
+    ['a missing build file', '/assets/index-a.js', 'cors', { status: 404 }],
+    ['part of a build file', '/assets/index-a.js', 'cors', { status: 206 }],
+    ['a sign-in page in the page’s place', '/g/gw', 'navigate', { headers: html }],
+    ['a file opened in a tab', '/favicon.svg', 'navigate', { headers: { 'content-type': 'image/svg+xml' } }],
+    ['a sign-in page in an icon’s place', '/favicon.svg', 'no-cors', { headers: html }],
+    ['a private icon', '/favicon.svg', 'no-cors', { headers: { 'cache-control': 'private, max-age=60' } }],
+    ['a refused manifest', '/manifest.webmanifest', 'cors', { status: 401 }]
+  ])('passes on %s without keeping it', async (_what, path, mode, init) => {
+    const { api, stored } = worker({ ...app, answer: () => basic('<form action="/login"></form>', init) })
+    const { response, saved } = load(api, path, mode)
+    expect((await response).status).toBe(init?.status ?? 200)
+    await saved
+    expect(names(stored)).toEqual([])
+  })
+
+  it.each(['private, no-cache', 'no-store'])('keeps build files but not the page under “%s”', async (control) => {
+    const { api, stored } = worker({
+      ...app,
+      answer: (url) => (url.includes('/assets/') ? basic('file', { headers: { 'cache-control': control } }) : basic(shell, { headers: { ...html, 'cache-control': control } }))
+    })
+    await load(api, '/g/gw', 'navigate').saved
+    await load(api, '/assets/index-a.js').saved
+    expect(names(stored)).toEqual(['/assets/index-a.js'])
+  })
+
+  it('replaces a sign-in page an older worker kept as a build file', async () => {
+    const { api, stored } = worker(app)
+    await load(api, '/assets/other-b.js').saved
+    stored('usualbot-app-v1').set('/assets/index-a.js', basic('sign in', { headers: html }))
+    const { response, saved } = load(api, '/assets/index-a.js')
+    expect(await (await response).text()).toBe('file')
+    await saved
+    expect(await stored('usualbot-app-v1').get('/assets/index-a.js')!.text()).toBe('file')
+  })
+})
+
 describe('keepFiles', () => {
   const app = { scope: 'https://bot.example.com/' }
 
@@ -301,13 +423,22 @@ describe('keepFiles', () => {
     expect(fetched.filter(({ url }) => url === '/assets/index-a.js')).toHaveLength(1)
   })
 
+  it('never downloads again what the page just loaded', async () => {
+    const { api, fetched } = worker(app)
+    await api.keepFiles(['/assets/index-a.js', '/assets/index-a.js'])
+    expect(fetched.map(({ url, init }) => [url, init?.cache, init?.redirect])).toEqual([
+      ['/', 'force-cache', 'error'],
+      ['/assets/index-a.js', 'only-if-cached', 'error']
+    ])
+    // A browser refuses only-if-cached in any other mode.
+    expect(fetched[1].init?.mode).toBe('same-origin')
+  })
+
   it('drops older files past the limit, never the open build’s', async () => {
     const { api, stored } = worker(app)
     await api.keepFiles(['/assets/index-a.js'])
     for (let index = 0; index < 160; index++) {
-      let answer: unknown
-      api.onFetch({ request: { url: `https://bot.example.com/assets/language-${index}.js`, mode: 'cors', method: 'GET' }, respondWith: (response) => void (answer = response) })
-      await answer
+      await load(api, `/assets/language-${index}.js`).saved
     }
     const kept = [...stored('usualbot-app-v1').keys()] as unknown[]
     expect(kept).toHaveLength(150)
@@ -414,7 +545,7 @@ describe('sharing to the installed app', () => {
 
   it('takes the share only in the app’s registration', () => {
     const responded: unknown[] = []
-    const post = { request: { method: 'POST', url: 'https://bot.example.com/share', mode: 'navigate' }, respondWith: (response: unknown) => void responded.push(response) }
+    const post = { request: { method: 'POST', url: 'https://bot.example.com/share', mode: 'navigate' }, respondWith: (response: unknown) => void responded.push(response), waitUntil: () => undefined }
     worker({ scope: 'https://bot.example.com/push/gw/device-1/' }).api.onFetch(post)
     expect(responded).toHaveLength(0)
     worker({ scope: 'https://bot.example.com/' }).api.onFetch(post)

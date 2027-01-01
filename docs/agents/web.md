@@ -61,6 +61,17 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   signing in again is one step. Each browser deletes what it kept for a gateway that isn't signed
   in any more, also when another browser signed it out. A refused socket ticket (`gateway answered
   401` on the upgrade) is retried, not taken for a sign-in that ended.
+- **Signing out behind a Hermes sign-in** (`model/browserSession.ts`): in a build that names its
+  address (`VITE_USUALBOT_PHONE_ORIGIN`), a page at that address or on `https://….ts.net` ends only
+  this browser's session, with `POST /auth/logout`, and never the gateways' sign-ins. What the
+  browser kept is deleted only once `GET /api/auth/me` answers 401. If it still answers 200, nothing
+  changes. If the server can't say, `AppModel.signingOut` is `unsure`: every tab hides its chats and
+  offers Try Again, and nothing is deleted. A page opened meanwhile asks first (`finishSignOut`), and
+  keeps the data only for the same `provider` and `user_id`. Localhost, the Mac app, and builds that
+  name no address keep the gateway's Sign Out.
+- **Gateways at the public address** (`AppModel.gatewaysFixed`): the proxy there refuses changes to
+  the shared gateways, so no view offers Add Gateway, Rename, a gateway's sign-in or adding a Cloud
+  machine. Use the getter for any new control that changes them. The tailnet address keeps them.
 - **Notifications:** each browser registers with the usual-bot plugin as a device and joins the
   staggered notifications (the device in use hears first, the others 20 s later unless read). The
   plugin sends Web Push itself (VAPID and `aes128gcm` with `cryptography`, already a Hermes

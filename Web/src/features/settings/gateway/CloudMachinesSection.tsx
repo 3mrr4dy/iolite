@@ -66,13 +66,13 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
   if (!cloud.machines.length) return null
 
   // At the limit, with a machine left that isn't one of this server's gateways.
-  const atLimit = !cloud.canAdd && cloud.machines.some((machine) => !cloud.savedGateway(machine))
+  const atLimit = !app.gatewaysFixed && !cloud.canAdd && cloud.machines.some((machine) => !cloud.savedGateway(machine))
   const footer = cloud.problem ? (
     <span role="alert" className="text-danger">
       {cloud.problem}
     </span>
   ) : atLimit ? (
-    'iolite connects to two gateways at most. Sign out of one to add a machine.'
+    `iolite connects to two gateways at most. ${app.roomAdvice} to add a machine.`
   ) : undefined
 
   return (
@@ -91,7 +91,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
             )
         } else if (cloud.adding?.id === machine.id) {
           action = <Spinner label={stateLine(cloud, machine)} />
-        } else {
+        } else if (!app.gatewaysFixed) {
           action = (
             <Button
               type="button"

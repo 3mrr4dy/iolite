@@ -90,7 +90,7 @@ export class CloudMachines extends Observable {
 
   /** Room for one more gateway. Add Gateway already left one, so it's counted as in the list. */
   get canAdd(): boolean {
-    return this.app.gateways.length < MAX_GATEWAYS
+    return !this.app.gatewaysFixed && this.app.gateways.length < MAX_GATEWAYS
   }
 
   /** The gateway this server keeps for `machine`, if any. */
@@ -145,7 +145,7 @@ export class CloudMachines extends Observable {
       return this.changed()
     }
     if (!this.canAdd) {
-      this.problem = 'iolite connects to two gateways at most. Sign out of one to add a machine.'
+      this.problem = `iolite connects to two gateways at most. ${this.app.roomAdvice} to add a machine.`
       return this.changed()
     }
     try {

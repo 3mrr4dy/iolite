@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { displayAddress } from '@/gateway/errors'
 import { linkStatusText } from '@/gateway/linkStatus'
-import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
+import { gatewayName, NewsDot, SignOutDialog, signOutNoteFor } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
 import { ConnectPhoneButton } from '@/features/connectPhone/ConnectPhone'
 import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
@@ -88,11 +88,11 @@ export function useGatewayChange(): (change: () => void) => void {
   }
 }
 
-/** Each gateway, Switch on the one not in use, then Add Gateway. */
+/** Each gateway, Switch on the one not in use, then Add Gateway unless they can't be changed here (`gatewaysFixed`). */
 function GatewayList({ app }: { app: AppModel }) {
   const changeGateway = useGatewayChange()
   return (
-    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'iolite connects to two gateways at most.' : undefined}>
+    <SettingsSection title="Gateways" footer={app.isFull ? 'iolite connects to two gateways at most.' : undefined}>
       {app.gateways.map((saved) => (
         <SettingsRow
           key={saved.id}
@@ -114,6 +114,8 @@ function GatewayList({ app }: { app: AppModel }) {
             <Button type="button" variant="outline" size="sm" onClick={() => changeGateway(() => app.switchTo(saved.id))}>
               Switch
             </Button>
+          ) : app.gatewaysFixed ? (
+            <span className="text-secondary-ink">Signed out</span>
           ) : (
             <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
               Sign In…
@@ -121,12 +123,14 @@ function GatewayList({ app }: { app: AppModel }) {
           )}
         </SettingsRow>
       ))}
-      <SettingsActions>
-        <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
-          Add Gateway…
-        </Button>
-        {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}
-      </SettingsActions>
+      {!app.gatewaysFixed && (
+        <SettingsActions>
+          <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
+            Add Gateway…
+          </Button>
+          {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}
+        </SettingsActions>
+      )}
     </SettingsSection>
   )
 }
@@ -154,7 +158,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         title="Connection"
         footer={!desktop && app.gateways.length > 1 ? 'Its name is the same in every browser that uses this iolite server. Its notifications are for this browser only.' : undefined}
       >
-        <NameRow app={app} summary={summary} />
+        {app.gatewaysFixed ? <SettingsValue label="Name">{gatewayName(summary)}</SettingsValue> : <NameRow app={app} summary={summary} />}
         <SettingsToggle
           label="Notifications"
           checked={notifies}
@@ -173,7 +177,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         {home && <SettingsValue label="Signed in through">{gatewayName(home)}</SettingsValue>}
       </SettingsSection>
       <HermesSignIn />
-      <SettingsSection title="Sign Out" footer={signOutNote}>
+      <SettingsSection title="Sign Out" footer={signOutNoteFor(app)}>
         <SettingsActions>
           <Button type="button" variant="destructive" size="sm" onClick={() => setSigningOut(true)}>
             Sign Out…

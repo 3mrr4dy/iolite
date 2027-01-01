@@ -200,6 +200,7 @@ function PhoneList({ openEntry }: { openEntry: (entry: SettingsEntry) => void })
                   <PhoneRow
                     key={saved.id}
                     onClick={() => (inUse ? navigation.openSettings('gateway') : changeGateway(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway())))}
+                    disabled={app.gatewaysFixed && !saved.signedIn}
                     hint={inUse ? undefined : 'Switches to this gateway'}
                     leading={
                       <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-selection text-ink">
@@ -211,24 +212,26 @@ function PhoneList({ openEntry }: { openEntry: (entry: SettingsEntry) => void })
                   >
                     <span className="max-w-full truncate text-[17px] font-medium text-ink">{gatewayName(saved)}</span>
                     <span className="line-clamp-2 text-[14px] text-secondary-ink">
-                      {inUse && gateway ? connectionStatus(gateway) : !saved.signedIn ? 'Signed out. Tap to sign in again.' : hasNews ? 'New notifications' : 'Tap to switch'}
+                      {inUse && gateway ? connectionStatus(gateway) : !saved.signedIn ? (app.gatewaysFixed ? 'Signed out' : 'Signed out. Tap to sign in again.') : hasNews ? 'New notifications' : 'Tap to switch'}
                     </span>
                   </PhoneRow>
                 )
               })}
-              <PhoneRow
-                onClick={() => changeGateway(() => app.addGateway())}
-                disabled={!app.canAddGateway}
-                leading={
-                  <span className="grid size-11 shrink-0 place-items-center">
-                    <Plus aria-hidden="true" className="size-[18px]" />
-                  </span>
-                }
-              >
-                <span className="text-ink">Add Gateway</span>
-                {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">iolite connects to two gateways at most.</span>}
-                {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
-              </PhoneRow>
+              {!app.gatewaysFixed && (
+                <PhoneRow
+                  onClick={() => changeGateway(() => app.addGateway())}
+                  disabled={!app.canAddGateway}
+                  leading={
+                    <span className="grid size-11 shrink-0 place-items-center">
+                      <Plus aria-hidden="true" className="size-[18px]" />
+                    </span>
+                  }
+                >
+                  <span className="text-ink">Add Gateway</span>
+                  {app.isFull && <span className="text-[14px] text-secondary-ink">iolite connects to two gateways at most.</span>}
+                  {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
+                </PhoneRow>
+              )}
               <PageRow page="bots" />
               <PageRow page="connections" />
               <PageRow page="skills" />

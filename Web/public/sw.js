@@ -23,6 +23,8 @@ const APP_FILES = [
   '/manifest.webmanifest', '/favicon.svg', '/apple-touch-icon.png', '/badge-96.png',
   '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'
 ]
+// What a build makes under /assets/, each with its contents' hash in its name.
+const BUILD_FILE = /^\/assets\/[\w-][\w.-]*\.(?:js|css|json|woff2?|ttf|png|svg|webp)$/
 // An answer picked on a notification while no tab was open, for the tab opened to give it.
 const ANSWER_URL = '/__usualbot/answer'
 // The chat a clicked notification asked for, until a page has opened it (src/model/notifications/opens.ts).
@@ -278,6 +280,40 @@ async function resubscribe(event) {
 
 // MARK: - The installable app: start without a network
 
+/**
+ * Whether an answer is the file `key` names, rather than a sign-in page, a redirect or part of it.
+ * A build file is the same for everyone, so a proxy's `private` or `no-store` doesn't matter for it.
+ */
+function keepable(key, response) {
+  if (response.status !== 200 || response.redirected || response.type !== 'basic') return false
+  const html = /^text\/html\b/i.test(response.headers.get('content-type') || '')
+  if (BUILD_FILE.test(key)) return !html
+  return html === (key === '/') && !/\b(?:no-store|private)\b/i.test(response.headers.get('cache-control') || '')
+}
+
+/** Saves an answer. The page already has its own copy, so a full disk or a download cut short only means nothing is kept. */
+async function save(key, response) {
+  try {
+    // A sign-in page can answer at any address. Only the app's page has its root.
+    if (key === '/' && !/\bid="root"/.test(await response.clone().text())) return
+    const cache = await caches.open(APP_CACHE)
+    await cache.put(key, response)
+    if (BUILD_FILE.test(key)) await trim(cache)
+  } catch {
+    // The next load tries again.
+  }
+}
+
+/** The copy kept for `key`, or undefined when there's none or the browser's storage can't be read. */
+async function keptFile(key) {
+  try {
+    const response = await (await caches.open(APP_CACHE)).match(key, { ignoreVary: true })
+    return response && keepable(key, response) ? response : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function trim(cache) {
   const keys = await cache.keys()
   if (keys.length <= APP_CACHE_LIMIT) return
@@ -290,64 +326,60 @@ async function trim(cache) {
 
 /**
  * Keeps the build files a page is using. On a first visit they load before this worker answers for
- * the page, so it never saw them; the browser's own cache usually still has them.
+ * the page, so it never saw them. They come from the browser's own cache only: downloading them again
+ * would compete with the page. One that isn't there is kept the next time the page asks for it.
  */
 async function keepFiles(files) {
   if (scopeParts(self.registration.scope).gateway || !Array.isArray(files)) return
   // Only stable build assets. Bound the protected set so languages and
   // themes opened later can never disable eviction.
-  const paths = [...new Set(files.filter((file) => typeof file === 'string' && /^\/assets\/[\w-][\w.-]*\.(?:js|css|woff2|png|svg|webp)$/.test(file)))].slice(0, 64)
+  const paths = [...new Set(files.filter((file) => typeof file === 'string' && BUILD_FILE.test(file)))].slice(0, 64)
   if (!paths.length) return
   await (await caches.open(STATE_CACHE)).put(PAGE_FILES_URL, new Response(JSON.stringify(paths)))
-  const cache = await caches.open(APP_CACHE)
-  // The worker didn't see the navigation which installed it. Avoid keeping
-  // an external login or a redirect in place of the signed-in shell.
-  if (!(await cache.match('/'))) {
+  const keep = async (key, options) => {
     try {
-      const html = await fetch('/', { redirect: 'error' })
-      if (html.ok && html.type === 'basic' && html.headers.get('content-type')?.startsWith('text/html') &&
-          !html.headers.get('cache-control')?.includes('no-store')) await cache.put('/', html)
-    } catch { /* The network may already be gone. */ }
+      if (await keptFile(key)) return
+      const response = await fetch(key, options)
+      if (keepable(key, response)) await save(key, response)
+    } catch {
+      // Offline, or not in the browser's cache. The others are still worth keeping.
+    }
   }
-  await Promise.all(
-    paths.map(async (path) => {
-      try {
-        if (await cache.match(path)) return
-        const response = await fetch(path)
-        if (response.ok && !response.redirected && response.type === 'basic') await cache.put(path, response)
-      } catch {
-        // Offline, or gone after an update. The others are still worth keeping.
-      }
-    })
-  )
-  await trim(cache)
+  // The worker didn't see the navigation which installed it.
+  await keep('/', { cache: 'force-cache', redirect: 'error' })
+  await Promise.all(paths.map((path) => keep(path, { cache: 'only-if-cached', mode: 'same-origin', redirect: 'error' })))
 }
 
 /** The page, and files whose name doesn't change: the network's when it answers, else the last one kept. */
-async function networkFirst(request, key) {
-  const cache = await caches.open(APP_CACHE)
+async function networkFirst(request, key, later) {
   try {
     const response = await fetch(request)
-    if (response.ok && !response.redirected && response.type === 'basic' && !response.headers.get('cache-control')?.includes('no-store')) await cache.put(key, response.clone())
+    if (keepable(key, response)) later(save(key, response.clone()))
     return response
   } catch (error) {
-    const kept = await cache.match(key)
+    const kept = await keptFile(key)
     if (kept) return kept
     throw error
   }
 }
 
 /** Hashed build files never change: kept ones are used as they are. */
-async function cacheFirst(request) {
-  const cache = await caches.open(APP_CACHE)
-  const kept = await cache.match(request)
+async function cacheFirst(request, key, later) {
+  const kept = await keptFile(key)
   if (kept) return kept
   const response = await fetch(request)
-  if (response.ok && response.type === 'basic') {
-    await cache.put(request, response.clone())
-    await trim(cache)
-  }
+  if (keepable(key, response)) later(save(key, response.clone()))
   return response
+}
+
+/** Gives the page its answer as soon as it starts arriving; the worker stays up until the copy is saved. */
+function answer(event, strategy, key) {
+  let saving
+  const response = strategy(event.request, key, (work) => {
+    saving = work
+  })
+  event.respondWith(response)
+  event.waitUntil(response.then(() => saving, () => undefined))
 }
 
 /**
@@ -384,9 +416,9 @@ function onFetch(event) {
   // The API and its sockets always go to the server; the offline copy of chats is the page's own (IndexedDB).
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/login' || url.pathname.startsWith('/auth/')) return
   // Every address is the same page (the app routes itself), kept as `/`.
-  if (request.mode === 'navigate') event.respondWith(networkFirst(request, '/'))
-  else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request))
-  else if (APP_FILES.includes(url.pathname)) event.respondWith(networkFirst(request, url.pathname))
+  if (request.mode === 'navigate') answer(event, networkFirst, '/')
+  else if (BUILD_FILE.test(url.pathname)) answer(event, cacheFirst, url.pathname)
+  else if (APP_FILES.includes(url.pathname)) answer(event, networkFirst, url.pathname)
 }
 
 if (typeof self.addEventListener === 'function') {

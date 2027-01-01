@@ -11,6 +11,7 @@ import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
 import { local } from '@/lib/storage'
+import { atPublicAddress, type BrowserSession, browserSession, knownGatewaysKey, type SessionNews, SignOutFailure } from '@/model/browserSession'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import { Emitter } from '@/model/emitter'
@@ -34,6 +35,10 @@ export interface AppModelOptions {
   makeGateway?: (summary: GatewaySummary, app: AppModel) => GatewayModel
   /** The demo's made-up gateways, instead of the server's. */
   gateways?: GatewaySummary[]
+  /** This browser's own session, at the server's public or tailnet address. Tests pass their own. */
+  session?: BrowserSession | null
+  /** The server's gateways can't be changed from this page (`gatewaysFixed`). Tests pass their own. */
+  gatewaysFixed?: boolean
 }
 
 /** Why the connect screen shows while a gateway is signed in: adding one, or one whose sign-in ended. */
@@ -57,9 +62,6 @@ export interface AppModelEvents {
 }
 
 const activeKey = 'activeGateway'
-/** The gateways this browser has kept anything for, so it can wipe one signed out elsewhere. */
-const knownKey = 'knownGateways'
-
 /** Who each of them was signed in as, for one signed in elsewhere as somebody else. */
 const accountsKey = 'gatewayAccounts'
 
@@ -81,6 +83,19 @@ export class AppModel extends Observable {
   gatewaysWithNews = new Set<string>()
   /** Why the last reload, rename or sign-out failed, in words. Clear it once shown. */
   problem: string | null = null
+  /**
+   * Signing out of this browser: `asking` the server, then `done` while what was kept here goes and
+   * the page leaves. `unsure` while the server can't say whether it ended: nothing is deleted, and
+   * nothing shows, until Try Again finds out.
+   */
+  signingOut: 'asking' | 'unsure' | 'done' | null = null
+  /** Try Again is asking, while `unsure`. */
+  askingAgain = false
+  /**
+   * The server's gateways are everyone's, and the public address only uses them: adding, renaming
+   * and signing in to one are done where iolite runs, so nothing here offers them.
+   */
+  readonly gatewaysFixed: boolean
   readonly events = new Emitter<AppModelEvents>()
 
   private readonly api: AppApi
@@ -88,6 +103,10 @@ export class AppModel extends Observable {
   private readonly makeGateway: (summary: GatewaySummary, app: AppModel) => GatewayModel
   /** The demo's made-up gateways, which come back once both are signed out of: the demo never ends. */
   private readonly demoGateways: GatewaySummary[] | null
+  private readonly session: BrowserSession | null
+  /** The gateway in use before nothing was to show. */
+  private hidden: string | null = null
+  private unwireSession: (() => void) | null = null
   private unwire: (() => void) | null = null
   /** Gateways whose last account's things are being deleted. None opens before that's done. */
   private readonly clearing = new Map<string, Promise<void>>()
@@ -101,6 +120,8 @@ export class AppModel extends Observable {
     this.api = options.api ?? api
     this.cache = options.cache ?? offlineCache
     this.gateways = options.gateways ?? info.gateways
+    this.session = info.demo ? null : options.session === undefined ? browserSession() : options.session
+    this.gatewaysFixed = !info.demo && (options.gatewaysFixed ?? atPublicAddress())
     this.demoGateways = info.demo ? this.gateways : null
     this.makeGateway = options.makeGateway ?? ((summary) => new GatewayModel({ summary, cache: this.cache }))
   }
@@ -112,6 +133,7 @@ export class AppModel extends Observable {
 
   /** Forgets what this browser kept for gateways signed out elsewhere, then opens the one in use last time. */
   start() {
+    this.unwireSession = this.session?.onNews((news) => this.heard(news)) ?? null
     this.forgetOtherAccounts()
     void this.forgetSignedOut()
     const signedIn = this.signedIn
@@ -123,10 +145,22 @@ export class AppModel extends Observable {
 
   /** Leaves the gateway in use, for when the page goes. */
   stop() {
+    this.unwireSession?.()
+    this.unwireSession = null
     this.leave()
   }
 
   // MARK: - Reading
+
+  /** Sign Out ends this browser's session and nobody else's, whichever gateway is in use (`BrowserSession`). */
+  get signsOutBrowser(): boolean {
+    return this.session !== null
+  }
+
+  /** How to make room for another gateway. Signing out of this browser doesn't. */
+  get roomAdvice(): string {
+    return this.signsOutBrowser ? 'Sign out of one where iolite runs' : 'Sign out of one'
+  }
 
   get signedIn(): GatewaySummary[] {
     return this.gateways.filter((gateway) => gateway.signedIn)
@@ -142,7 +176,12 @@ export class AppModel extends Observable {
   }
 
   get canAddGateway(): boolean {
-    return !this.isDemo && this.connect === null && this.signedIn.length < MAX_GATEWAYS
+    return !this.isDemo && !this.gatewaysFixed && this.connect === null && this.signedIn.length < MAX_GATEWAYS
+  }
+
+  /** There are as many gateways as the app takes, and it says so beside Add Gateway. */
+  get isFull(): boolean {
+    return !this.isDemo && !this.gatewaysFixed && this.signedIn.length >= MAX_GATEWAYS
   }
 
   /** The gateway's model while it's the one in use. */
@@ -212,7 +251,7 @@ export class AppModel extends Observable {
   async rename(id: string, name: string) {
     const trimmed = name.trim()
     const gateway = this.gateways.find((item) => item.id === id)
-    if (!gateway || gateway.name === trimmed) return
+    if (!gateway || this.gatewaysFixed || gateway.name === trimmed) return
     try {
       const renamed = this.isDemo ? { ...gateway, name: trimmed || new URL(gateway.address).host } : await this.api.renameGateway(id, trimmed)
       this.gateways = this.gateways.map((item) => (item.id === id ? renamed : item))
@@ -226,9 +265,11 @@ export class AppModel extends Observable {
   /**
    * Signs out of a gateway (the one in use by default) for every browser of this deployment, and
    * deletes what this browser kept for it; then goes on to the other one, if there is one. As on
-   * the Mac, signing out takes the gateway off the list.
+   * the Mac, signing out takes the gateway off the list. Where this browser has a session of its
+   * own, it's the browser that signs out, and the server's gateways aren't touched.
    */
   async signOut(id = this.active?.id) {
+    if (this.session) return this.signOutBrowser(this.session)
     if (!id) return
     this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
     if (this.active?.id === id) {
@@ -257,6 +298,85 @@ export class AppModel extends Observable {
     this.changed()
   }
 
+  /**
+   * Nothing kept here goes until the server says the session ended. A sign-out that failed leaves
+   * you as you were; one that may have worked shows nothing, and can be tried again.
+   */
+  private async signOutBrowser(session: BrowserSession) {
+    if (this.askingAgain || this.signingOut === 'asking' || this.signingOut === 'done') return
+    if (this.signingOut === 'unsure') this.askingAgain = true
+    else this.signingOut = 'asking'
+    this.changed()
+    let news: SessionNews = 'ended'
+    let problem: string | null = null
+    try {
+      await session.end()
+    } catch (error) {
+      news = error instanceof SignOutFailure && !error.unsure ? 'kept' : 'unsure'
+      problem = error instanceof Error ? error.message : describeError(error)
+    }
+    this.askingAgain = false
+    // Another tab may have left meanwhile, and this one with it.
+    if (this.isLeaving) return
+    session.tellOtherTabs(news)
+    if (news === 'ended') return this.leaveBrowser()
+    if (news === 'kept') this.problem = problem
+    this.heard(news)
+  }
+
+  private get isLeaving(): boolean {
+    return this.signingOut === 'done'
+  }
+
+  /** What signing out came to, here or in another tab. */
+  private heard(news: SessionNews) {
+    if (this.isLeaving) return
+    if (news === 'ended') return void this.leaveBrowser().catch(() => undefined)
+    if (news === 'unsure') this.hide()
+    else this.showAgain()
+    this.changed()
+  }
+
+  /** The session may have ended: closes the gateway in use, which keeps its offline copy and drafts as when you switch. */
+  private hide() {
+    if (this.signingOut === 'unsure') return
+    this.signingOut = 'unsure'
+    this.hidden = this.active?.id ?? null
+    for (const { id } of this.gateways) this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
+    this.leave()
+  }
+
+  /** You're still signed in: the gateway that was in use comes back from its offline copy. */
+  private showAgain() {
+    const wasHidden = this.signingOut === 'unsure'
+    this.signingOut = null
+    if (!wasHidden || this.connect !== null) return
+    const next = this.signedIn.find((gateway) => gateway.id === this.hidden) ?? this.signedIn[0]
+    this.hidden = null
+    if (next) this.activate(next)
+  }
+
+  /** The session has ended, here or in another tab: nothing of it stays on screen or in this browser. */
+  private async leaveBrowser() {
+    const session = this.session
+    if (!session || this.signingOut === 'done') return
+    this.signingOut = 'done'
+    const ids = this.gateways.map((gateway) => gateway.id)
+    for (const gatewayId of ids) this.events.emit('alertsCleared', { gatewayId, contactId: null })
+    const model = this.active
+    this.leave()
+    this.connect = null
+    this.gateways = []
+    this.changed()
+    try {
+      // It stops writing at once. Its copies go with the rest, which doesn't wait for storage forever.
+      void model?.forget().catch(() => undefined)
+      await session.forget(ids, this.cache)
+    } finally {
+      session.leave()
+    }
+  }
+
   /** Marks gateways not in use as having notifications waiting; the demo shows its own. */
   showNews(ids: Iterable<string>) {
     const news = new Set([...ids].filter((id) => id !== this.active?.id))
@@ -274,6 +394,8 @@ export class AppModel extends Observable {
   // MARK: - Internals
 
   private activate(summary: GatewaySummary) {
+    // A link, a notification or a reload can't bring the app back.
+    if (this.signingOut === 'unsure' || this.signingOut === 'done') return
     this.connect = null
     this.returnGatewayId = null
     if (this.active?.id === summary.id) return this.changed()
@@ -379,11 +501,11 @@ export class AppModel extends Observable {
   private async forgetSignedOut() {
     if (this.isDemo) return
     const signedIn = this.signedIn.map((gateway) => gateway.id)
-    const known = local.getJSON<unknown>(knownKey, [])
+    const known = local.getJSON<unknown>(knownGatewaysKey, [])
     for (const id of Array.isArray(known) ? known : []) {
       if (typeof id === 'string' && !signedIn.includes(id)) await GatewayStore.wipe(id, this.cache)
     }
-    local.setJSON(knownKey, signedIn)
+    local.setJSON(knownGatewaysKey, signedIn)
     await this.cache.keepOnly(signedIn)
   }
 }

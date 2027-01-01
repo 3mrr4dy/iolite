@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
+import type { AppModel } from '@/model/AppModel'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { type GatewaySetup, gatewaySetups, isUnencrypted, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
@@ -31,7 +32,7 @@ function title(choice: SetupChoice, host: string): string {
   }
 }
 
-function message(choice: SetupChoice, setup: GatewaySetup): string[] {
+function message(choice: SetupChoice, setup: GatewaySetup, app: AppModel): string[] {
   const address = setup.address
   switch (choice.kind) {
     case 'switchTo':
@@ -39,7 +40,7 @@ function message(choice: SetupChoice, setup: GatewaySetup): string[] {
     case 'inUse':
       return [`This page is already connected to ${address}.`]
     case 'full':
-      return ['iolite connects to two gateways at most. Sign out of one in Settings first.']
+      return [`iolite connects to two gateways at most. ${app.roomAdvice}${app.signsOutBrowser ? '' : ' in Settings'} first.`]
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
       if (isUnencrypted(setup)) lines.push('It uses plain http, so others on the same network could read what you send. Add it only if you trust this network.')
@@ -66,7 +67,7 @@ export function SetupConfirmationHost() {
                 <AlertDialogTitle className="[overflow-wrap:anywhere]">{title(choice, setupHost(offer))}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
-                    {message(choice, offer).map((line) => (
+                    {message(choice, offer, app).map((line) => (
                       <p key={line}>{line}</p>
                     ))}
                   </div>
