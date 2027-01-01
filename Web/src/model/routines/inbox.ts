@@ -7,7 +7,7 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'
-import { field, isObject, nonBlank, str } from '@/gateway/json'
+import { at, field, isObject, nonBlank, str } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { resumeBotChat, type Opened } from '@/model/chat/botChat'
 import { plainMarkdown } from '@/model/chat/agentAlert'
@@ -18,6 +18,7 @@ import { Observable } from '@/model/observable'
 import { Disconnected, escapePart, type HTTPSource } from '@/model/profile/http'
 import { routineGroups } from '@/model/routines/groups'
 import { InboxChat } from '@/model/routines/inboxChat'
+import { ReplyKeeps } from '@/model/routines/replyKeeps'
 import { parseStoredMessage } from '@/model/routines/run'
 
 export interface InboxResult {
@@ -71,8 +72,8 @@ export interface InboxBackend {
   messages(result: InboxResult): Promise<HistoryMessage[]>
   /** Attaches to the run's session, to reply in it. */
   attach(result: InboxResult): Promise<Opened>
-  /** Sends a reply in the attached session. The demo answers here; the gateway's answer arrives as events. */
-  submit(text: string, sessionId: string): Promise<string | null>
+  /** Sends a reply in the attached session, under an ID its stored copy keeps. The demo answers here; the gateway's answer arrives as events. */
+  submit(text: string, sessionId: string, submissionId: string): Promise<string | null>
   detach(sessionId: string): Promise<void>
 }
 
@@ -80,13 +81,15 @@ export interface InboxBackend {
 export function storedHistory(row: unknown): HistoryMessage | null {
   const message = parseStoredMessage(row)
   if (!message) return null
+  const submissionId = message.role === 'user' ? str(at(row, 'display_metadata', 'submission_id')) : undefined
   return {
     role: message.role,
     reactions: [],
     ...(message.text === undefined ? {} : { text: message.text }),
     ...(message.toolName === undefined ? {} : { name: message.toolName }),
     ...(message.timestamp === undefined ? {} : { timestamp: message.timestamp / 1000 }),
-    ...(message.displayKind === undefined ? {} : { displayKind: message.displayKind })
+    ...(message.displayKind === undefined ? {} : { displayKind: message.displayKind }),
+    ...(submissionId === undefined ? {} : { submissionId })
   }
 }
 
@@ -136,8 +139,8 @@ export class GatewayInbox implements InboxBackend {
     return resumeBotChat(result.profile, result.sessionId, this.channel())
   }
 
-  async submit(text: string, sessionId: string) {
-    await this.channel().request('prompt.submit', { session_id: sessionId, text })
+  async submit(text: string, sessionId: string, submissionId: string) {
+    await this.channel().request('prompt.submit', { session_id: sessionId, text, submission_id: submissionId })
     return null
   }
 
@@ -164,11 +167,16 @@ export class RoutineInbox extends Observable {
 
   /** Read states written here and not yet seen in a list, by result. */
   private pending = new Map<string, boolean>()
+  /** Closed results with words of yours that haven't gone, for when you open them again. `keeps` has the words too, where the browser lets it. */
+  private kept = new Map<string, InboxChat>()
   private reading: Promise<void> | null = null
   private again = false
   private generation = 0
 
-  constructor(public backend: InboxBackend) {
+  constructor(
+    public backend: InboxBackend,
+    private readonly keeps = new ReplyKeeps(null)
+  ) {
     super()
   }
 
@@ -274,8 +282,11 @@ export class RoutineInbox extends Observable {
   open(result: InboxResult): InboxChat {
     if (this.chat && resultId(this.chat.result) === resultId(result)) return this.chat
     this.close()
-    const opened = new InboxChat(result, this.backend)
+    const kept = this.kept.get(resultId(result))
+    this.kept.delete(resultId(result))
+    const opened = kept ?? new InboxChat(result, this.backend, this.keeps)
     this.chat = opened
+    kept?.reopen()
     if (result.unread) this.mark(result)
     this.changed()
     return opened
@@ -284,6 +295,7 @@ export class RoutineInbox extends Observable {
   /** Lets go of the open result, and of its session if a reply attached to it. */
   close() {
     if (!this.chat) return
+    if (this.chat.hasUnsentWords) this.kept.set(resultId(this.chat.result), this.chat)
     this.chat.close()
     this.chat = null
     this.changed()
@@ -292,21 +304,48 @@ export class RoutineInbox extends Observable {
   /** A gateway event for the open result's session, while a reply runs there. */
   route(event: GatewayEvent): boolean {
     const session = this.chat?.sessionId
-    if (!this.chat || !session || event.session_id !== session) return false
+    if (!this.chat || !session || event.session_id !== session) {
+      this.chat?.hold(event)
+      return false
+    }
     this.chat.apply(event)
     return true
   }
 
-  /** The socket dropped: a reply's session has to attach again. */
+  /** A new link: a reply's session has to attach again. */
   detach() {
     this.chat?.detached()
   }
 
-  /** Forgets everything: signed out, or another gateway. */
+  /** A Bot renamed on the gateway: what you wrote to its results goes with it. */
+  renameBot(from: string, to: string) {
+    this.keeps.move(from, to)
+    for (const chat of [this.chat, ...this.kept.values()]) if (chat?.result.profile === from) chat.rename(to)
+    this.kept = new Map([...this.kept.values()].map((chat) => [resultId(chat.result), chat]))
+  }
+
+  /** A Bot that's gone takes what you wrote to its results with it. */
+  forgetBot(profile: string) {
+    for (const [id, chat] of this.kept) {
+      if (chat.result.profile !== profile) continue
+      chat.abandon()
+      this.kept.delete(id)
+    }
+    if (this.chat?.result.profile === profile) {
+      this.chat.abandon()
+      this.chat = null
+      this.changed()
+    }
+    this.keeps.forget(profile)
+  }
+
+  /** Forgets everything here: signed out, or another gateway. What `keeps` has goes only with a sign-out (`GatewayStore.wipe`). */
   clear() {
     this.generation++
     this.reading = null
+    for (const chat of [this.chat, ...this.kept.values()]) chat?.abandon()
     this.close()
+    this.kept.clear()
     this.pending.clear()
     this.results = []
     this.profiles = new Set()
@@ -326,7 +365,8 @@ export function routineInbox(model: GatewayModel): RoutineInbox {
       new GatewayInbox(
         () => model.onlineLink,
         () => (model.onlineLink ? model.http : null)
-      )
+      ),
+      new ReplyKeeps(model.isDemo ? null : model.id)
     )
     inboxes.set(model, inbox)
   }
@@ -364,10 +404,14 @@ attachToGateways((model) => {
   })
   // The link came back: a reply's session has to attach again.
   const offOnline = model.events.on('online', () => inbox.detach())
+  const offMoved = model.events.on('agentMoved', ({ from, to }) => inbox.renameBot(from, to))
+  const offForgotten = model.events.on('agentForgotten', (id) => inbox.forgetBot(id))
   return () => {
     offRoster()
     offEvent()
     offOnline()
+    offMoved()
+    offForgotten()
     if (soon !== null) clearTimeout(soon)
     inbox.clear()
   }

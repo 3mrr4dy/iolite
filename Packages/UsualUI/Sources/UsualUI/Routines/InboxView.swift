@@ -131,11 +131,10 @@ struct InboxRow: View {
 
 /// One result in full, and a reply that carries the run on as a chat with its Bot.
 struct InboxResultView: View {
-    let chat: InboxChat
+    @Bindable var chat: InboxChat
     let agentName: String
     let done: () -> Void
 
-    @State private var reply = ""
     @FocusState private var writing: Bool
     @Environment(\.gatewayOnline) private var isOnline
 
@@ -158,6 +157,9 @@ struct InboxResultView: View {
         }
         .routineSheetFrame(height: 600)
         .task(id: chat.result.id) { await chat.load() }
+        .onChange(of: isOnline) { _, online in
+            if online { Task { await chat.catchUp() } }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -184,13 +186,14 @@ struct InboxResultView: View {
 
     private var replyBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let problem = chat.problem {
+            ForEach(chat.undelivered) { UndeliveredNote(chat: chat, item: $0) }
+            if let problem = chat.problem ?? chat.reloadProblem {
                 ProblemNote(problem)
                     .scaledFont(size: 12.5)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Reply", text: $reply, prompt: Text(prompt), axis: .vertical)
+                TextField("Reply", text: $chat.draft, prompt: Text(prompt), axis: .vertical)
                     .lineLimit(1...5)
                     .textInputTint()
                     .focused($writing)
@@ -199,7 +202,7 @@ struct InboxResultView: View {
                     #else
                         .textFieldStyle(.roundedBorder)
                     #endif
-                    .disabled(!chat.canReply || !isOnline)
+                    .disabled(!chat.canWrite || !isOnline)
                     .onSubmit(send)
                 Button("Send", systemImage: "arrow.up.circle.fill") { send() }
                     .labelStyle(.iconOnly)
@@ -230,18 +233,55 @@ struct InboxResultView: View {
     }
 
     private var canSend: Bool {
-        chat.canReply && isOnline && !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        chat.canReply && isOnline && !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func send() {
         guard canSend else { return }
-        let text = reply
-        reply = ""
-        Task {
-            await chat.reply(text)
-            // Back in the field when it didn't go, unless you've started another.
-            if chat.problem != nil, reply.isEmpty { reply = text }
+        Task { await chat.send() }
+    }
+}
+
+/// A reply that isn't in the run: turned down, or never answered for. Nothing is sent until you
+/// press Send.
+private struct UndeliveredNote: View {
+    let chat: InboxChat
+    let item: UndeliveredReply
+
+    @Environment(\.gatewayOnline) private var isOnline
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let failure = item.failure {
+                Text(failure)
+            } else {
+                Text("The gateway didn't confirm this reply.")
+            }
+            Text(item.text)
+                .lineLimit(3)
+                .foregroundStyle(Theme.secondaryInk)
+            if item.failure == nil {
+                Text(
+                    isOnline
+                        ? "It may still have arrived. Check above before you send it again."
+                        : "iolite looks for it once you're connected. It won't be sent again by itself."
+                )
+                .foregroundStyle(Theme.secondaryInk)
+            }
+            HStack(spacing: 14) {
+                Button("Put Back in Message") { chat.putBack(item.id) }
+                    .disabled(!chat.canWrite)
+                if item.failure == nil, isOnline {
+                    Button("Check Again") { Task { await chat.check() } }
+                        .disabled(!chat.canReply)
+                }
+                Button("Dismiss") { chat.dismiss(item.id) }
+            }
+            .buttonStyle(.clickable(.borderless))
         }
+        .scaledFont(size: 12.5)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
     }
 }
 

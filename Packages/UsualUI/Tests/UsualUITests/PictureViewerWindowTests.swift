@@ -9,8 +9,11 @@
     /// The Routines window's picture viewer, at the window's narrowest and after the window closes.
     @MainActor @Suite(.serialized, .hostedTimeLimit) struct PictureViewerWindowTests {
         @Test func aNarrowRoutinesViewerKeepsItsButtonsAndNameInside() async throws {
-            let window = try await openRoutinesChart(width: 1100)
-            defer { close(window) }
+            let (window, suite) = try await openRoutinesChart(width: 1100)
+            defer {
+                close(window)
+                UserDefaults.standard.removePersistentDomain(forName: suite)
+            }
             window.setContentSize(NSSize(width: 520, height: 640))
             try await expectBarInside(window)
         }
@@ -49,7 +52,9 @@
         private func scrollUpToChart(in window: NSWindow, turns: Int = 60) async throws -> NSView {
             func placed() -> NSView? {
                 window.contentView?.layoutSubtreeIfNeeded()
-                guard let chart = chartButton(in: window), let scroll = transcript(in: window) else { return nil }
+                guard let scroll = transcript(in: window), let chart = chartButton(in: window, within: scroll) else {
+                    return nil
+                }
                 let middle = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
                 let clip = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
                 let insets = scroll.contentInsets
@@ -95,8 +100,11 @@
         }
 
         @Test func closingTheRoutinesWindowClosesItsPicture() async throws {
-            let window = try await openRoutinesChart(width: 1100)
-            defer { close(window) }
+            let (window, suite) = try await openRoutinesChart(width: 1100)
+            defer {
+                close(window)
+                UserDefaults.standard.removePersistentDomain(forName: suite)
+            }
             // The Routines window is a single `Window`, kept while closed, so its view stays.
             window.orderOut(nil)
             NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
@@ -107,12 +115,15 @@
                 window.contentView?.layoutSubtreeIfNeeded()
                 return window.isVisible && window.contentView != nil
             }
-            await Task.yield()
-            window.contentView?.layoutSubtreeIfNeeded()
-            let viewerBack = labelled("Close", in: window) != nil
-            #expect(!viewerBack, "the picture viewer came back")
-            let inboxBack = labelled(containing: "Inbox", in: window) != nil
-            #expect(inboxBack, "the Inbox didn't come back")
+            // The result remains open in its own panel. Its list is hidden while
+            // that panel is active. Require the actual result behind the viewer.
+            try await poll("the backup result to be accessible again") {
+                window.contentView?.layoutSubtreeIfNeeded()
+                return nameFrame(in: window) == nil && labelled("Close Result", in: window) != nil
+                    && labelled(containing: "Verify last night", in: window) != nil
+            }
+            #expect(labelled("Close", in: window) == nil, "the picture viewer came back")
+            #expect(nameFrame(in: window) == nil, "the viewer still shows the file name")
         }
 
         private final class NoSignIn: SignInPresenter {
@@ -120,35 +131,21 @@
             func dismiss() {}
         }
 
-        private func openRoutinesChart(width: CGFloat) async throws -> NSWindow {
-            let modeKey = AllRoutinesView.Mode.key
-            UserDefaults.standard.set(AllRoutinesView.Mode.inbox.rawValue, forKey: modeKey)
-            let window = show(RoutinesWindow(model: AppModel.demo()), width: width, height: 760)
-            await Task.yield()
-            window.contentView?.layoutSubtreeIfNeeded()
+        private func openRoutinesChart(width: CGFloat) async throws -> (NSWindow, String) {
+            let suite = "UsualUITests.RoutinesViewer.\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suite)!
+            defaults.set(AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
+            let model = AppModel.demo()
+            let window = show(RoutinesWindow(model: model).defaultAppStorage(defaults), width: width, height: 760)
             var opened = false
-            // From the bottom: the backups result is the Inbox's oldest, so its row is the last.
-            // Top down, the clicks went to the Show picker and the newer results first, and the
-            // narrow test then found Close outside the window. A click that leaves the Inbox stops.
-            for row in rowButtons(in: window).reversed() {
-                guard UserDefaults.standard.string(forKey: modeKey) == AllRoutinesView.Mode.inbox.rawValue
-                else { break }
-                click(row, in: window)
-                await Task.yield()
-                window.contentView?.layoutSubtreeIfNeeded()
-                if labelled(containing: "Restore last night", in: window) != nil
-                    || labelled(containing: "Restored", in: window) != nil
-                {
-                    opened = true
-                    break
-                }
-                if let close = labelled("Close Result", in: window) {
-                    _ = close.accessibilityPerformPress?()
-                    await Task.yield()
-                    window.contentView?.layoutSubtreeIfNeeded()
+            defer {
+                if !opened {
+                    close(window)
+                    defaults.removePersistentDomain(forName: suite)
                 }
             }
-            try #require(opened, "the backups result didn't open")
+            let row = try await RoutinePictureFixture.backups(in: window, model: model)
+            click(row, in: window)
             var chart: NSView?
             var last: CGRect?
             // In, and still: clicked as soon as it came in, the picture didn't open in 2 of 14 runs
@@ -164,7 +161,8 @@
             }
             click(try #require(chart), in: window)
             try await poll("the picture to open") { labelled("Close", in: window) != nil }
-            return window
+            opened = true
+            return (window, suite)
         }
 
         /// Every viewer button, Close included, and the picture's name, lie inside the window.
@@ -228,24 +226,10 @@
             window.close()
         }
 
-        private func rowButtons(in window: NSWindow) -> [NSView] {
-            guard let content = window.contentView else { return [] }
-            var rows: [NSView] = []
-            collectRows(in: content, into: &rows)
-            return rows.sorted { $0.convert($0.bounds, to: nil).maxY > $1.convert($1.bounds, to: nil).maxY }
-        }
-
-        private func collectRows(in view: NSView, into rows: inout [NSView]) {
-            if String(describing: type(of: view)).contains("FocusRingView"), view.bounds.width > 200 {
-                rows.append(view)
-            }
-            for child in view.subviews { collectRows(in: child, into: &rows) }
-        }
-
-        private func chartButton(in window: NSWindow) -> NSView? {
-            guard let content = window.contentView else { return nil }
+        private func chartButton(in window: NSWindow, within area: NSView? = nil) -> NSView? {
+            guard let content = area ?? window.contentView else { return nil }
             return firstView(in: content) { view in
-                String(describing: type(of: view)).contains("FocusRingView") && view.bounds.width > 200
+                RoutinePictureFixture.isButtonProxy(view) && view.bounds.width > 200
                     && view.bounds.height > 100
             }
         }

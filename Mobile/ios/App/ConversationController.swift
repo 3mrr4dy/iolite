@@ -57,7 +57,7 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
 
     @MainActor required dynamic init?(coder: NSCoder) { nil }
     func shortcut(_ name: String) { state.shortcut(name) }
-    func leave() { state.leave() }
+    func switchServer() { state.switchServer() }
     func close() -> [HTTPCookie] { state.close() }
     func retry() { state.retry() }
     override func viewDidAppear(_ animated: Bool) {
@@ -120,7 +120,19 @@ final class PhoneState {
         if let model { model.reconnect() } else { connect() }
     }
 
-    /// Signs out, here at once and then on the server.
+    /// Switching ends the login, but leaves each confirmed account's work on the
+    /// phone. Save edits and stop late writes before the new controller starts.
+    func switchServer() {
+        work?.cancel()
+        work = nil
+        connected = false
+        model?.letGo()
+        model = nil
+        if let address = service.address { AppModel.phoneSignInEnded(at: address) }
+        endSignIn(telling: signOutFailed, after: nil)
+    }
+
+    /// Explicit sign-out also removes the local copy.
     func leave() {
         work?.cancel()
         work = nil
@@ -342,6 +354,7 @@ private struct PhoneRecovery: View {
 
 struct PhoneWorkspace: View {
     let state: PhoneState
+    @State private var keptEarlierDrafts = false
 
     var body: some View {
         Group {
@@ -355,6 +368,12 @@ struct PhoneWorkspace: View {
                     model.watchNetwork()
                     await Task.yield()
                     state.appeared()
+                    if state.model === model && model.drafts.leftOnPreviousServer { keptEarlierDrafts = true }
+                }
+                .alert("Earlier drafts stayed separate", isPresented: $keptEarlierDrafts) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("We couldn’t move them without risking your work. Sign in at the previous address to review them. Nothing was sent.")
                 }
                 .onChange(of: model.session) { _, value in
                     if case .signedOut = value {

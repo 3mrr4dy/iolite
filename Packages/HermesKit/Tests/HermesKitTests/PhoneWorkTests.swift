@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 
@@ -38,9 +39,10 @@ struct PhoneWorkTests {
         }
 
         /// `status`: what the server answers every request with.
-        @MainActor func connect(_ owner: PhoneOwner, status: Int = 503) async throws -> AppModel {
+        @MainActor func connect(_ owner: PhoneOwner, status: Int = 503, pin: String? = nil) async throws -> AppModel {
             try await AppModel.phone(
-                owner, in: storage, transport: ScriptedHTTP { _ in (status, "{}") }, makeSocket: { _ in FakeSocket() })
+                owner, in: storage, transport: ScriptedHTTP { _ in (status, "{}") }, movePin: pin,
+                makeSocket: { _ in FakeSocket() })
         }
 
         var files: [String] {
@@ -56,11 +58,13 @@ struct PhoneWorkTests {
 
     private func write(in model: AppModel) {
         model.drafts["scout"] = "Half a thought"
+        model.drafts.keep(.init(text: "Follow up"), for: "scout/report")
         model.drafts[outbox: "scout"] = waiting
     }
 
     private func isEmpty(_ model: AppModel) -> Bool {
         model.drafts["scout"].isEmpty && model.drafts[outbox: "scout"].isEmpty
+            && model.drafts.words(for: "scout/report").text.isEmpty
     }
 
     private func waitUntilSignedOut(_ model: AppModel) async {
@@ -222,5 +226,145 @@ struct PhoneWorkTests {
         AppModel.phoneSignInEnded(at: server, in: phone.storage)
         #expect(phone.files.isEmpty)
         await #expect(throws: GatewayError.self) { _ = try await phone.connect(phone.owner(server, " ")) }
+    }
+
+    @Test func switchingHoldsUnsentWorkOnItsOwnServer() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let model = try await phone.connect(phone.owner(server))
+        write(in: model)
+        model.letGo()
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        #expect(isEmpty(try await phone.connect(phone.owner(other))))
+        let original = try await phone.connect(phone.owner(server))
+        #expect(original.drafts["scout"] == "Half a thought")
+        #expect(original.drafts[outbox: "scout"].map(\.outbox) == [.failed, .waiting])
+    }
+
+    @Test func unreadableWorkIsNeverDeletedByHoldingIt() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let owner = phone.owner(server)
+        let model = try await phone.connect(owner)
+        write(in: model)
+        model.letGo()
+        let file = phone.storage.drafts(try phone.storage.scope(for: owner)).appending(path: server.fileName)
+        let intact = try Data(contentsOf: file)
+        let broken = Data(intact.prefix(11))
+        try broken.write(to: file)
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        let back = try await phone.connect(owner)
+        #expect(isEmpty(back))
+        #expect(try Data(contentsOf: file) == broken)
+        try intact.write(to: file)
+        back.drafts.readAgainIfUnreadable()
+        #expect(back.drafts["scout"] == "Half a thought")
+        #expect(back.drafts[outbox: "scout"].first?.outbox == .failed)
+    }
+
+    private func pin(for route: String = "g1") -> String {
+        let pair = "https://bot.example.ts.net\nhttps://chat.example.com\n" + route
+        return SHA256.hash(data: Data(pair.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    @Test func verifiedMoveCarriesWorkExactlyOnceAndHoldsEvenAfterRelaunch() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let old = try await phone.connect(phone.owner(server))
+        write(in: old)
+        old.letGo()
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        phone.storage.rememberMove(from: server, to: other)
+        let moved = try await phone.connect(phone.owner(other), pin: pin())
+        #expect(!moved.drafts.leftOnPreviousServer)
+        #expect(moved.drafts.words(for: "scout/report").text == "Follow up")
+        #expect(moved.drafts["scout"] == "Half a thought")
+        #expect(moved.drafts[outbox: "scout"].map(\.id) == ["q1", "q2"])
+        #expect(moved.drafts[outbox: "scout"].map(\.outbox) == [.failed, .waiting])
+        moved.letGo()
+        #expect(isEmpty(try await phone.connect(phone.owner(server))))
+        let back = try await phone.connect(phone.owner(other))
+        #expect(back.drafts[outbox: "scout"].map(\.outbox) == [.failed, .waiting])
+        #expect(back.drafts.words(for: "scout/report").text == "Follow up")
+        back.letGo()
+        AppModel.forgetPhone(at: other, in: phone.storage)
+        #expect(isEmpty(try await phone.connect(phone.owner(other), pin: pin())))
+    }
+
+    @Test func matchingNamesOrAnUnverifiedAddressNeverMoveWork() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let original = try await phone.connect(phone.owner(server))
+        write(in: original)
+        original.letGo()
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        let elsewhere = try GatewayAddress(parsing: "https://third.example.com")
+        let mismatches: [(PhoneOwner, String?)] = [
+            (phone.owner(other), nil), (phone.owner(other), String(repeating: "0", count: 64)),
+            (phone.owner(other, "alex"), pin()), (phone.owner(other, provider: "oauth"), pin()),
+            (phone.owner(other, provider: ""), pin()), (phone.owner(other, gateway: "g2"), pin()),
+            (phone.owner(other, gateway: "g2"), pin(for: "g2")), (phone.owner(elsewhere), pin()),
+        ]
+        for (account, approval) in mismatches {
+            phone.storage.rememberMove(from: server, to: account.address)
+            let new = try await phone.connect(account, pin: approval)
+            #expect(isEmpty(new))
+            #expect(!new.drafts.leftOnPreviousServer)
+            new.letGo()
+        }
+        #expect(try await phone.connect(phone.owner(server)).drafts["scout"] == "Half a thought")
+    }
+
+    @Test func existingDraftAtNewAddressWinsAndBothCopiesStay() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let old = try await phone.connect(phone.owner(server))
+        write(in: old)
+        old.letGo()
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        let existing = try await phone.connect(phone.owner(other))
+        existing.drafts["scout"] = "A newer draft"
+        existing.letGo()
+        phone.storage.rememberMove(from: server, to: other)
+        let new = try await phone.connect(phone.owner(other), pin: pin())
+        #expect(new.drafts.leftOnPreviousServer)
+        #expect(new.drafts["scout"] == "A newer draft")
+        #expect(new.drafts[outbox: "scout"].isEmpty)
+        #expect(try await phone.connect(phone.owner(server)).drafts["scout"] == "Half a thought")
+    }
+
+    @Test func moveFromBeforeGatewayIDsRequiresTheOldAccountFile() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let owner = phone.owner(server)
+        let scope = try phone.storage.scope(for: owner)
+        let folder = phone.storage.drafts(scope)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let legacy = try JSONEncoder().encode(["scout": "رسالة قبل تغيير العنوان"])
+        try legacy.write(to: folder.appending(path: server.fileName))
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        phone.storage.rememberMove(from: server, to: other)
+        let moved = try await phone.connect(phone.owner(other), pin: pin())
+        #expect(moved.drafts["scout"] == "رسالة قبل تغيير العنوان")
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: server.fileName).path))
+    }
+
+    @Test func damagedSourceDoesNotBlockSignInOrMoveIntoTheNewAccount() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let owner = phone.owner(server)
+        let original = try await phone.connect(owner)
+        write(in: original)
+        original.letGo()
+        let file = phone.storage.drafts(try phone.storage.scope(for: owner)).appending(path: server.fileName)
+        let data = Data("{".utf8)
+        try data.write(to: file)
+        AppModel.phoneSignInEnded(at: server, in: phone.storage)
+        phone.storage.rememberMove(from: server, to: other)
+        let moved = try await phone.connect(phone.owner(other), pin: pin())
+        #expect(moved.isSignedIn)
+        #expect(moved.drafts.leftOnPreviousServer)
+        #expect(isEmpty(moved))
+        #expect(try Data(contentsOf: file) == data)
     }
 }

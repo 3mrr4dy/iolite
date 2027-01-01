@@ -253,6 +253,7 @@ extension AppModel {
     func moveAgent(from old: Contact.ID, to new: Contact.ID) {
         renamedAgents[old] = new
         // First, so the chat made under the new ID finds what waits to send.
+        inbox.retire(old, movingTo: new)
         drafts.move(from: old, to: new)
         moveNewSessionDraft(from: old, to: new)
         if let thread = threads.removeValue(forKey: old) {
@@ -287,6 +288,7 @@ extension AppModel {
         snoozes.forget(id)
         botPauses?.forget(id)
         phone.forgetAgent(id)
+        inbox.retire(id)
         drafts.forget(id)
         alertsCleared?(id)
         if visibleContactID == id { visibleContactID = nil }

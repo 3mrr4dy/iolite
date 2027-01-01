@@ -4,6 +4,7 @@ extension AppModel {
     /// The Inbox on the gateway's calls, telling of each new result.
     func makeInbox(_ backend: any InboxBackend) -> RoutineInbox {
         let inbox = RoutineInbox(backend: backend)
+        if !isDemo { inbox.drafts = drafts }
         inbox.announce = { [weak self] in self?.inboxResultArrived($0) }
         return inbox
     }

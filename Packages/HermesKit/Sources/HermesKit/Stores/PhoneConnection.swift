@@ -13,6 +13,7 @@ extension AppModel {
             try await phone(
                 PhoneOwner(address: address, provider: provider, account: account, gatewayID: gatewayID),
                 in: PhoneStorage(), transport: transport, lockStore: KeychainAppLockStore(),
+                movePin: Bundle.main.object(forInfoDictionaryKey: "IOLITE_DRAFT_MOVE") as? String,
                 makeSocket: { url in URLSessionWebSocket(url: url, session: session) },
                 makeScreenSocket: { url in URLSessionScreenSocket(url: url, session: session) })
         }
@@ -23,14 +24,20 @@ extension AppModel {
             phoneSignInEnded(at: address, in: PhoneStorage())
         }
 
-        /// You signed out of a server, or left it for another: deletes what this phone kept for it,
-        /// connected or not.
+        /// Remember only the last confirmed address change. The new server
+        /// must still authenticate and match the deployment pinned in the app.
+        public static func recordPhoneMove(from previous: GatewayAddress, to next: GatewayAddress) {
+            PhoneStorage().rememberMove(from: previous, to: next)
+        }
+
+        /// Explicit sign-out deletes what this phone kept for this server, connected or not.
         public static func forgetPhone(at address: GatewayAddress) { forgetPhone(at: address, in: PhoneStorage()) }
     #endif
 
     static func phone(
         _ owner: PhoneOwner, in storage: PhoneStorage, transport: any HTTPTransport,
-        lockStore: (any AppLockStore)? = nil, makeSocket: @escaping GatewayConnector.SocketFactory,
+        lockStore: (any AppLockStore)? = nil, movePin: String? = nil,
+        makeSocket: @escaping GatewayConnector.SocketFactory,
         makeScreenSocket: @escaping ScreenSocketFactory = { URLSessionScreenSocket(url: $0) }
     ) async throws -> AppModel {
         guard owner.address.baseURL.scheme == "https", owner.account.nonBlank != nil else {
@@ -51,6 +58,12 @@ extension AppModel {
         await model.restore()
         // Signed out meanwhile: what was just deleted isn't made again.
         try Task.checkCancellation()
+        do {
+            try storage.restoreMove(for: owner, scope: scope, pin: movePin)
+        } catch {
+            // Signing in should still work. Keep both files intact if they conflict.
+            model.drafts.leftOnPreviousServer = true
+        }
         storage.note(scope, of: owner)
         model.keepsWorkForOwner = owner.isConfirmed
         model.drafts.holdsOutbox = defaults.bool(forKey: PhoneStorage.heldKey)
@@ -72,6 +85,7 @@ extension AppModel {
     }
 
     static func forgetPhone(at address: GatewayAddress, in storage: PhoneStorage) {
+        storage.cancelMove(to: address)
         for scope in storage.scopes(at: address) {
             guard let defaults = storage.defaults(scope) else { continue }
             forget(scope, defaults, at: address, in: storage)
@@ -173,6 +187,42 @@ struct PhoneStorage {
     func drafts(_ scope: String) -> URL { draftsRoot.appending(path: scope, directoryHint: .isDirectory) }
     func cache(_ scope: String) -> URL { cacheRoot.appending(path: scope, directoryHint: .isDirectory) }
     func defaults(_ scope: String) -> UserDefaults? { UserDefaults(suiteName: prefix + scope) }
+
+    private func moveKey(_ address: GatewayAddress) -> String { prefix + "previous." + address.fileName }
+
+    func rememberMove(from previous: GatewayAddress, to next: GatewayAddress) {
+        list.set(previous.baseURL.absoluteString, forKey: moveKey(next))
+    }
+
+    func cancelMove(to address: GatewayAddress) {
+        list.removeObject(forKey: moveKey(address))
+    }
+
+    /// The private and public origins must be a pair the installer verified
+    /// against this exact gateway. Matching user names on two servers is insufficient.
+    @MainActor func restoreMove(for owner: PhoneOwner, scope: String, pin: String?) throws {
+        guard let origin = list.string(forKey: moveKey(owner.address)) else { return }
+        defer { cancelMove(to: owner.address) }
+        guard owner.isConfirmed, let pin, pin.count == 64,
+            let previous = try? GatewayAddress(parsing: origin), previous != owner.address,
+            previous.baseURL.scheme == "https", owner.address.baseURL.scheme == "https",
+            previous.baseURL.host?.hasSuffix(".ts.net") == true,
+            previous.baseURL.absoluteString == origin
+        else { return }
+        let pair = [origin, owner.address.baseURL.absoluteString, owner.gatewayID].joined(separator: "\n")
+        guard SHA256.hash(data: Data(pair.utf8)).map({ String(format: "%02x", $0) }).joined() == pin else { return }
+        let source = PhoneOwner(
+            address: previous, provider: owner.provider, account: owner.account, gatewayID: owner.gatewayID)
+        let old = try self.scope(for: source)
+        guard old != scope, let settings = defaults(old), settings.bool(forKey: Self.heldKey),
+            !settings.bool(forKey: Self.unconfirmedKey)
+        else { return }
+        // Releases before gateway IDs were stored still used a provider + account scope.
+        if let used = settings.string(forKey: Self.gatewayKey), used != owner.gatewayID { return }
+        try Drafts.moveHeldFile(
+            from: drafts(old).appending(path: previous.fileName),
+            to: drafts(scope).appending(path: owner.address.fileName))
+    }
 
     /// The first gateway an account used here keeps the name earlier versions gave its data. Another
     /// one behind the same address has Bots of its own, so it gets its own.

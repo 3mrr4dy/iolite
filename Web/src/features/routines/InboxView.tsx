@@ -4,7 +4,7 @@
  * that carries the run on as a chat with its Bot; and the unread count on the Routines buttons.
  */
 import { ArrowUp, Ellipsis, Mail, MailOpen } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -14,7 +14,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import { useModel } from '@/model/observable'
 import { type InboxResult, resultId, resultLine, type RoutineInbox } from '@/model/routines/inbox'
-import type { InboxChat } from '@/model/routines/inboxChat'
+import type { InboxChat, UndeliveredReply } from '@/model/routines/inboxChat'
 import { dateAndTime, ProfileLoading, ProfileNote, ProfileSection, relativeTime } from '@/features/profile/ProfileParts'
 import { SheetForm } from '@/features/profile/SheetForm'
 import { ItemView } from '@/features/thread/ItemView'
@@ -94,7 +94,7 @@ function InboxRow({ result, contact, open, mark }: { result: InboxResult; contac
 /** One result in full, and a reply that carries the run on as a chat with its Bot. */
 export function InboxResultSheet({ chat: shared, agentName, online, done }: { chat: InboxChat; agentName: string; online: boolean; done: () => void }) {
   const chat = useModel(shared)
-  const [reply, setReply] = useState('')
+  const reply = chat.draft
   const end = useRef<HTMLDivElement>(null)
   const items = chat.state.items
   const draft = chat.state.draft
@@ -110,11 +110,9 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
   }, [items.length, draft, running, chat.phase])
 
   const canSend = chat.canReply && online && reply.trim() !== ''
+  const waiting = chat.undelivered.filter((item) => item.failure !== undefined || chat.phase !== 'loading')
   const send = () => {
-    if (!canSend) return
-    const text = reply
-    setReply('')
-    void chat.reply(text)
+    if (canSend) void shared.send()
   }
   const prompt = !online ? 'Offline. Reply when the link is back.' : chat.result.running ? 'Still running. Reply when it’s done.' : `Reply to carry this run on with ${agentName}`
   const scope = `inbox:${resultId(chat.result)}`
@@ -150,7 +148,16 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
         </div>
       )}
       <div ref={end} className="sticky -bottom-4 -mx-5 -mb-4 flex flex-col gap-1.5 border-t border-border bg-floating px-5 py-3">
-        {chat.problem && <p className="text-[12.5px] text-danger">{chat.problem}</p>}
+        {/* One in doubt is looked for as the run loads. */}
+        {waiting.length > 0 && (
+          <div className="max-h-[35dvh] space-y-2 overflow-y-auto overscroll-contain">
+            {waiting.map((item) => <UndeliveredNote key={item.id} chat={shared} item={item} online={online} />)}
+          </div>
+        )}
+        {chat.problem && <p role="status" className="text-[12.5px] text-danger">{chat.problem}</p>}
+        {chat.isUnsaved && !chat.isSending && chat.hasUnsentWords && (
+          <p role="status" className="text-[12.5px] text-secondary-ink">Not saved. Copy this before you close iolite.</p>
+        )}
         <div className="flex items-end gap-2">
           <Textarea
             aria-label="Reply"
@@ -158,7 +165,7 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
             value={reply}
             rows={1}
             disabled={!chat.canReply || !online}
-            onChange={(event) => setReply(event.target.value)}
+            onChange={(event) => shared.write(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
               event.preventDefault()
@@ -177,6 +184,33 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
         </div>
       </div>
     </SheetForm>
+  )
+}
+
+/** A reply that isn't in the run: turned down, or never answered for. Nothing is sent until you press Send. */
+function UndeliveredNote({ chat, item, online }: { chat: InboxChat; item: UndeliveredReply; online: boolean }) {
+  const refused = item.failure !== undefined
+  return (
+    <section aria-label={refused ? 'Reply not sent' : 'Reply not confirmed'} className="rounded-[14px] bg-ink/[0.04] px-3 py-2.5 text-[12.5px] leading-[18px]">
+      <p role="status" className="text-ink">{refused ? item.failure : 'The gateway didn’t confirm this reply.'}</p>
+      <p dir="auto" className="mt-1 line-clamp-3 wrap-anywhere whitespace-pre-wrap text-secondary-ink">{item.text}</p>
+      {!refused && (
+        <p className="mt-1 text-secondary-ink">{online ? 'It may still have arrived. Check above before you send it again.' : 'iolite looks for it once you’re connected. It won’t be sent again by itself.'}</p>
+      )}
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={() => chat.putBack(item.id)}>
+          Put in Message Box
+        </Button>
+        {!refused && online && (
+          <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" disabled={chat.isReloading || chat.isSending} onClick={() => void chat.check()}>
+            Check Again
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 text-secondary-ink pointer-coarse:h-11" onClick={() => chat.dismiss(item.id)}>
+          Dismiss
+        </Button>
+      </div>
+    </section>
   )
 }
 

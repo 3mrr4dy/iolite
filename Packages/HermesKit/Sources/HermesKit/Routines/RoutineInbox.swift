@@ -68,6 +68,26 @@ protocol InboxBackend: AnyObject {
     /// as events.
     func submit(_ text: String, sessionID: String) async throws -> String?
     func detach(sessionID: String) async
+
+    /// What a session is attached on: another one means it has to attach again.
+    var connection: AnyObject? { get }
+    /// `messages(of:)`, with the IDs its messages were sent under.
+    func storedRun(of result: InboxResult) async throws -> (history: [HistoryMessage], submissionIDs: Set<String>)
+    /// `submit`, under an ID the stored message keeps, where the gateway takes one.
+    func submit(_ text: String, sessionID: String, submissionID: String) async throws -> String?
+}
+
+/// For a backend with no link and no IDs: the demo.
+extension InboxBackend {
+    var connection: AnyObject? { nil }
+
+    func storedRun(of result: InboxResult) async throws -> (history: [HistoryMessage], submissionIDs: Set<String>) {
+        (try await messages(of: result), [])
+    }
+
+    func submit(_ text: String, sessionID: String, submissionID: String) async throws -> String? {
+        try await submit(text, sessionID: sessionID)
+    }
 }
 
 /// The gateway's Inbox calls on the app's socket.
@@ -104,7 +124,13 @@ final class GatewayInbox: InboxBackend {
         _ = try await channel.call("inbox.read", params: params)
     }
 
+    var connection: AnyObject? { channel() }
+
     func messages(of result: InboxResult) async throws -> [HistoryMessage] {
+        try await storedRun(of: result).history
+    }
+
+    func storedRun(of result: InboxResult) async throws -> (history: [HistoryMessage], submissionIDs: Set<String>) {
         guard let auth = auth() else { throw GatewayError.disconnected }
         let page = try await auth.json(
             JSONValue.self,
@@ -112,7 +138,14 @@ final class GatewayInbox: InboxBackend {
                 "/api/sessions/\(GatewayRoutines.escape(result.sessionID))/messages?profile=\(GatewayRoutines.escape(result.profile))&inline_images=false"
         )
         guard case .array(let rows) = page["messages"] else { throw GatewayError.invalidResponse }
-        return rows.compactMap(HistoryMessage.init(storedRow:))
+        return (rows.compactMap(HistoryMessage.init(storedRow:)), Self.submissionIDs(in: rows))
+    }
+
+    /// Your messages' submission IDs, which Hermes keeps in each row's `display_metadata`.
+    static func submissionIDs(in rows: [JSONValue]) -> Set<String> {
+        Set(
+            rows.filter { $0["role"]?.stringValue == "user" }
+                .compactMap { $0["display_metadata"]?["submission_id"]?.stringValue })
     }
 
     func attach(_ result: InboxResult) async throws -> BotChat.Opened {
@@ -121,9 +154,15 @@ final class GatewayInbox: InboxBackend {
     }
 
     func submit(_ text: String, sessionID: String) async throws -> String? {
+        try await submit(text, sessionID: sessionID, submissionID: UUID().uuidString)
+    }
+
+    func submit(_ text: String, sessionID: String, submissionID: String) async throws -> String? {
         guard let channel = channel() else { throw GatewayError.disconnected }
-        _ = try await channel.call(
-            "prompt.submit", params: ["session_id": .string(sessionID), "text": .string(text)])
+        var params: [String: JSONValue] = ["session_id": .string(sessionID), "text": .string(text)]
+        // The dashboard has no such ID.
+        if await channel.dialect == .canonical { params["submission_id"] = .string(submissionID) }
+        _ = try await channel.call("prompt.submit", params: .object(params))
         return nil
     }
 
@@ -156,12 +195,16 @@ public final class RoutineInbox {
 
     /// A result that finished unread since the first read, for a notification.
     @ObservationIgnored var announce: ((InboxResult) -> Void)?
+    @ObservationIgnored weak var drafts: Drafts?
 
     @ObservationIgnored let backend: any InboxBackend
     /// Results already seen finished. `nil` until the first read: nothing older is announced.
     @ObservationIgnored private var settled: Set<String>?
     /// Read states written here and not yet seen in a list, by result.
     @ObservationIgnored private var pending: [String: Bool] = [:]
+    /// Closed results with words of yours that haven't gone, for when you open them again. In memory
+    /// only, and only for this sign-in (`clear`).
+    @ObservationIgnored private var kept: [InboxResult.ID: InboxChat] = [:]
     @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var again = false
     @ObservationIgnored private var generation = 0
@@ -214,11 +257,13 @@ public final class RoutineInbox {
         var found = full ? [] : results.filter { !listedNow.contains($0.profile) }
         var answered = full ? [] : profiles.subtracting(listedNow)
         var failure: (any Error)?
+        var linked = false
         for profile in wanted {
             do {
                 guard let listed = try await backend.list(profile: profile) else { continue }
                 answered.insert(profile)
                 found += listed
+                linked = true
             } catch {
                 failure = error
                 // A failed read keeps what this profile showed.
@@ -229,6 +274,8 @@ public final class RoutineInbox {
             }
         }
         guard self.generation == generation else { return }
+        // The gateway answers again: a reply the link dropped under is caught up with.
+        if linked, let chat { Task { await chat.catchUp() } }
         if let failure, answered.isEmpty, phase != .ready {
             if failure as? GatewayError == .disconnected { return }
             phase = .failed(AppModel.describe(failure))
@@ -279,7 +326,8 @@ public final class RoutineInbox {
     public func open(_ result: InboxResult) -> InboxChat {
         if let chat, chat.result.id == result.id { return chat }
         close()
-        let opened = InboxChat(result: result, backend: backend)
+        let opened = kept.removeValue(forKey: result.id) ?? InboxChat(result: result, backend: backend, storage: drafts)
+        opened.reopen()
         chat = opened
         if result.unread { mark(result) }
         return opened
@@ -287,19 +335,37 @@ public final class RoutineInbox {
 
     /// Lets go of the open result, and of its session if a reply attached to it.
     public func close() {
-        chat?.close()
-        chat = nil
+        guard let chat else { return }
+        if chat.keepsWords { kept[chat.id] = chat }
+        chat.close()
+        self.chat = nil
     }
 
     /// A gateway event for the open result's session, while a reply runs there.
     func route(_ event: GatewayEvent) -> Bool {
-        guard let chat, let session = chat.sessionID, event.sessionID == session else { return false }
+        guard let chat, let session = chat.sessionID, event.sessionID == session else {
+            chat?.hold(event)
+            return false
+        }
         chat.apply(event)
         return true
     }
 
     /// The socket dropped: a reply's session has to attach again.
     func detach() { chat?.detached() }
+
+    /// Stop old writers before moving a renamed Bot's drafts or removing a deleted Bot.
+    func retire(_ profile: String, movingTo successor: String? = nil) {
+        if let chat, chat.result.profile == profile {
+            close()
+            chat.abandon()
+        }
+        for (id, held) in kept where held.result.profile == profile {
+            held.abandon()
+            kept[id] = nil
+        }
+        drafts?.retireReplies(for: profile, movingTo: successor)
+    }
 
     /// Forgets everything: signed out, or switched to another gateway.
     func clear() {
@@ -308,7 +374,10 @@ public final class RoutineInbox {
         reading = nil
         queuedProfiles = []
         queuedFull = false
-        close()
+        chat?.abandon()
+        chat = nil
+        for chat in kept.values { chat.abandon() }
+        kept = [:]
         settled = nil
         pending = [:]
         results = []

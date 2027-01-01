@@ -4,6 +4,8 @@
 <dict>
 	<key>IOLITE_PAIR_HOST</key>
 	<string>$(IOLITE_PAIR_HOST)</string>
+	<key>IOLITE_DRAFT_MOVE</key>
+	<string>$(IOLITE_DRAFT_MOVE)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSFaceIDUsageDescription</key>

@@ -1,5 +1,6 @@
 import UIKit
 import UsualUI
+import HermesKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -90,7 +91,7 @@ final class RootController: UIViewController {
     }
 
     private func use(_ address: ServerAddress) {
-        conversation?.leave()
+        conversation?.switchServer()
         UserDefaults.standard.set(address.origin, forKey: savedAddress)
         show(address)
     }
@@ -101,8 +102,15 @@ final class RootController: UIViewController {
         var old: [HTTPCookie] = []
         if let conversation, conversation.server == signIn.server {
             old = conversation.close()
-        } else {
-            conversation?.leave()
+        } else if let conversation {
+            conversation.switchServer()
+            if conversation.server.isTailnet, signIn.server.takesOnlyCodes(),
+                let pin = Bundle.main.object(forInfoDictionaryKey: "IOLITE_DRAFT_MOVE") as? String, pin.count == 64,
+                let old = try? GatewayAddress(parsing: conversation.server.origin),
+                let new = try? GatewayAddress(parsing: signIn.server.origin)
+            {
+                AppModel.recordPhoneMove(from: old, to: new)
+            }
         }
         signIn.keep()
         if !signIn.isSame(as: old) {

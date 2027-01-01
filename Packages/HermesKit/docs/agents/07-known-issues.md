@@ -2,6 +2,8 @@
 
 ## Implemented today: source-supported limitations
 
+A draft file can be readable as bytes but fail decoding. Treat that as unavailable, including on a held outbox after the phone's sign-in ends. Saving an empty recovery over it used to delete the only copy. Explicit sign-out still clears local work.
+
 Implemented mitigation: gateway approval requests can fail immediately if client capabilities are missing → GatewayConnector explicitly calls client.capabilities with server_requests true after ready → retain this handshake → keep protocol tests around approval flows. This is source-backed mitigation, not a fresh live-gateway check.
 
 ## A compaction drops a user row's `display_kind` (seen 2026-12-16 on Hermes 1.0.2)

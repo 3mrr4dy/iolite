@@ -6,5 +6,7 @@ PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_PREFIX).UsualBotMobile
 // One public DNS name whose codes may sign a phone in, such as chat.example.com. Empty: private
 // tailnet names only. Set it in Signing.local.xcconfig, or in the environment of ci.sh device-local.
 IOLITE_PAIR_HOST =
+// Optional pin for a verified private-to-public address change on one gateway.
+IOLITE_DRAFT_MOVE =
 CODE_SIGN_STYLE = Automatic
 #include? "Signing.local.xcconfig"

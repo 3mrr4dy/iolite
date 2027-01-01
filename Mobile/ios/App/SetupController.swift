@@ -26,7 +26,7 @@ enum PhonePalette {
 /// server handles sign-in.
 final class SetupController: UIViewController, UITextFieldDelegate {
     private static let switchWarning =
-        "Switching signs you out. Save your drafts first. If the app hasn’t connected, old chats may remain on this phone."
+        "You’ll sign out of the current server. Drafts stay on this phone for the same account. Messages waiting to send need your review."
 
     /// An address without a sign-in: the server asks for one.
     var chosen: ((ServerAddress) -> Void)?
@@ -283,7 +283,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             message: address.origin + "\n\n" + Self.switchWarning,
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Change Server", style: .destructive) { _ in change() })
+        alert.addAction(UIAlertAction(title: "Change Server", style: .default) { _ in change() })
         present(alert, animated: true)
     }
 
@@ -426,7 +426,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
             alert.addAction(
                 UIAlertAction(
-                    title: changing ? "Change Server" : "It’s Mine", style: changing ? .destructive : .default
+                    title: changing ? "Change Server" : "It’s Mine", style: .default
                 ) {
                     [weak self] _ in self?.finish(address)
                 })

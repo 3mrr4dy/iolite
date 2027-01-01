@@ -25,6 +25,15 @@ export const local = {
       // Storage refused: keep going without it.
     }
   },
+  /** Whether the browser lets this page look at storage at all. Full storage still does. */
+  isReadable(): boolean {
+    try {
+      window.localStorage.getItem(PREFIX)
+      return true
+    } catch {
+      return false
+    }
+  },
   getJSON<T>(key: string, fallback: T): T {
     const raw = local.get(key)
     if (raw === null) return fallback

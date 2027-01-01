@@ -51,6 +51,43 @@ public final class Drafts {
     private var entries: [Contact.ID: Entry] = [:]
     /// Messages waiting to send, by chat. Not watched: the chat shows its own copy.
     private var outboxes: [Contact.ID: [QueuedMessage]] = [:]
+    /// Routine replies belong to a particular run, never to the Bot's ordinary chat.
+    private var replies: [InboxResult.ID: InboxWords] = [:]
+
+    struct InboxWords: Codable, Equatable {
+        var text = ""
+        var undelivered: [UndeliveredReply] = []
+        var putBack: UndeliveredReply?
+    }
+
+    func words(for result: InboxResult.ID) -> InboxWords { replies[result] ?? InboxWords() }
+
+    @discardableResult
+    func keep(_ words: InboxWords, for result: InboxResult.ID, flush: Bool = false) -> Bool {
+        let next = words.text.nonBlank == nil && words.undelivered.isEmpty ? nil : words
+        if replies[result] != next || flush {
+            replies[result] = next
+            saveSoon()
+        }
+        return !flush || saveChanges()
+    }
+
+    /// The gateway reuses profile names. Never leave a previous Bot's words
+    /// under a name another Bot can take.
+    func retireReplies(for profile: String, movingTo successor: String?) {
+        let prefix = profile + "/"
+        let old = replies.filter { $0.key.hasPrefix(prefix) }
+        guard !old.isEmpty else { return }
+        for (id, words) in old {
+            replies[id] = nil
+            guard let successor else { continue }
+            let key = successor + "/" + id.dropFirst(prefix.count)
+            if replies[key] == nil { replies[key] = words }
+        }
+        saveSoon()
+        save()
+    }
+
     /// `nil` keeps drafts only while the app runs, as the demo does.
     private let directory: URL?
     private var gateway: GatewayAddress?
@@ -66,6 +103,8 @@ public final class Drafts {
     /// `load`: in each chat the first message that waits is "Not sent" until you retry it, and the
     /// ones behind it wait for that.
     var holdsOutbox = false
+    /// A verified server move found work it couldn't safely put in this account's file.
+    public internal(set) var leftOnPreviousServer = false
     /// Set by the app: what was held is saved that way.
     var outboxHeld: (() -> Void)?
 
@@ -139,9 +178,10 @@ public final class Drafts {
     /// Puts these drafts in place of all the others, telling only the message boxes whose draft changed.
     private func show(
         texts: [Contact.ID: String], quotes: [Contact.ID: [DraftQuote]], outboxes: [Contact.ID: [QueuedMessage]] = [:],
-        pins: [Contact.ID: [PinnedMessage]] = [:]
+        pins: [Contact.ID: [PinnedMessage]] = [:], replies: [InboxResult.ID: InboxWords] = [:]
     ) {
         self.outboxes = outboxes
+        self.replies = replies
         for id in Set(entries.keys).union(texts.keys).union(quotes.keys).union(pins.keys) {
             let entry = entry(id)
             entry.text = texts[id] ?? ""
@@ -159,6 +199,14 @@ public final class Drafts {
         var outbox: [Contact.ID: [QueuedMessage]]?
         /// Missing from files written before pins were kept.
         var pins: [Contact.ID: [PinnedMessage]]?
+        var replies: [InboxResult.ID: InboxWords]?
+
+        static func read(_ data: Data) throws -> Self {
+            let decoder = JSONDecoder()
+            if let current = try? decoder.decode(Self.self, from: data) { return current }
+            let legacy = try decoder.decode([Contact.ID: String].self, from: data)
+            return Self(texts: legacy, quotes: [:])
+        }
     }
 
     /// Whether the file still has the chats earlier versions kept from New Chat, which is gone. Only
@@ -175,27 +223,34 @@ public final class Drafts {
 
     /// Writes a change that's still waiting, before the app goes away.
     public func save() {
-        guard pendingSave != nil else { return }
+        _ = saveChanges()
+    }
+
+    private func saveChanges() -> Bool {
+        guard pendingSave != nil else { return true }
         pendingSave?.cancel()
         pendingSave = nil
-        guard let url = fileURL, var directory else { return }
+        guard let url = fileURL, var directory else { return directory == nil }
         let held = holdsOutbox
         guard !unreadable || recover(from: url) else {
             Self.log.error("Drafts aren't readable yet, so they weren't saved")
-            return
+            return false
         }
         // Spaces and line breaks alone aren't a draft worth keeping.
         let kept = Stored(
             texts: entries.compactMapValues { $0.text.nonBlank != nil ? $0.text : nil },
             quotes: entries.compactMapValues { $0.quotes.isEmpty ? nil : $0.quotes },
             outbox: outboxes.isEmpty ? nil : outboxes,
-            pins: entries.compactMapValues { $0.pins.isEmpty ? nil : $0.pins })
+            pins: entries.compactMapValues { $0.pins.isEmpty ? nil : $0.pins },
+            replies: replies.isEmpty ? nil : replies)
         do {
-            guard !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
+            guard
+                !kept.texts.isEmpty || !kept.quotes.isEmpty || kept.outbox != nil || kept.pins?.isEmpty == false
+                    || kept.replies != nil
             else {
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 if held { finishHolding() }
-                return
+                return true
             }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             // On the folder: an atomic write replaces the file, and with it anything set on the file.
@@ -207,8 +262,10 @@ public final class Drafts {
             try JSONEncoder().encode(kept).write(
                 to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             if held { finishHolding() }
+            return true
         } catch {
             Self.log.error("Couldn't save drafts: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 
@@ -217,16 +274,16 @@ public final class Drafts {
         self.gateway = gateway
         guard let url = fileURL else { return }
         let data = try? Data(contentsOf: url)
-        unreadable = data == nil && FileManager.default.fileExists(atPath: url.path)
-        if let data, let stored = try? JSONDecoder().decode(Stored.self, from: data) {
+        let stored = data.flatMap { try? Stored.read($0) }
+        // A partial file must never turn into an empty save during sign-in recovery.
+        unreadable = stored == nil && (data != nil || FileManager.default.fileExists(atPath: url.path))
+        if let data, let stored {
             show(
                 texts: stored.texts, quotes: stored.quotes, outboxes: takingBack(stored.outbox),
-                pins: stored.pins ?? [:])
+                pins: stored.pins ?? [:], replies: stored.replies ?? [:])
             if (try? JSONDecoder().decode(LeftOver.self, from: data))?.hasEarlierChats == true { saveSoon() }
         } else {
-            show(
-                texts: data.flatMap { try? JSONDecoder().decode([Contact.ID: String].self, from: $0) } ?? [:],
-                quotes: [:])
+            show(texts: [:], quotes: [:])
         }
         // Before anything can go.
         if holdsOutbox, !unreadable {
@@ -237,7 +294,11 @@ public final class Drafts {
 
     private func takingBack(_ saved: [Contact.ID: [QueuedMessage]]?) -> [Contact.ID: [QueuedMessage]] {
         guard holdsOutbox else { return saved ?? [:] }
-        return (saved ?? [:]).mapValues { messages in
+        return Self.held(saved ?? [:])
+    }
+
+    private static func held(_ saved: [Contact.ID: [QueuedMessage]]) -> [Contact.ID: [QueuedMessage]] {
+        saved.mapValues { messages in
             messages.enumerated().map { index, message in
                 guard index == 0 || message.outbox == .sending, message.outbox != .failed else { return message }
                 var message = message
@@ -247,6 +308,26 @@ public final class Drafts {
                 return message
             }
         }
+    }
+
+    /// Make the hold durable before changing the file's name. A crash between
+    /// the move and the next sign-in must not allow an uncertain send to run.
+    static func moveHeldFile(from source: URL, to destination: URL) throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: source.path) else { return }
+        guard !files.fileExists(atPath: destination.path) else { throw CocoaError(.fileWriteFileExists) }
+        var stored = try Stored.read(Data(contentsOf: source))
+        var folder = destination.deletingLastPathComponent()
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        if let queue = stored.outbox, !queue.isEmpty {
+            stored.outbox = held(queue)
+            try JSONEncoder().encode(stored).write(
+                to: source, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+        try files.moveItem(at: source, to: destination)
     }
 
     private func finishHolding() {
@@ -263,13 +344,13 @@ public final class Drafts {
     /// Reads the file that couldn't be read at load, keeping what changed since where both have
     /// something. `false` while it still can't be read.
     private func recover(from url: URL) -> Bool {
-        guard let data = try? Data(contentsOf: url) else { return false }
+        guard let data = try? Data(contentsOf: url), let stored = try? Stored.read(data) else { return false }
         unreadable = false
-        guard let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return true }
         for (id, text) in stored.texts where entry(id).text.isEmpty { entry(id).text = text }
         for (id, quotes) in stored.quotes where entry(id).quotes.isEmpty { entry(id).quotes = quotes }
         for (id, pins) in stored.pins ?? [:] where entry(id).pins.isEmpty { entry(id).pins = pins }
         for (id, waiting) in takingBack(stored.outbox) where outboxes[id] == nil { outboxes[id] = waiting }
+        replies.merge(stored.replies ?? [:]) { current, _ in current }
         if holdsOutbox || (try? JSONDecoder().decode(LeftOver.self, from: data))?.hasEarlierChats == true { saveSoon() }
         recovered?()
         return true
