@@ -186,3 +186,18 @@ read time.
 ## A finished reply stays short when completion cannot tell the missing start (2026-12-25)
 
 After a re-attach the streamed reply is a suffix of what it will be, or the tail the replay held. `message.complete` replaces that suffix with the last stretch when the payload is longer and no earlier sealed line of the turn is inside it. Trailing whitespace and newlines are ignored in the suffix test; the finished message takes the payload's text. A tail is left as it streamed when completion has no text, when the streamed text is not a suffix of that payload, or when the payload also holds a line already sealed earlier in the turn. A drop that leaves a gap between the held draft and the replayed tail does not keep the held draft: the tail plus later deltas is the suffix completion repairs.
+
+## Restoring a session on a slow link
+
+Home and the phone drawer can appear during the same read. Use `refreshForDisplay()` for appearance only.
+Explicit refreshes, events and extra pages still need a follow-up read. Keep at most one profile in
+flight, with independent stored and live cursors. A sparse live row may update the running flag
+but must not take a stored title's place. A failed half must leave the previous list intact.
+
+Read the last session's profile first. Restore it only while New Session is untouched and that
+gateway is still current. In particular, a quote alone is unsent work. Creating a draft entry for
+every listed ID or looking up each row by scanning the entire list makes cold reads expensive.
+`SessionOpeningTests` holds replies back to check order and cancellation without timing thresholds.
+
+On iPhone, decode the cache away from the main actor only after establishing its account and
+gateway. Apply it before starting the live link. A sign-out has no reason to decode those chats.

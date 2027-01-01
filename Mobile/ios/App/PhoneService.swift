@@ -13,13 +13,15 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         case signIn, offline, wrongServer, unsupported, rateLimit
     }
 
-    init(server: ServerAddress) {
+    /// `saved`: where the phone keeps its sign-ins. Only the checks pass their own.
+    init(
+        server: ServerAddress, configuration: URLSessionConfiguration = .ephemeral, saved: HTTPCookieStorage = .shared
+    ) {
         self.server = server
         relay = ""
-        let configuration = URLSessionConfiguration.ephemeral
         let cookies = configuration.httpCookieStorage ?? HTTPCookieStorage()
         configuration.httpCookieStorage = cookies
-        signIn = PhoneSignIn(server: server, cookies: cookies)
+        signIn = PhoneSignIn(server: server, cookies: cookies, saved: saved)
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 25
         configuration.timeoutIntervalForResource = 150
@@ -98,7 +100,8 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         return answer
     }
 
-    private func request(_ path: String, json: Data? = nil) async throws -> Data {
+    /// `cookies`: sent in place of the sign-in's own, and what the answer sets isn't kept.
+    private func request(_ path: String, json: Data? = nil, cookies: [HTTPCookie]? = nil) async throws -> Data {
         guard let url = URL(string: server.origin + path), server.contains(url.absoluteString) else {
             throw Failure.wrongServer
         }
@@ -108,6 +111,12 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = json
+        }
+        if let cookies {
+            request.httpShouldHandleCookies = false
+            for (name, value) in HTTPCookie.requestHeaderFields(with: cookies) {
+                request.setValue(value, forHTTPHeaderField: name)
+            }
         }
         let (data, response) = try await data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw Failure.offline }
@@ -136,16 +145,37 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         _ = try await request("/auth/password-login", json: body)
     }
 
-    func connect() async throws -> AppModel {
-        struct Account: Decodable { let user_id: String; let provider: String? }
-        struct Deployment: Decodable {
-            struct Route: Decodable { let id: String; let signedIn: Bool }
-            let gateways: [Route]
-        }
+    private struct Account: Decodable { let user_id: String; let provider: String? }
+    private struct Deployment: Decodable {
+        struct Route: Decodable { let id: String; let signedIn: Bool }
+        let gateways: [Route]
+    }
+
+    /// Who is signed in, and the deployment's gateways. Either request may renew an old sign-in.
+    /// Some providers revoke reused tokens, and a proxy in front may drop what `/api/app` renewed. So
+    /// only `/api/auth/me` ever carries that token while the other is out, and it alone says whether
+    /// the sign-in is over.
+    private func identify() async throws -> (Account, Deployment) {
         let decoder = JSONDecoder()
-        // One after the other: either may renew an old sign-in, and a refresh token spent twice ends it.
+        guard let cookies = signIn.withoutRenewal() else {
+            let account = try decoder.decode(Account.self, from: await request("/api/auth/me"))
+            return (account, try decoder.decode(Deployment.self, from: await request("/api/app")))
+        }
+        // Cancelled with this, and as soon as the account's request fails.
+        async let early = request("/api/app", cookies: cookies)
         let account = try decoder.decode(Account.self, from: await request("/api/auth/me"))
-        let deployment = try decoder.decode(Deployment.self, from: await request("/api/app"))
+        let answer: Data
+        do {
+            answer = try await early
+        } catch Failure.signIn {
+            // It had run out after all, and has been renewed since.
+            answer = try await request("/api/app")
+        }
+        return (account, try decoder.decode(Deployment.self, from: answer))
+    }
+
+    func connect() async throws -> AppModel {
+        let (account, deployment) = try await identify()
         let routes = deployment.gateways.filter(\.signedIn)
         guard routes.count == 1, let route = routes.first,
             route.id.range(of: "^[a-zA-Z0-9_-]{1,128}$", options: .regularExpression) != nil

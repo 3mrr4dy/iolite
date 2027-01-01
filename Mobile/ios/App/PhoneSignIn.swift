@@ -23,6 +23,17 @@ final class PhoneSignIn: Sendable {
     /// No more requests may use it.
     var isClosed: Bool { stage.withLock { $0 == .closed } }
 
+    /// The sign-in without what renews it, for a request that goes beside another: it can't spend the
+    /// refresh token the other one may be using. `nil` once the short-lived part has run out, which is
+    /// when the other one is likely to renew it.
+    func withoutRenewal() -> [HTTPCookie]? {
+        let sent = Self.cookies(of: server, in: cookies).filter {
+            !PhonePairing.isSignIn($0) || $0.name.hasSuffix("hermes_session_at")
+        }
+        guard !isClosed, sent.contains(where: { PhonePairing.isSignIn($0) && !$0.value.isEmpty }) else { return nil }
+        return sent
+    }
+
     /// Keeps what the server renewed or removed.
     func save() {
         stage.withLock { stage in

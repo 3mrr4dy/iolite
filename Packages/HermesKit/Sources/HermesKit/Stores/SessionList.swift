@@ -30,7 +30,7 @@ public struct SessionRow: Identifiable, Hashable, Sendable {
 @Observable
 public final class SessionList {
     /// A Bot whose sessions are listed. `botChats`: its Bot Chats, which never are.
-    struct Source {
+    struct Source: Equatable, Sendable {
         let profile: String
         let name: String
         let botChats: Set<String>
@@ -94,6 +94,8 @@ public final class SessionList {
     @ObservationIgnored private var soon: Task<Void, Never>?
     /// Another gateway's sessions: a read under way for the last one's is dropped.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var readingAll: [Source]?
+    @ObservationIgnored private weak var readingLink: JSONRPCChannel?
 
     init(
         sources: @escaping @MainActor () -> [Source], channel: @escaping @MainActor () -> JSONRPCChannel?,
@@ -107,6 +109,13 @@ public final class SessionList {
 
     // MARK: - Reading
 
+    /// Home and the drawer can appear in the same read. Only share identical
+    /// full reads for display. Pull-to-refresh and gateway events still queue.
+    public func refreshForDisplay() async {
+        if isLoading, readingLink === channel(), readingAll == sources() { return }
+        await refresh()
+    }
+
     /// Reads the sessions of `profiles`, or of every Bot.
     public func refresh(only profiles: Set<String>? = nil) async {
         guard !isLoading else { return enqueue(profiles) }
@@ -114,20 +123,38 @@ public final class SessionList {
         let run = generation
         isLoading = true
         var problems: [String] = []
-        let sources = self.sources()
+        var sources = self.sources()
+        readingLink = channel
+        readingAll = profiles == nil ? sources : nil
+        // The first response pair should be enough to open the last session.
+        // Don't wait behind every other Bot or issue an unbounded fan-out.
+        if let first = SessionRef(id: restoring ?? selectedID)?.profile,
+            let index = sources.firstIndex(where: { $0.profile == first }), index != 0
+        {
+            let priority = sources.remove(at: index)
+            sources.insert(priority, at: 0)
+        }
+        let depth = pages
         for source in sources where profiles?.contains(source.profile) != false {
             do {
-                let (found, isLonger) = try await read(source, on: channel)
+                let (found, isLonger) = try await read(source, on: channel, depth: depth, generation: run)
                 guard run == generation else { return }
                 guard self.channel() === channel else { break }
                 if let note = adopt(found, from: source) { problems.append(note) }
-                if isLonger { longer.insert(source.profile) } else { longer.remove(source.profile) }
+                if profiles == nil, let restoring, found.contains(where: { $0.id == restoring }) {
+                    goBack()
+                }
+                if isLonger != longer.contains(source.profile) {
+                    if isLonger { longer.insert(source.profile) } else { longer.remove(source.profile) }
+                }
             } catch {
                 guard run == generation else { return }
                 guard self.channel() === channel else { break }
                 problems.append("\(source.name): \(AppModel.describe(error))")
             }
         }
+        readingAll = nil
+        readingLink = nil
         isLoading = false
         if self.channel() === channel {
             hasLoaded = true
@@ -135,7 +162,9 @@ public final class SessionList {
             if profiles == nil, !sources.isEmpty {
                 // Bots that are gone take their sessions with them.
                 let listed = Set(sources.map(\.profile))
-                rows.removeAll { !listed.contains($0.ref.profile) && $0.id != selectedID && !keeps($0.id) }
+                if rows.contains(where: { !listed.contains($0.ref.profile) }) {
+                    rows.removeAll { !listed.contains($0.ref.profile) && $0.id != selectedID && !keeps($0.id) }
+                }
                 goBack()
             }
         }
@@ -192,40 +221,54 @@ public final class SessionList {
         await refresh(only: next)
     }
 
-    /// The stored sessions, then the live ones, which say what's replying and what isn't stored yet.
-    private func read(_ source: Source, on channel: JSONRPCChannel) async throws -> ([SessionRow], longer: Bool) {
+    /// Two independent cursors on one profile. The gateway can serve one at a time,
+    /// but the next request needn't wait for a network round trip. Merge in stored
+    /// order even if the sparse live response comes first.
+    private func read(
+        _ source: Source, on channel: JSONRPCChannel, depth: Int, generation run: Int
+    ) async throws -> ([SessionRow], longer: Bool) {
+        async let stored = pages(of: source, scope: "stored", limit: 100, depth: depth, channel: channel, run: run)
+        async let live = pages(of: source, scope: "live", limit: 200, depth: depth, channel: channel, run: run)
+        let (archive, active) = try await (stored, live)
+        var positions: [SessionRef: Int] = [:]
         var found: [SessionRow] = []
-        var isLonger = false
-        for (scope, limit) in [("stored", 100), ("live", 200)] {
-            var cursor: String?
-            var seen: Set<String> = []
-            for _ in 0..<pages {
-                var params: [String: JSONValue] = [
-                    "profile": .string(source.profile), "scope": .string(scope), "picker": true,
-                    "include_hidden": false, "limit": .number(Double(limit)),
-                ]
-                if let cursor { params["cursor"] = .string(cursor) }
-                let page = try await channel.call("session.list", params: .object(params))
-                for row in try Self.rows(in: page, of: source, known: isKnown) {
-                    if let index = found.firstIndex(where: { $0.id == row.id }) {
-                        found[index].isRunning = found[index].isRunning || row.isRunning
-                    } else {
-                        found.append(row)
-                    }
-                }
-                cursor = page["next_cursor"]?.stringValue?.nonBlank
-                guard let next = cursor, seen.insert(next).inserted else {
-                    cursor = nil
-                    break
+        for batch in [archive.rows, active.rows] {
+            for row in batch {
+                if let index = positions[row.ref] {
+                    if row.isRunning { found[index].isRunning = true }
+                } else {
+                    positions[row.ref] = found.count
+                    found.append(row)
                 }
             }
-            if cursor != nil { isLonger = true }
         }
-        return (found, isLonger)
+        return (found, archive.longer || active.longer)
     }
 
-    private func isKnown(_ id: Contact.ID) -> Bool {
-        id == selectedID || id == restoring || keeps(id) || isMarked(id) || rows.contains { $0.id == id }
+    private func pages(
+        of source: Source, scope: String, limit: Int, depth: Int, channel: JSONRPCChannel, run: Int
+    ) async throws -> (rows: [SessionRow], longer: Bool) {
+        var found: [SessionRow] = []
+        var cursor: String?
+        var seen: Set<String> = []
+        for _ in 0..<depth {
+            try Task.checkCancellation()
+            guard run == generation, self.channel() === channel else { throw GatewayError.disconnected }
+            var params: [String: JSONValue] = [
+                "profile": .string(source.profile), "scope": .string(scope), "picker": true,
+                "include_hidden": false, "limit": .number(Double(limit)),
+            ]
+            if let cursor { params["cursor"] = .string(cursor) }
+            let page = try await channel.call("session.list", params: .object(params))
+            guard run == generation, self.channel() === channel else { throw GatewayError.disconnected }
+            let known = Set(rows.lazy.filter { $0.ref.profile == source.profile }.map(\.id))
+            found += try Self.rows(in: page, of: source) { id in
+                id == selectedID || id == restoring || known.contains(id) || isMarked(id) || keeps(id)
+            }
+            cursor = page["next_cursor"]?.stringValue?.nonBlank
+            guard let next = cursor, seen.insert(next).inserted else { return (found, false) }
+        }
+        return (found, cursor != nil)
     }
 
     /// Where a chat you have with a Bot comes from. Messaging apps, routines and helpers stay out.
@@ -248,7 +291,8 @@ public final class SessionList {
             let ids = [root, session["resolved_id"]?.stringValue?.nonBlank].compactMap(\.self)
             guard !ids.contains(where: source.botChats.contains) else { return nil }
             let refs = ids.compactMap { SessionRef(profile: source.profile, storedID: $0) }
-            guard let ref = refs.first(where: { known($0.id) }) ?? refs.last else { return nil }
+            // Only an alias needs the local lookup to choose between two IDs.
+            guard let ref = refs.dropLast().first(where: { known($0.id) }) ?? refs.last else { return nil }
             let title = session["title"]?.stringValue?.nonBlank ?? session["root_title"]?.stringValue?.nonBlank
             let preview = session["preview"]?.stringValue?.nonBlank
             let isRunning = session["running"]?.boolValue == true
@@ -276,7 +320,8 @@ public final class SessionList {
         if !found.isEmpty { emptied.remove(source.profile) }
         let listed = Set(found.map(\.id))
         let kept = mine.filter { !listed.contains($0.id) && ($0.isNew || $0.id == selectedID || keeps($0.id)) }
-        rows = rows.filter { $0.ref.profile != source.profile } + found + kept
+        let updated = found + kept
+        if mine != updated { rows = rows.filter { $0.ref.profile != source.profile } + updated }
         return nil
     }
 
@@ -289,6 +334,8 @@ public final class SessionList {
 
     func reset() {
         generation += 1
+        readingAll = nil
+        readingLink = nil
         soon?.cancel()
         soon = nil
         queued = []

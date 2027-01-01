@@ -16,8 +16,7 @@ extension AppModel {
             channel: { [weak self] in self?.channel },
             keeps: { [weak self] id in
                 guard let self else { return false }
-                return threads[id]?.sidebar.isRunning == true || drafts[id].nonBlank != nil
-                    || !drafts[outbox: id].isEmpty
+                return threads[id]?.sidebar.isRunning == true || drafts.hasUnsentWork(in: id)
             },
             isMarked: { [weak self] in self?.sessionMarks.isMarked($0) == true })
         list.chosenProfile = defaults.string(forKey: Self.sessionProfileKey)

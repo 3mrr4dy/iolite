@@ -118,6 +118,13 @@ public final class Drafts {
         self.directory = directory
     }
 
+    /// The session list checks unopened chats too. Looking one up mustn't make a draft entry.
+    func hasUnsentWork(in id: Contact.ID) -> Bool {
+        if outboxes[id]?.isEmpty == false { return true }
+        guard let draft = entries[id] else { return false }
+        return !draft.quotes.isEmpty || draft.text.nonBlank != nil
+    }
+
     /// The text in `id`'s message box; empty when there is none.
     public subscript(id: Contact.ID) -> String {
         get { entry(id).text }

@@ -958,6 +958,7 @@ struct ContactsSplitView<Footer: View>: View {
             private func showForDemo(_ model: AppModel) async {
                 let screen = ProcessInfo.processInfo.environment["USUALBOT_DEMO"]
                 try? await Task.sleep(for: .seconds(0.8))
+                guard !Task.isCancelled else { return }
                 switch screen {
                 case "Bots": showTab(.bots)
                 case "Routines": showTab(.routines)
@@ -965,6 +966,17 @@ struct ContactsSplitView<Footer: View>: View {
                     showTab(.routines)
                     await model.demoInterruptedReply()
                 case "Drawer": showsDrawer = true
+                case "OpenBot", "OpenSession":
+                    let target: Contact.ID?
+                    if screen == "OpenSession" {
+                        await model.sessions.refresh()
+                        target = model.sessionRows.first?.id
+                    } else {
+                        target = model.sidebarContacts.first?.id
+                    }
+                    guard let target, !Task.isCancelled else { return }
+                    FrameMark.startDemoSwitch()
+                    openFromPhone(target)
                 case "Session":
                     await model.sessions.refresh()
                     if let row = model.sessionRows.first { selection = row.id }

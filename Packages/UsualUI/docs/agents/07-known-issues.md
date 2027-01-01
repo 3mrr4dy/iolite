@@ -928,3 +928,11 @@ PhoneFrame retains visited tabs, and builds the unvisited ones and the drawer ab
 What changes with a finger, a letter, the keyboard or another chat's activity must not be read in `ContactsSplitView`, `PhoneFrame` or `ContactList`: their bodies run every tab and the open chat. The drawer's drag and search, the tab bar's keyboard state, the open panel and the rows on screen each have a view or object of their own for that. `DrawerPan` makes every other pan wait, so it has to be a `SidewaysPan.Recognizer`: with another class, it and a message's swipe to reply would each wait for the other and neither begin. `PhoneService.connect` asks for the account and the gateways one after the other on purpose, since either may renew the sign-in cookies. A 44-second Time Profiler run on an iPhone 11 with iOS 27.3.1 found no potential hangs during tab changes, drawer gestures and image viewing. A separate run covering reconnection recorded one 280 ms main-thread stall. These short runs do not establish cold-launch or long-transcript performance.
 
 In AppKit interaction tests, use performClick on the hit-tested NSButton and send mouse events directly to SwiftUI gesture regions. Its nested event loop can otherwise block the test process inside NSControlTrackMouse.
+
+## iPhone chat opening measurements
+
+`OpenBot` and `OpenSession` enter through Home on the hosted debug simulator.
+The app starts its clock at `openFromPhone` and records elapsed milliseconds at the commit
+of the first ready transcript with messages. The launch watchdog separately counts loading Home,
+the demo pause and row selection. Compare like measurements on the same kind of runner.
+Neither measurement includes a real network sign-in or the physical display's refresh.

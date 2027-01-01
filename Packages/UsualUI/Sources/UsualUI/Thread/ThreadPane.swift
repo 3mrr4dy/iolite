@@ -374,8 +374,7 @@ struct ThreadPane: View {
             #if os(iOS) && DEBUG && targetEnvironment(simulator)
                 .onChange(of: demoChatReady, initial: true) { _, ready in
                     guard ready else { return }
-                    let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ChatReady")
-                    try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: file, options: .atomic)
+                    FrameMark.demoTranscriptReady()
                 }
             #endif
             #if DEBUG
@@ -409,8 +408,8 @@ struct ThreadPane: View {
         private var demoChatReady: Bool {
             guard let thread, !thread.isNewSession, thread.phase == .ready else { return false }
             switch ProcessInfo.processInfo.environment["USUALBOT_DEMO"] {
-            case "Session": guard thread.isWorkspaceSession else { return false }
-            case "Assistant", "Conversation": guard !thread.isWorkspaceSession else { return false }
+            case "Session", "OpenSession": guard thread.isWorkspaceSession else { return false }
+            case "Assistant", "Conversation", "OpenBot": guard !thread.isWorkspaceSession else { return false }
             default: return false
             }
             return !thread.state.items.isEmpty

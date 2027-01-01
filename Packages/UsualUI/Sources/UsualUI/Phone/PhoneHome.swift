@@ -369,7 +369,7 @@
                 if list.hasLoaded { try? await Task.sleep(for: .milliseconds(360)) }
                 guard !Task.isCancelled else { return }
                 // Leaving Home mustn't cut a read short, which would show as a problem.
-                await Task { @MainActor in await list.refresh() }.value
+                await Task { @MainActor in await list.refreshForDisplay() }.value
             }
         }
     }

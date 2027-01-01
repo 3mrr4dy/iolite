@@ -74,6 +74,28 @@ struct PhoneWorkTests {
         }
     }
 
+    @Test func aCacheIsReadyOnFirstDisplayForItsOwnerOnly() async throws {
+        let phone = Phone()
+        defer { phone.clean() }
+        let owner = phone.owner(server)
+        let scope = try phone.storage.scope(for: owner)
+        let cache = OfflineCache(directory: phone.storage.cache(scope))
+        let contact = Contact(id: "scout", name: "Scout", details: AgentDetails(profile: "scout"))
+        let state = ThreadState(history: [HistoryMessage(role: "assistant", text: "Last reply")], running: false)
+        let thread = CachedThread(state: state, lastViewed: nil, unreadCount: 1)
+        try cache.save(.init(contacts: [contact], threads: ["scout": thread]), for: server)
+        let otherUser = try await phone.connect(phone.owner(server, "other"))
+        #expect(otherUser.contacts.isEmpty)
+        #expect(otherUser.threads["scout"] == nil)
+        otherUser.letGo()
+        let back = try await phone.connect(owner)
+        #expect(back.contacts.map(\.id) == ["scout"])
+        #expect(back.threads["scout"]?.state.items.last?.content == .assistant("Last reply"))
+        back.letGo()
+        AppModel.forgetPhone(at: server, in: phone.storage)
+        #expect(cache.load(for: server) == nil)
+    }
+
     @Test func anExpiredSignInKeepsUnsentWorkForTheSameAccountAlone() async throws {
         let phone = Phone()
         defer { phone.clean() }

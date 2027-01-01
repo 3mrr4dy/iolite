@@ -134,6 +134,22 @@ for screen in Home Assistant HomeLight Bots Routines RoutineReply Drawer Compose
   xcrun simctl io "$udid" screenshot "$out/$screen.png"
   test -s "$out/$screen.png"
 done
+# Start on Home. Unlike watch's launch time, the second field is measured inside
+# the app from choosing the chat until the frame with its transcript commits.
+for screen in OpenBot OpenSession; do
+  xcrun simctl terminate "$udid" "$bundle" || true
+  ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/ChatReady"
+  rm -f "$ready"
+  launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
+  pid=${launched##* }
+  if ! watch "$pid" "$screen" "$ready"; then
+    stuck=1
+    continue
+  fi
+  read -r owner ms < "$ready"
+  [[ "$owner" == "$pid" && "$ms" =~ ^[0-9]+$ ]]
+  echo "$screen selection_to_frame_ms=$ms"
+done
 # Each chat again on a fresh install, as its first opening is the one that sometimes swells.
 rounds=1
 if [[ "${IOS_STRESS:-false}" == true ]]; then rounds=7; fi

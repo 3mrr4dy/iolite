@@ -182,6 +182,26 @@ struct SessionListTests {
         #expect(model.sessions.selectedID == id)
     }
 
+    @Test func theOnlyQuoteKeepsAnOtherwiseEmptySessionInTheList() async throws {
+        let gateway = ScriptedGateway()
+        let model = await model(on: gateway)
+        let id = try #require(SessionRef(profile: "scout", storedID: "pending")).id
+        let quote = DraftQuote(author: "Scout", excerpt: "Found it", mention: nil, lines: ["Found it"], note: "")
+        model.drafts[quotes: id] = [quote]
+        let reading = Task { await model.sessions.refresh() }
+        let page: JSONValue = [
+            "sessions": [
+                ["id": "pending", "source": "tui", "message_count": 0],
+                ["id": "empty", "source": "tui", "message_count": 0],
+            ]
+        ]
+        _ = try await gateway.answer(0, method: "session.list", result: page)
+        _ = try await gateway.answer(1, method: "session.list", result: ["sessions": []])
+        await reading.value
+        #expect(model.sessions.rows.map(\.id) == [id])
+        #expect(model.drafts[quotes: id] == [quote])
+    }
+
     @Test func startingAFileDropKeepsNewSessionOpenDuringTheFirstRead() async throws {
         let gateway = ScriptedGateway()
         let model = await model(on: gateway)

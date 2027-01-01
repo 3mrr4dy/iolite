@@ -23,6 +23,13 @@ struct OfflineCache: Sendable {
         return try? JSONDecoder().decode(Snapshot.self, from: data)
     }
 
+    /// Only the signed-in owner can request this file. Do the read and the
+    /// potentially multi-megabyte decode outside the UI actor.
+    @concurrent func readForLaunch(for gateway: GatewayAddress) async -> Snapshot? {
+        guard !Task.isCancelled else { return nil }
+        return load(for: gateway)
+    }
+
     /// Writes now, after any write `saveLater` queued, so an older snapshot never lands last.
     func save(_ snapshot: Snapshot, for gateway: GatewayAddress) throws {
         try Self.writes.sync { try write(snapshot, for: gateway) }

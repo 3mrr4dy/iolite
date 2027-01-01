@@ -92,5 +92,18 @@ node --test Mobile/android/tests/save.test.mjs
 - The standalone builds do not register for APNs or FCM. Background notifications while the app is closed require additional signing and server configuration.
 - The app can't claim arbitrary private server domains. Links opened outside the app may go to the browser.
 
+## Opening a chat
 
-The simulator workflow measures peak resident memory up to the first workspace marker. Later menu animations are captured separately. Each chat also starts once on a clean install. Select **stress** for seven rounds in a manual workflow run. A failed launch or timeout fails the job.
+On iPhone a valid saved login lets the app check the account and workspace together. Only the
+account check can renew sign-in during that parallel read. The app waits for both checks before
+opening the account's cache. It reads the last session's Bot first and leaves a new draft open
+if you have started writing.
+
+The simulator workflow records memory and launch time up to the relevant ready marker. Each chat
+also starts once on a clean install. Select **stress** for seven rounds in a manual workflow run.
+A failed launch or timeout fails the job.
+
+For **OpenBot** and **OpenSession**, look for `selection_to_frame_ms` in the workflow log.
+It measures from choosing the chat on Home until the first populated transcript frame is committed.
+This excludes application startup, the demo pause and fetching the list. It uses local demo data
+on a hosted Debug simulator. Use a physical device to assess real network and touch latency.

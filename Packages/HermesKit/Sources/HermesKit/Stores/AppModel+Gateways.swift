@@ -153,7 +153,10 @@ extension AppModel {
 
     /// Reads what this device kept for `gateway` from its last connection.
     func loadCache(for gateway: GatewayAddress) {
-        guard let snapshot = cache.load(for: gateway) else { return }
+        if let snapshot = cache.load(for: gateway) { applyCache(snapshot) }
+    }
+
+    func applyCache(_ snapshot: OfflineCache.Snapshot) {
         contacts = snapshot.contacts
         threads = snapshot.threads.reduce(into: [:]) { threads, entry in
             threads[entry.key] = makeThread(entry.key, cached: entry.value)

@@ -60,7 +60,7 @@
                 // user closes it in the meantime, skip the read altogether.
                 if list.hasLoaded { try? await Task.sleep(for: .milliseconds(360)) }
                 guard !Task.isCancelled else { return }
-                await Task { @MainActor in await list.refresh() }.value
+                await Task { @MainActor in await list.refreshForDisplay() }.value
             }
             .onChange(of: isOpen) { _, open in if !open { closeSearch() } }
             .onChange(of: focused) { _, now in if now { isSearching = true } }

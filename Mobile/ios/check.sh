@@ -9,6 +9,13 @@ swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift App/Phone
     Tests/pairing.swift Tests/signout.swift Tests/main.swift -o "$out/rules"
 "$out/rules" ../shared/rules.tsv
 
+# The real PhoneService, with a stand-in for the parts of HermesKit it uses and a server in the process.
+swiftc -swift-version 6 -parse-as-library -module-name HermesKit -emit-module -emit-module-path "$out/HermesKit.swiftmodule" \
+    -emit-object -o "$out/HermesKit.o" Tests/connect/HermesKit.swift
+swiftc -swift-version 6 -parse-as-library -I "$out" App/ServerAddress.swift App/PhonePairing.swift App/PhoneSignIn.swift \
+    App/PhoneService.swift Tests/connect/connect.swift "$out/HermesKit.o" -o "$out/connect"
+"$out/connect"
+
 # The build refuses a public name the app would ignore (ServerAddress.pairHost).
 for host in "" chat.example.com a.b-c.example.xn--p1ai; do bash pair-host.sh "$host"; done
 for host in https://chat.example.com chat.example.com/ chat.example.com:443 Chat.example.com '*.example.com' \

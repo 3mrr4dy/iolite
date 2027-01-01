@@ -23,6 +23,29 @@ import SwiftUI
 /// of sight; `texts` and `hidden_texts`, messages' styled text built again; `measures` and
 /// `hidden_measures`, text laid out to measure it.
 @MainActor public enum FrameMark {
+    #if os(iOS) && DEBUG && targetEnvironment(simulator)
+        // The hosted demo only. Exclude process launch, waiting on Home and choosing a row.
+        // End on the commit carrying a nonempty transcript, not on the first blank chat frame.
+        private static var selectedAt: CFTimeInterval?
+
+        static func startDemoSwitch() {
+            selectedAt = CACurrentMediaTime()
+        }
+
+        static func demoTranscriptReady() {
+            let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ChatReady")
+            let pid = ProcessInfo.processInfo.processIdentifier
+            guard let start = selectedAt else {
+                try? Data(String(pid).utf8).write(to: file, options: .atomic)
+                return
+            }
+            afterCommit {
+                let ms = Int(((CACurrentMediaTime() - start) * 1000).rounded())
+                try? Data("\(pid) \(ms)\n".utf8).write(to: file, options: .atomic)
+            }
+        }
+    #endif
+
     /// Runs `work` once the frame being built now has been handed to the screen: after Core
     /// Animation's commit, at the end of this turn of the main run loop, or the next one if this
     /// turn's commit has already run. One observer, added once, that stays: one added during the

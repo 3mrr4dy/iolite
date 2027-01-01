@@ -55,7 +55,9 @@ extension AppModel {
             makeScreenSocket: makeScreenSocket)
         // Complete the ordinary restoration gate. No bearer credentials are
         // read from another app or written for cookie-backed connections.
+        async let loading = model.cache.readForLaunch(for: owner.address)
         await model.restore()
+        let snapshot = await loading
         // Signed out meanwhile: what was just deleted isn't made again.
         try Task.checkCancellation()
         do {
@@ -68,7 +70,7 @@ extension AppModel {
         model.keepsWorkForOwner = owner.isConfirmed
         model.drafts.holdsOutbox = defaults.bool(forKey: PhoneStorage.heldKey)
         model.drafts.outboxHeld = { defaults.removeObject(forKey: PhoneStorage.heldKey) }
-        model.showPhone(owner, transport: transport)
+        model.showPhone(owner, transport: transport, snapshot: snapshot)
         return model
     }
 
@@ -119,7 +121,9 @@ extension AppModel {
             lockStore: lockStore, makeSocket: makeSocket, makeScreenSocket: makeScreenSocket)
     }
 
-    private func showPhone(_ owner: PhoneOwner, transport: any HTTPTransport) {
+    private func showPhone(
+        _ owner: PhoneOwner, transport: any HTTPTransport, snapshot: OfflineCache.Snapshot? = nil
+    ) {
         let address = owner.address
         let saved =
             gateways.first { $0.address == address } ?? SavedGateway(address: address, name: "Hermes", notifies: false)
@@ -127,7 +131,7 @@ extension AppModel {
         gatewayList.save(gateways)
         gatewayList.activeAddress = address
         gatewayInput = address.baseURL.absoluteString
-        loadCache(for: address)
+        if let snapshot { applyCache(snapshot) }
         let identity = TokenSet(
             accessToken: "", refreshToken: "", expiresAt: .distantFuture, provider: owner.provider,
             userID: owner.account)
