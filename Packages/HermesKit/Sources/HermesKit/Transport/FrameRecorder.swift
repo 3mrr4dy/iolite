@@ -22,16 +22,20 @@
         private static let secretParams = [
             "vault.add": ["secret"], "vault.update": ["secret"], "vault.unlock": ["password"],
         ]
-        /// Tests: sees every line as it would be written.
-        static let observer = Mutex<(@Sendable (String) -> Void)?>(nil)
+        /// Keep the collection alive for exactly the frames that started while it was installed.
+        /// No global callback or captured stack storage on the socket's read loop.
+        final class Capture: Sendable {
+            let lines = Mutex<[String]>([])
+        }
+        static let observer = Mutex<Capture?>(nil)
 
         static func record(_ direction: String, _ text: String) {
-            let observing = observer.withLock { $0 != nil }
-            guard fileURL != nil || observing else { return }
+            let capture = observer.withLock { $0 }
+            guard fileURL != nil || capture != nil else { return }
             let frame = (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .string(text)
             let entry: JSONValue = ["dir": .string(direction), "frame": direction == "out" ? redacted(frame) : frame]
             guard var line = try? JSONEncoder().encode(entry) else { return }
-            observer.withLock { $0?(String(decoding: line, as: UTF8.self)) }
+            capture?.lines.withLock { $0.append(String(decoding: line, as: UTF8.self)) }
             guard let fileURL else { return }
             line.append(0x0A)
             lock.withLock { _ in

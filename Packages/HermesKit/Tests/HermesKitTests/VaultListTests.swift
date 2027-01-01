@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import HermesKit
@@ -292,11 +291,28 @@ struct VaultRedactionTests {
     struct VaultRecordingTests {
         /// Lines the recorder would write while `body` ran. Other suites' frames may be among them.
         private func recorded(during body: () async throws -> Void) async rethrows -> [String] {
-            let lines = Mutex<[String]>([])
-            FrameRecorder.observer.withLock { $0 = { text in lines.withLock { $0.append(text) } } }
+            let capture = FrameRecorder.Capture()
+            FrameRecorder.observer.withLock { $0 = capture }
             defer { FrameRecorder.observer.withLock { $0 = nil } }
             try await body()
-            return lines.withLock { $0 }
+            return capture.lines.withLock { $0 }
+        }
+
+        @Test func concurrentReadersKeepSeparateCaptures() async {
+            for batch in 0..<3 {
+                let lines = await recorded {
+                    await withTaskGroup(of: Void.self) { tasks in
+                        for index in 0..<128 {
+                            tasks.addTask {
+                                FrameRecorder.record("in", "[\"capture-\(batch)\", \(index)]")
+                            }
+                        }
+                    }
+                }
+                let ours = lines.filter { $0.contains("capture-\(batch)") }
+                #expect(Set(ours).count == 128)
+                #expect(!lines.contains { $0.contains("capture-\(batch - 1)") })
+            }
         }
 
         @Test func secretsAndTheirRepliesAreNeverRecorded() async throws {
