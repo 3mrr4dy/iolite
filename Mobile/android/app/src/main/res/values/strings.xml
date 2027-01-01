@@ -3,7 +3,8 @@
     <string name="app_name">iolite</string>
     <string name="connect_title">Connect to iolite</string>
     <string name="connect_again">Change server</string>
-    <string name="connect_about">Your chats stay on your own Hermes server. Keep Tailscale connected on this phone to reach it.</string>
+    <string name="connect_about">Your chats stay on your own Hermes server.</string>
+    <string name="connect_tailscale">Keep Tailscale connected on this phone to reach it.</string>
     <string name="scan">Scan Code</string>
     <string name="scan_where">On your computer, open iolite and choose Settings → General → Connect Phone by QR.</string>
     <string name="type_address">Enter Address Instead</string>
@@ -18,6 +19,7 @@
     <string name="address_extra">Enter only the server’s address, without a path, sign-in or other details.</string>
     <string name="address_invalid">Check the address. It looks like https://iolite.your-tailnet.ts.net.</string>
     <string name="address_code">Use Scan Code for a sign-in code. Here, enter only the server’s address.</string>
+    <string name="address_scan">This server signs you in with a code. Use Scan Code.</string>
     <string name="owner_title">Is this your server?</string>
     <string name="owner_about">%1$s isn’t a Tailscale address. Whoever runs it can read your chats and what you type to sign in. Continue only if you run it yourself.</string>
     <string name="owner_yes">It’s Mine</string>
@@ -31,13 +33,15 @@
     <string name="sign_in_page">Use Sign-In Page</string>
     <string name="scan_problem">Can’t use this code</string>
     <string name="code_wrong">That isn’t an iolite code. Scan the one from Connect Phone by QR.</string>
-    <string name="scan_preparing">Your phone is still getting the scanner ready. Try again in a minute, or enter the address instead.</string>
-    <string name="scan_camera">Allow Google Play services to use the camera in your phone’s settings, or enter the address instead.</string>
-    <string name="scan_unavailable">The scanner needs Google Play services, which isn’t answering on this phone. Enter the address instead.</string>
+    <string name="scan_preparing">Your phone is still getting the scanner ready. Try again in a minute.</string>
+    <string name="scan_camera">Allow Google Play services to use the camera in your phone’s settings.</string>
+    <string name="scan_unavailable">The scanner needs Google Play services, which isn’t answering on this phone.</string>
     <string name="pair_expired">This code has expired or was already used. Make a new one on your computer and scan it.</string>
     <string name="pair_busy">Too many tries. Wait a minute, then scan a new code.</string>
     <string name="pair_unsupported">This server can’t sign you in with a code yet. Update iolite on it, or use its sign-in page.</string>
     <string name="pair_unreachable">Can’t reach the server. Check that this phone is online and Tailscale is connected, then scan a new code.</string>
+    <string name="pair_unsupported_public">This server can’t sign you in with a code yet. Update iolite on it, then scan a new code.</string>
+    <string name="pair_unreachable_public">Can’t reach the server. Check that this phone is online, then scan a new code.</string>
     <string name="pair_server">The server couldn’t sign you in. Make a new code on your computer and scan it.</string>
     <string name="problem_title">Can’t open iolite</string>
     <string name="retry">Try Again</string>
@@ -45,6 +49,10 @@
     <string name="change_server">Change Server</string>
     <string name="shortcut_reload">Reload</string>
     <string name="shortcut_server">Server Address</string>
+    <string name="signed_out_title">Scan to sign in</string>
+    <string name="signed_out_about">This phone isn’t signed in any more. On your computer, open iolite, choose Settings → General → Connect Phone by QR, and scan the code.</string>
+    <string name="problem_unreachable_public">Can’t reach %1$s. Check this phone’s connection and that the server is on.</string>
+    <string name="problem_refused_public">The server refused this phone. Try again, or scan a new code.</string>
     <string name="problem_offline">You’re offline. iolite opens by itself once you’re connected.</string>
     <string name="problem_unreachable">Can’t reach %1$s. Check that Tailscale is connected and the server is on.</string>
     <string name="problem_certificate">The server’s certificate couldn’t be checked. Check the address and the server’s HTTPS setup.</string>

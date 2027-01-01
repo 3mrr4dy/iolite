@@ -70,9 +70,23 @@ final class AddressRules {
         return url != null && url.startsWith(origin + "/");
     }
 
+    /** Whether this is {@code host} itself, on the usual port. Never for an empty one. */
+    boolean isHost(String host) {
+        return !host.isEmpty() && origin.equals("https://" + host);
+    }
+
+    /** Whether {@code url} is this server's own sign-in, which asks for a password. */
+    boolean asksToSignIn(String url) {
+        if (!contains(url)) return false;
+        String path = url.substring(origin.length());
+        path = path.substring(0, firstOf(path, "?#"));
+        return path.equals("/login") || path.startsWith("/login/") || path.startsWith("/auth/");
+    }
+
     Destination destination(String url) {
+        // A link holding a sign-in code opens nowhere, not even in the page.
+        if (url == null || url.contains(SetupCode.MARK)) return Destination.BLOCKED;
         if (contains(url)) return Destination.APP;
-        if (url == null) return Destination.BLOCKED;
         String lower = url.toLowerCase(Locale.ROOT);
         if (lower.startsWith("mailto:") || lower.startsWith("tel:")) return Destination.EXTERNAL;
         String rest;

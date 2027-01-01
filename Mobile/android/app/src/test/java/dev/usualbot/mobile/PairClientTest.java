@@ -31,6 +31,7 @@ public class PairClientTest {
         final Map<String, String> asked = new LinkedHashMap<>();
         URL opened;
         int opens;
+        String host = "bot.example.ts.net";
         int status = 200;
         String type = "application/json";
         String body = "{\"ok\":true}";
@@ -42,7 +43,8 @@ public class PairClientTest {
         }
 
         PairClient.Result pair() {
-            return PairClient.exchange(SetupCode.parse("https://bot.example.ts.net/#iolite-pair=" + SECRET), url -> {
+            SetupCode code = SetupCode.parse("https://" + host + "/#iolite-pair=" + SECRET, "iolite.example.com");
+            return PairClient.exchange(code, url -> {
                 opened = url;
                 opens++;
                 return this;
@@ -117,6 +119,14 @@ public class PairClientTest {
         assertFalse(server.asked.toString().contains(SECRET));
         // The server takes a request with either of these for a web page's.
         assertFalse(server.asked.containsKey("Origin") || server.asked.containsKey("Referer"));
+    }
+
+    @Test
+    public void usesTheSameRouteOnThePublicServer() {
+        Server server = new Server();
+        server.host = "iolite.example.com";
+        assertEquals(List.of(COOKIE), server.pair().cookies);
+        assertEquals("https://iolite.example.com/auth/iolite/pair", server.opened.toString());
     }
 
     @Test

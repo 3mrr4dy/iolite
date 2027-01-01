@@ -16,10 +16,13 @@ import java.util.Collections;
 final class PageClient extends WebViewClient {
     private final MainActivity activity;
     private final AddressRules server;
+    /** Whether scanning is the only way to sign in, so the server's own sign-in page never shows. */
+    private final boolean codeOnly;
 
-    PageClient(MainActivity activity, AddressRules server) {
+    PageClient(MainActivity activity, AddressRules server, boolean codeOnly) {
         this.activity = activity;
         this.server = server;
+        this.codeOnly = codeOnly;
     }
 
     @Override
@@ -29,6 +32,10 @@ final class PageClient extends WebViewClient {
             // Attachments and sandboxed widgets. They stay inside the page's own content policy.
             boolean local = url.startsWith("about:") || url.startsWith("blob:") || url.startsWith("data:");
             return !local && !server.contains(url);
+        }
+        if (codeOnly && server.asksToSignIn(url)) {
+            activity.signedOut();
+            return true;
         }
         switch (server.destination(url)) {
             case APP:
@@ -63,7 +70,9 @@ final class PageClient extends WebViewClient {
     // Unlike onPageCommitVisible, this doesn't wait for the page to be drawn.
     @Override
     public void doUpdateVisitedHistory(WebView view, String url, boolean again) {
-        if (server.contains(url)) activity.arrived();
+        // One the check above wasn't asked about.
+        if (codeOnly && server.asksToSignIn(url)) activity.signedOut();
+        else if (server.contains(url)) activity.arrived();
     }
 
     @Override
@@ -80,7 +89,8 @@ final class PageClient extends WebViewClient {
     public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
         if (!request.isForMainFrame() || !server.contains(request.getUrl().toString())) return;
         int status = response.getStatusCode();
-        if (status == 403) activity.fail(activity.getString(R.string.problem_refused), false);
+        if (status == 401 && codeOnly) activity.signedOut();
+        else if (status == 403) activity.refused();
         else if (status >= 500) activity.fail(activity.getString(R.string.problem_server, status), true);
     }
 

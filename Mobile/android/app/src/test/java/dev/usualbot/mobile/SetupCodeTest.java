@@ -8,20 +8,25 @@ import org.junit.Test;
 
 public class SetupCodeTest {
     private static final String ORIGIN = "https://bot.example.ts.net";
+    private static final String PUBLIC = "iolite.example.com";
+    /** A build without a public server. */
+    private static final String NONE = "";
     /** 43 characters, using the whole alphabet's edges. */
     private static final String SECRET = "AZaz09_-AZaz09_-AZaz09_-AZaz09_-AZaz09_-AZa";
 
     @Test
     public void splitsTheSignInCodeFromTheAddress() {
-        SetupCode code = SetupCode.parse(ORIGIN + "/#iolite-pair=" + SECRET);
-        assertEquals(ORIGIN, code.address.origin);
-        assertEquals(SECRET, code.secret);
-        assertFalse(code.toString().contains(SECRET));
+        for (String host : new String[] {NONE, PUBLIC}) {
+            SetupCode code = SetupCode.parse(ORIGIN + "/#iolite-pair=" + SECRET, host);
+            assertEquals(ORIGIN, code.address.origin);
+            assertEquals(SECRET, code.secret);
+            assertFalse(code.toString().contains(SECRET));
+        }
     }
 
     @Test
     public void stillReadsACodeThatOnlyNamesTheServer() {
-        SetupCode code = SetupCode.parse(ORIGIN);
+        SetupCode code = SetupCode.parse(ORIGIN, PUBLIC);
         assertEquals(ORIGIN, code.address.origin);
         assertNull(code.secret);
     }
@@ -54,6 +59,35 @@ public class SetupCodeTest {
             "https://a.b.example.ts.net" + pair + SECRET,
             "https://example.ts.net" + pair + SECRET,
         };
-        for (String text : refused) assertNull(text, SetupCode.parse(text));
+        for (String text : refused) {
+            assertNull(text, SetupCode.parse(text, NONE));
+            assertNull(text, SetupCode.parse(text, PUBLIC));
+        }
+    }
+
+    @Test
+    public void takesAPublicCodeOnlyForTheServerItWasBuiltFor() {
+        String code = "/#iolite-pair=" + SECRET;
+        SetupCode read = SetupCode.parse("https://" + PUBLIC + code, PUBLIC);
+        assertEquals("https://" + PUBLIC, read.address.origin);
+        assertEquals(SECRET, read.secret);
+        assertNull(SetupCode.parse("https://" + PUBLIC + code, NONE));
+        String[] refused = {
+            // It has no password sign-in to fall back on.
+            "https://" + PUBLIC,
+            "http://" + PUBLIC + code,
+            "https://" + PUBLIC + ":443" + code,
+            "https://" + PUBLIC + ":8443" + code,
+            "https://" + PUBLIC + "." + code,
+            "https://IOLITE.example.com" + code,
+            "https://other.example.com" + code,
+            "https://example.com" + code,
+            "https://x." + PUBLIC + code,
+            "https://x" + PUBLIC + code,
+            "https://" + PUBLIC + ".evil.example" + code,
+            "https://" + PUBLIC + "@evil.example" + code,
+            "https://evil.example/" + PUBLIC + code,
+        };
+        for (String text : refused) assertNull(text, SetupCode.parse(text, PUBLIC));
     }
 }

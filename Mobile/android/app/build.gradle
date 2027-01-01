@@ -2,6 +2,17 @@ plugins {
     id 'com.android.application'
 }
 
+// A server phones reach without Tailscale, where a scanned code is the only way to sign in. One exact
+// host name: -PiolitePairHost=iolite.example.com, or IOLITE_PAIR_HOST. Empty for none.
+def pairHost = providers.gradleProperty('iolitePairHost')
+        .orElse(providers.environmentVariable('IOLITE_PAIR_HOST')).getOrElse('')
+def hostName = '(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]([a-z0-9-]{0,61}[a-z0-9])?'
+def privateName = '(.*[.])?(ts[.]net|localhost)'
+if (!pairHost.isEmpty() && (!(pairHost ==~ hostName) || pairHost ==~ privateName)) {
+    throw new GradleException('iolitePairHost must be one public host name in lowercase, such as ' +
+            'iolite.example.com, without https://, a port, a path or a wildcard.')
+}
+
 android {
     namespace = 'dev.usualbot.mobile'
     compileSdk = 36
@@ -14,6 +25,11 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = '0.2.0'
+        buildConfigField 'String', 'PAIR_HOST', "\"${pairHost}\""
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {

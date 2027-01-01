@@ -43,3 +43,19 @@ test('no plain http, no added authorities, no web debugging, no camera permissio
   assert.doesNotMatch(java, /TrustManager|HostnameVerifier|handler\.proceed|setWebContentsDebuggingEnabled\((?!false)/)
   assert.match(manifest, /permission\.CAMERA" tools:node="remove"/)
 })
+
+test('a build names one exact public host, or stops', () => {
+  const build = readFileSync(new URL('../app/build.gradle', import.meta.url), 'utf8')
+  const rule = (name) => new RegExp(`^(?:${build.match(new RegExp(`def ${name} = '(.*)'`))[1]})$`)
+  const [host, hidden] = [rule('hostName'), rule('privateName')]
+  const allowed = (name) => host.test(name) && !hidden.test(name)
+  for (const name of ['iolite.example.com', 'a.co', 'a-b.example.co.uk', 'iolite.xn--mgbh0fb']) assert.ok(allowed(name), name)
+  const refused = [
+    ' iolite.example.com', 'iolite.example.com\n', 'Iolite.example.com', 'https://iolite.example.com', 'iolite.example.com/',
+    'iolite.example.com:443', '*.example.com', 'iolite.example.com.', 'iolite..com', '-iolite.example.com', 'iolite-.example.com',
+    'iolite', 'localhost', 'app.localhost', '100.101.102.103', '[::1]', 'bot.example.ts.net', 'ts.net', 'a.com,b.com', 'a.com b.com',
+    'user@example.com', 'iolite_x.example.com', 'bücher.example.com', 'x".example.com', `${'a'.repeat(64)}.com`, `${'a.'.repeat(126)}com`
+  ]
+  for (const name of refused) assert.ok(!allowed(name), name)
+  assert.match(build, /pairHost ==~ hostName\) \|\| pairHost ==~ privateName/)
+})

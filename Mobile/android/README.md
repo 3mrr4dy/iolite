@@ -14,13 +14,20 @@ A Java app around the system web view. Your server's page is the app. Setup, sca
 - `SetupCode` separates the code from the address. `PairClient` sends it once as `{"code":"…"}` to `POST /auth/iolite/pair`, with no redirects and no second try. It's in no address, saved preference, log, clipboard or page.
 - The server answers `200` with `{"ok":true}` and its usual sign-in cookies. They go straight into the web view's cookie store. A cookie with a `Domain` is refused, and `Secure` and `HttpOnly` are added when missing.
 - `401` means the code expired or was used, `429` too many tries. `404` and `405` mean the server is too old for codes, so the app offers its sign-in page.
+- A link that holds a code opens nowhere from the page.
 - Scan inside the app. The phone's own camera opens codes in the browser, because an app can't claim every private server's address.
+
+## A server without Tailscale
+
+Build with `-PiolitePairHost=iolite.example.com`, or set `IOLITE_PAIR_HOST`, to also take sign-in codes for that one public server. It's a lowercase host name alone: the build stops at an address, port, path, wildcard, IP address or `.ts.net` name. It's empty by default, and Tailscale servers work either way.
+
+Scanning is the only way to sign in there. The app never shows that server's `/login` or `/auth/` pages. When a sign-in ends, it asks for a new code. A phone that can't scan can't use that server.
 
 ## Google's code scanner
 
 Scanning uses `play-services-code-scanner`, so the app needs no camera permission. Google says codes are read on the phone and never sent to its servers. Its library does [send usage data](https://developers.google.com/ml-kit/android-data-disclosure), such as the phone's model, the app's package name, speed and errors. Google asks apps to tell people so.
 
-A phone without Google Play services can't scan. **Enter Address Instead** and the server's sign-in page work there.
+A phone without Google Play services can't scan. **Enter Address Instead** and the server's sign-in page work there, for a server on Tailscale.
 
 ## Updating an installed app
 

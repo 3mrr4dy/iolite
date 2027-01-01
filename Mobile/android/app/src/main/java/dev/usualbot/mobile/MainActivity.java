@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         chrome = new PageChrome(this, server);
         saver = new FileSaver(this, web, server);
-        web.setWebViewClient(new PageClient(this, server));
+        web.setWebViewClient(new PageClient(this, server, codeOnly()));
         web.setWebChromeClient(chrome);
         web.setDownloadListener((url, agent, disposition, mime, length) -> saver.start(url, disposition, mime));
         root.addView(web, 0, fill());
@@ -399,12 +399,32 @@ public final class MainActivity extends Activity {
         // A certificate problem ends the load too, and has already said so.
         if (failed) return;
         String words = offline
-                ? getString(R.string.problem_offline) : getString(R.string.problem_unreachable, server.origin);
+                ? getString(R.string.problem_offline)
+                : getString(server.tailnet ? R.string.problem_unreachable : R.string.problem_unreachable_public,
+                        server.origin);
         fail(words, true);
+    }
+
+    void refused() {
+        fail(getString(server.tailnet ? R.string.problem_refused : R.string.problem_refused_public), false);
+    }
+
+    /** The server wants a new sign-in, and here that takes a code. */
+    void signedOut() {
+        fail(R.string.signed_out_title, getString(R.string.signed_out_about), false);
+    }
+
+    /** Whether this is the public server, which has no password sign-in. */
+    private boolean codeOnly() {
+        return server != null && server.isHost(BuildConfig.PAIR_HOST);
     }
 
     /** {@code passing}: worth trying again without being asked. */
     void fail(String words, boolean passing) {
+        fail(R.string.problem_title, words, passing);
+    }
+
+    private void fail(int title, String words, boolean passing) {
         failed = true;
         loading = false;
         clock.removeCallbacks(giveUp);
@@ -416,9 +436,14 @@ public final class MainActivity extends Activity {
         if (editing || (panel != null && words.equals(problem))) return;
         Panel column = showPanel(R.drawable.io_disconnected);
         problem = words;
-        column.title(R.string.problem_title, 24);
+        column.title(title, 24);
         column.text(words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        column.primary(R.string.retry, this::reload);
+        if (title == R.string.signed_out_title) {
+            column.primary(R.string.scan, this::scan);
+        } else {
+            column.primary(R.string.retry, this::reload);
+            if (codeOnly() && !passing) column.button(R.string.scan, this::scan);
+        }
         Intent tailscale = server.tailnet && passing ? getPackageManager().getLaunchIntentForPackage(TAILSCALE) : null;
         if (tailscale != null) column.button(R.string.open_tailscale, () -> startActivity(tailscale));
         column.button(R.string.change_server, this::showSetup);
@@ -432,7 +457,10 @@ public final class MainActivity extends Activity {
         editing = true;
         column.title(server == null ? R.string.connect_title : R.string.connect_again, 28);
         String about = getString(R.string.connect_about);
-        column.text(server == null ? about : about + " " + getString(R.string.connect_change), 16);
+        boolean tailscale = server == null ? BuildConfig.PAIR_HOST.isEmpty() : server.tailnet;
+        if (tailscale) about += " " + getString(R.string.connect_tailscale);
+        if (server != null) about += " " + getString(R.string.connect_change);
+        column.text(about, 16);
         column.primary(R.string.scan, this::scan);
         column.text(getString(R.string.scan_where), 14);
 
@@ -480,7 +508,7 @@ public final class MainActivity extends Activity {
     }
 
     private void connect(EditText field) {
-        if (field.getText().toString().contains("#iolite-pair=")) {
+        if (field.getText().toString().contains(SetupCode.MARK)) {
             // A sign-in code belongs in the scanner, not in a text field.
             field.setText("");
             field.setError(getString(R.string.address_code));
@@ -491,6 +519,10 @@ public final class MainActivity extends Activity {
             address = AddressRules.parse(field.getText().toString());
         } catch (AddressRules.Refused refused) {
             field.setError(getString(words(refused.problem)));
+            return;
+        }
+        if (address.isHost(BuildConfig.PAIR_HOST) && !codeOnly()) {
+            field.setError(getString(R.string.address_scan));
             return;
         }
         hideKeyboard(field);
@@ -573,7 +605,7 @@ public final class MainActivity extends Activity {
             @Override
             public void read(String text) {
                 scanning = false;
-                if (!isDestroyed()) scanned(SetupCode.parse(text));
+                if (!isDestroyed()) scanned(SetupCode.parse(text, BuildConfig.PAIR_HOST));
             }
 
             @Override
@@ -634,7 +666,8 @@ public final class MainActivity extends Activity {
             return;
         }
         stopPairing();
-        scanProblem(words(result.problem), result.problem == PairClient.Problem.UNSUPPORTED ? code.address : null);
+        boolean byHand = result.problem == PairClient.Problem.UNSUPPORTED && code.address.tailnet;
+        scanProblem(words(result.problem, code.address.tailnet), byHand ? code.address : null);
     }
 
     /** Back to where the scan started. */
@@ -655,13 +688,13 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private static int words(PairClient.Problem problem) {
+    private static int words(PairClient.Problem problem, boolean tailnet) {
         switch (problem) {
             case EXPIRED: return R.string.pair_expired;
             case BUSY: return R.string.pair_busy;
-            case REFUSED: return R.string.problem_refused;
-            case UNSUPPORTED: return R.string.pair_unsupported;
-            case UNREACHABLE: return R.string.pair_unreachable;
+            case REFUSED: return tailnet ? R.string.problem_refused : R.string.problem_refused_public;
+            case UNSUPPORTED: return tailnet ? R.string.pair_unsupported : R.string.pair_unsupported_public;
+            case UNREACHABLE: return tailnet ? R.string.pair_unreachable : R.string.pair_unreachable_public;
             case CERTIFICATE: return R.string.problem_certificate;
             default: return R.string.pair_server;
         }
