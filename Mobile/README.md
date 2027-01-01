@@ -2,11 +2,16 @@
 
 The iPhone app uses UIKit, SwiftUI and the local HermesKit and UsualUI packages. It connects to a private deployment of [iolite](../docs/guides/web.md). Its inbox, sessions, conversations, attachments, model controls and settings run on the phone. UI updates require an app update.
 
-The Android app uses Java and the system WebView. Its conversation UI comes from the server. Neither app bundles credentials or a server address.
+The Android app uses Java and the system WebView. Its conversation UI comes from the server. Neither app bundles credentials. A build can pin one public hostname for code-only sign-in.
 
 ## Connecting
 
-The server must be reachable from the phone over HTTPS, normally through the Tailscale app. On first start, scan its code or enter its address. `https://<host>.<tailnet>.ts.net` is accepted as is. Any other https name asks you to confirm that you run it. Plain http, IP addresses, one-word names, and anything with a path, sign-in or query are refused. The address is stored on the phone and is never part of the build.
+For a build configured with a public server, follow [Link a device](../docs/guides/web.md#open-your-private-workspace-on-another-device).
+Open iolite and scan the sign-in code from a signed-in Mac or browser. A network connection
+to that server is enough. The app checks the exact hostname before sending a code.
+
+Private deployments can still use a Tailscale HTTPS address. If your deployment supports
+manual setup, enter only its HTTPS origin. The app saves the selected server on the phone.
 
 ### iPhone
 
@@ -28,7 +33,7 @@ That server's codes look and work the same as private ones, which still work too
 
 ### Android
 
-Sign-in happens in the server page. The web view keeps cookies for that server. Authentication flows that need to navigate the main page to another host are unsupported.
+For a QR sign-in, the native app exchanges the code over HTTPS and installs the resulting cookies in the WebView. A private server can also show its sign-in page. Authentication flows that need to navigate the main page to another host are unsupported.
 
 - The main page can only be the saved origin. `http`, `https`, `mailto` and `tel` links open outside the app. Every other scheme is refused.
 - There is no JavaScript interface to native code. On Android, `assets/save.js` runs in the saved server's page to pass one file at a time through a message port, because Android WebView can't download `blob:` addresses. It can't call the app.

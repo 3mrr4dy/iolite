@@ -12,26 +12,42 @@ image: `ghcr.io/usual-labs/usual-bot-web` is [the original Usual Bot](#run-the-o
 
 ## Open your private workspace on another device
 
-Choose **Connect Phone by QR** from the account menu, Settings → General, Settings → Gateway or the
-command palette. The Mac app also offers it in the iolite menu. On the phone, turn on Tailscale, open
-the iolite app and tap **Scan Code**. The phone signs in by itself, with no address or password to
-type. The server continues running when the Mac is asleep.
+On a Mac or browser that already has access, choose **Settings → General → Connect Phone by QR**.
+Open iolite on your iPhone or Android device, tap **Scan Code** and point it at the QR.
+Leave the first screen open until it confirms the connection. A phone with a build for your
+public HTTPS host can do this over cellular data. With a private tailnet address, connect
+Tailscale first.
 
-The code signs a phone in to your iolite, so don't share a picture of it. It works once and lasts two
-minutes. Closing the dialog cancels it, and **New Code** replaces it. Use the scanner in the iolite app:
-the phone's Camera opens the web page instead, and the page ignores the code.
+To use a second browser, choose **Sign In on Another Computer** in the same dialog.
+Open the exact HTTPS address it shows and enter the three groups of four characters.
+Only use a browser you trust. A code works once for two minutes. Closing the dialog cancels
+it. Switching between phone and browser cancels the previous code. A phone code belongs
+in the scanner inside the app. Never send a screenshot of it to another person.
 
-If your server can't do this yet, the dialog shows a code with only the private HTTPS address. Scan it
-in the app, or with the Camera to open the browser, then sign in with Hermes. To keep the web page on
-the phone, choose **Add to Home Screen** in the browser.
+If you see a code with just a server address, your private deployment may be running an
+older sign-in service. Address-only setup requires a separate login. A phone configured
+for code-only access to a public host requires a fresh sign-in code.
 
-The page can use its own HTTPS address on a Tailscale hostname. For a Mac or a localhost build,
-set `VITE_USUALBOT_PHONE_ORIGIN` to the server's bare HTTPS origin at build time. The web image
-accepts this as a build argument. Keep private builds private. This setting neither configures
-a server nor grants access. The independent sign-in in `Web/private/login.html` is for the owner's
-guarded deployment. Serve it at `/login` with no caching and the matching content security policy.
-Keep the password endpoint and session verification on the same origin. The generic web image
-does not install an authentication gateway.
+### Configure one origin across devices
+
+The server operator supplies the authenticated gateway. A build setting alone cannot make
+an iolite server reachable. Use the same host for the client builds and the code issuer.
+
+| Client | Example build input |
+| --- | --- |
+| Web and Mac | `VITE_USUALBOT_PHONE_ORIGIN=https://chat.example.com` |
+| iPhone device build | `IOLITE_PAIR_HOST=chat.example.com bash Mobile/ios/ci.sh device-local` |
+| Android | `IOLITE_PAIR_HOST=chat.example.com` in Gradle's environment or `pair_host` in the Android workflow |
+
+A hostname is visible in a compiled client. Keep passwords, signing keys and tunnel
+credentials off the build machine's command line and out of the repository.
+
+For a code-only deployment, protect the entire relay, including its sockets, with a
+session check. Only an authenticated device can issue, check or cancel a code.
+The browser login page and native app redeem their own codes at `POST /auth/iolite/pair`.
+The response sets fresh host-only cookies. Keep password and gateway setup routes off
+the public origin. `Web/private/login.html` is for a separate private password listener.
+The generic web image does not install the authentication gateway.
 
 ## Writing in Arabic
 
