@@ -194,3 +194,43 @@ it('shows your own message when its turn starts after the chat attached again', 
   await until(() => thread.lastSeq >= 21, 'the turn to start')
   expect(thread.state.items.filter((item) => item.content.kind === 'user' && item.content.text === 'Book it')).toHaveLength(1)
 })
+
+describe('a replacement Bot Chat', () => {
+  it('holds a file uploaded before the disconnect when a different chat takes its place', async () => {
+    const opened = await open()
+    const { thread, gateway } = opened
+    const sent = thread.sendWithAttachments('Check this one', [picture()])
+    await until(() => gateway.sent.length === 2, 'the upload')
+    gateway.reply(gateway.sent[1].id, uploaded())
+    thread.detach()
+    expect(await sent).toBe(true)
+    const saved = nextVisit()
+    const other = await open({ ...idle, session_id: 'new-chat' })
+    other.thread.restoreOutbox(saved)
+    expect(submits(other.gateway)).toEqual([])
+    expect(other.thread.undelivered).toMatchObject([{ text: 'Check this one' }])
+    other.thread.sendAgain(other.thread.undelivered[0])
+    expect(submits(other.gateway)).toEqual([])
+  })
+
+  it('does not take a matching submission ID from another stored session as confirmation', async () => {
+    const opened = await open()
+    opened.thread.send('Review it')
+    const { submission_id } = await opened.gateway.answer(1, 'prompt.submit', undefined, lost)
+    await until(() => opened.thread.undelivered.length === 1, 'no reply')
+    await reattach(opened, { ...idle, stored_session_id: 'other', display_messages: [{ role: 'user', text: 'Review it', display_metadata: { submission_id } }] })
+    expect(opened.thread.undelivered).toMatchObject([{ id: submission_id }])
+    expect(submits(opened.gateway)).toHaveLength(1)
+  })
+})
+
+it('a new live connection to the original stored chat may use its own uploaded file', async () => {
+  const { thread, gateway } = await open({ ...idle, session_id: 'fresh-connection', stored_session_id: 'original' })
+  thread.restoreOutbox([{
+    id: 'same-id', text: 'Review', targetSession: 'original', isHeld: false, outbox: 'sending',
+    files: [{ kind: 'image', path: '/cache/photo.png' }]
+  }])
+  const sent = await gateway.answer(1, 'prompt.submit', { status: 'terminal' })
+  expect(sent).toMatchObject({ submission_id: 'same-id', attachments: [{ path: '/cache/photo.png' }] })
+  expect(submits(gateway)).toHaveLength(1)
+})

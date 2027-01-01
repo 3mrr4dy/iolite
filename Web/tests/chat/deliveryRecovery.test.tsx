@@ -60,3 +60,28 @@ it('puts the files back with the words while this page has them, and offers Send
   expect(document.body.textContent).not.toContain('Put in Message Box')
   gateway.stop()
 })
+
+it('explains the earlier chat and never offers to resend its uploaded references', () => {
+  const gateway = makeDemoGateway({ id: 'demo-replaced', name: 'Work', address: 'https://hermes.example.com', signedIn: true }, Date.now(), new URLSearchParams())
+  gateway.start()
+  try {
+    const contact = gateway.contact('atlas')!
+    const thread = gateway.thread('atlas')
+    gateway.drafts.setText('atlas', 'Keep my draft')
+    thread.storedSessionId = 'replacement'
+    thread.deliveries = [{
+      id: 'old', text: 'Read this', targetSession: 'original', isHeld: false, outbox: 'unconfirmed',
+      hadFiles: true, files: [{ kind: 'image', path: '/cache/cat.png' }]
+    }]
+    act(() => root.render(<DeliveryRecovery gateway={gateway} contact={contact} thread={thread} />))
+    expect(document.body.textContent).toContain('earlier chat')
+    expect(document.body.textContent).toContain('attaching again')
+    expect(document.body.textContent).not.toContain('Send Again')
+    expect(document.body.textContent).not.toContain('Check Again')
+    press('Put in Message Box')
+    expect(gateway.drafts.text('atlas')).toBe('Read this\n\nKeep my draft')
+    expect(composerState(gateway.id, 'atlas').attachments).toHaveLength(0)
+  } finally {
+    gateway.stop()
+  }
+})

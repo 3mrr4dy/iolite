@@ -34,6 +34,30 @@ const sameWords = (text: string, other: string | undefined) => other !== undefin
 export const answerLost = (error: unknown) => linkWent(error) || isTimeout(error)
 
 export class ThreadRecovery {
+  /** A live handle can change when a tab reconnects. The stored chat survives that. */
+  deliverySession(this: ChatThread): string | undefined {
+    return this.storedSessionId ?? this.sessionId ?? this.lastSessionId ?? undefined
+  }
+
+  earlierChat(this: ChatThread, item: QueuedMessage): boolean {
+    const here = this.deliverySession()
+    return here !== undefined && item.targetSession !== undefined && item.targetSession !== here
+  }
+
+  /** A replacement Bot Chat has no receipt for the old submission. Preserve the copy for
+   * review, never submit the old chat's paths or ID in the replacement. */
+  holdEarlierMessages(this: ChatThread) {
+    if (!this.isAttached) return
+    const held = this.queue.filter((item) => this.earlierChat(item))
+    if (held.length === 0) return
+    this.queue = this.queue.filter((item) => !this.earlierChat(item))
+    const copies = held.filter((item) => !item.isFromWidget && !item.admissionId && !this.deliveries.some((other) => other.id === item.id))
+    this.deliveries = [...this.deliveries, ...copies.map((item): QueuedMessage => ({
+      ...item, outbox: 'unconfirmed', copies: null, hadFiles: queuedFiles(item).length > 0
+    }))]
+    this.update()
+  }
+
   /** Sent, with no word from the gateway, or turned down: they show at the end of the chat until you or its history settles them. */
   get undelivered(): QueuedMessage[] {
     return (this as unknown as ChatThread).deliveries.filter((item) => item.outbox === 'unconfirmed')
@@ -64,16 +88,16 @@ export class ThreadRecovery {
       // The same words among what goes would look like the edit having arrived: only its ID can say.
       copies = index < 0 || same(this.state.items.slice(index)) > 0 ? null : same(this.state.items.slice(0, index)) + 1
     }
-    this.deliveries = [...this.deliveries, queuedMessage(id, typed, { outbox: 'confirming', copies: hasFiles ? null : copies, ...(hasFiles && { hadFiles: true, files, originals }) })]
+    this.deliveries = [...this.deliveries, queuedMessage(id, typed, { targetSession: this.deliverySession(), outbox: 'confirming', copies: hasFiles ? null : copies, ...(hasFiles && { hadFiles: true, files, originals }) })]
     this.update()
   }
 
   /** Sends one with files again as it was, under its own ID: a gateway that has it answers with the first one's receipt. */
   sendAgain(this: ChatThread, item: QueuedMessage) {
     const current = this.deliveries.find((other) => other.id === item.id && other.outbox === 'unconfirmed')
-    if (!current || !canSendAgain(current)) return
+    if (!current || !canSendAgain(current) || this.earlierChat(current)) return
     this.deliveries = this.deliveries.filter((other) => other !== current)
-    this.queue = [...this.queue, queuedMessage(current.id, current.text, { outbox: 'waiting', files: current.files, originals: current.originals })]
+    this.queue = [...this.queue, queuedMessage(current.id, current.text, { targetSession: current.targetSession, outbox: 'waiting', files: current.files, originals: current.originals })]
     this.outboxPaused = false
     this.update()
     this.flushOutbox()
@@ -99,6 +123,7 @@ export class ThreadRecovery {
 
   /** Looks for them in the chat as the gateway has it. Only finding one says anything: a missing one may still be on its way. */
   reconcileDeliveries(this: ChatThread, opened: Opened) {
+    this.holdEarlierMessages()
     const stored = new Set(opened.history.flatMap((message) => (message.role === 'user' && message.submissionId ? [message.submissionId] : [])))
     // Queued by a try that went unheard, or taken back by one: in the chat already.
     if (stored.size > 0) this.queue = this.queue.filter((item) => !stored.has(item.id))
@@ -109,6 +134,7 @@ export class ThreadRecovery {
     ])
     const said = this.state.items.flatMap((item) => (item.content.kind === 'user' ? [item.content.text] : []))
     this.deliveries = this.deliveries.filter((item) => {
+      if (this.earlierChat(item)) return true
       if (known.has(item.id)) return false
       // Another device can send the same words. Only legacy histories without submission IDs
       // need the copy count. A different ID on a matching prompt is never our receipt.
@@ -120,7 +146,7 @@ export class ThreadRecovery {
   confirmFromEvent(this: ChatThread, payload: unknown) {
     if (this.deliveries.length === 0) return
     for (const id of [str(field(payload, 'submission_id')), str(field(payload, 'user_submission_id')), str(at(payload, 'persisted_turn', 'submission_id'))]) {
-      if (id !== undefined) this.deliveries = this.deliveries.filter((item) => item.id !== id)
+      if (id !== undefined) this.deliveries = this.deliveries.filter((item) => item.id !== id || this.earlierChat(item))
     }
   }
 

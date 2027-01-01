@@ -107,7 +107,7 @@ export class ThreadOutbox {
       this.notice('Commands need the gateway, so this one is back in the box. Send it once you’re connected.')
       return true
     }
-    this.queue = [...this.queue, queuedMessage(uuid(), text, { outbox: 'waiting' })]
+    this.queue = [...this.queue, queuedMessage(uuid(), text, { targetSession: this.deliverySession(), outbox: 'waiting' })]
     // Something new from you: what Stop held back goes again, before it.
     this.outboxPaused = false
     this.update()
@@ -179,9 +179,10 @@ export class ThreadOutbox {
   /** Each joins the gateway's queue, or starts when nothing runs (`admit`). */
   async admitOutbox(this: ChatThread) {
     while (this.canSend) {
+      this.holdEarlierMessages()
       const first = this.queue.find(isOutbox)
       if (!first || first.outbox !== 'waiting') return
-      const sending: QueuedMessage = { ...first, outbox: 'sending' }
+      const sending: QueuedMessage = { ...first, targetSession: first.targetSession ?? this.deliverySession(), outbox: 'sending' }
       this.queue = this.queue.map((queued) => (queued.id === first.id ? sending : queued))
       this.update()
       if ((await this.admit(sending)) !== null) return
@@ -213,6 +214,7 @@ export class ThreadOutbox {
     const added = saved.filter((item) => (isOutbox(item) || item.isHeld) && !isDelivery(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))
     if (added.length === 0) return
     this.queue = [...this.queue, ...added]
+    this.holdEarlierMessages()
     this.update()
     this.flushOutbox()
   }

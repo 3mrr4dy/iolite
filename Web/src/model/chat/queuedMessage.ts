@@ -38,6 +38,8 @@ export interface QueuedMessage {
   outbox?: OutboxState
   /** Why the gateway didn't take it, when `outbox` is `failed`. */
   failure?: string
+  /** Only this stored chat owns the uploaded files and submission receipt. */
+  targetSession?: string
   /** A message sent as a turn: how many with the same words the chat had, this one included. `null` when that can't be told. */
   copies?: number | null
   /** It went with files. */

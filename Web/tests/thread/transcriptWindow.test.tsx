@@ -43,6 +43,17 @@ let scrolled = 0
 const contentHeight = () => [...(log()?.firstElementChild?.children ?? [])].reduce((sum, child) => sum + tall(child), 0)
 const most = () => Math.max(contentHeight() - viewHeight, 0)
 
+// The fixture has a fixed height per row. Locate the first one in one pass instead of
+// querying the whole DOM and walking all its predecessors for every candidate.
+function firstVisibleRow() {
+  let top = -scrolled
+  for (const row of log().firstElementChild!.children) {
+    if (row.hasAttribute('data-row-id') && top >= 0) return Number(row.getAttribute('data-row-id'))
+    top += tall(row)
+  }
+  throw new Error('No visible row')
+}
+
 let root: Root
 let props: TranscriptProps
 const onJumped = vi.fn(() => {})
@@ -102,7 +113,7 @@ describe('a chat of 5,000', () => {
     await show({})
     for (let page = 0; page < 14; page++) {
       await scrollTo(120)
-      const id = rowIds().find((one) => topOf(one) >= 0)!
+      const id = firstVisibleRow()
       const top = topOf(id)
       await look()
       expect(topOf(id)).toBe(top)
@@ -166,7 +177,7 @@ describe('a chat of 5,000', () => {
     for (const [step, count] of [[1, 30], [-1, 60]] as const) {
       for (let turn = 0; turn < count; turn++) {
         await scrollTo(scrolled + step * 550)
-        const id = rowIds().find((one) => topOf(one) >= 0)!
+        const id = firstVisibleRow()
         const top = topOf(id)
         await look()
         expect(topOf(id)).toBe(top)

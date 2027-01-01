@@ -48,7 +48,7 @@ export class ThreadQueue {
   }
 
   enqueueItem(this: ChatThread, item: QueuedMessage) {
-    const queued = this.isDemo ? { ...item, admissionId: 'demo' } : item
+    const queued = this.isDemo ? { ...item, admissionId: 'demo' } : { targetSession: this.deliverySession(), ...item }
     this.queue = [...this.queue, queued]
     this.update()
     if (!this.isDemo) void this.admit(queued)
@@ -126,6 +126,10 @@ export class ThreadQueue {
    * but dropped, and the failure returned for the widget to hear.
    */
   async admit(this: ChatThread, item: QueuedMessage): Promise<unknown> {
+    if (this.earlierChat(item)) {
+      this.holdEarlierMessages()
+      return new Error('This message belongs to an earlier chat.')
+    }
     try {
       const sessionId = this.sessionId
       const link = this.context.link()

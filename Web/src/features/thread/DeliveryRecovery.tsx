@@ -41,7 +41,8 @@ export function DeliveryRecovery({ gateway, contact, thread }: Props) {
 function Undelivered({ gateway, contact, thread, message }: Props & { message: QueuedMessage }) {
   const refused = message.failure !== undefined
   const attached = thread.isAttached
-  const again = canSendAgain(message)
+  const earlier = thread.earlierChat(message)
+  const again = !earlier && canSendAgain(message)
   const files = message.originals ?? []
   const restore = () => {
     const composer = composerState(gateway.id, contact.id)
@@ -64,13 +65,13 @@ function Undelivered({ gateway, contact, thread, message }: Props & { message: Q
       </p>
       {message.text && <p dir="auto" className="mt-1.5 line-clamp-3 wrap-anywhere whitespace-pre-wrap text-secondary-ink">{message.text}</p>}
       <p className="mt-1.5 text-[12px] leading-[18px] text-secondary-ink">
-        {!refused && (attached ? 'It may still have arrived. Check the chat before you send it again. ' : 'This chat looks for it once you’re connected. It won’t be sent again by itself. ')}
+        {earlier ? 'This belongs to an earlier chat. Check there before sending a new message. ' : !refused && (attached ? 'It may still have arrived. Check the chat before you send it again. ' : 'This chat looks for it once you’re connected. It won’t be sent again by itself. ')}
         {again ? 'Send Again takes its files too, and can’t send it twice.' : message.hadFiles && files.length === 0 && 'Its files need attaching again.'}
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {again && <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" disabled={!thread.canSend} onClick={() => thread.sendAgain(message)}>Send Again</Button>}
         {!again && (message.text.trim() !== '' || files.length > 0) && <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={restore}>Put in Message Box</Button>}
-        {!refused && attached && <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={() => thread.checkDeliveries()}>Check Again</Button>}
+        {!earlier && !refused && attached && <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={() => thread.checkDeliveries()}>Check Again</Button>}
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 text-secondary-ink pointer-coarse:h-11" onClick={() => thread.settleDelivery(message.id)}>Dismiss</Button>
       </div>
     </section>

@@ -151,6 +151,7 @@ export class ThreadSending {
     const sessionId = this.sessionId
     const link = this.context.link()
     if (sessionId === null || !link) return false
+    const targetSession = this.deliverySession()
     this.isUploading = true
     const states = new Map<string, UploadState>(attachments.map((file) => [file.id, { kind: 'waiting' }]))
     const mark = (file: Attachment, state: UploadState) => {
@@ -176,6 +177,12 @@ export class ThreadSending {
         }
       }
       sent.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+      const message = queuedMessage(uuid(), text, { files: sent, originals: attachments, targetSession })
+      if (this.earlierChat(message)) {
+        this.queue = [...this.queue, { ...message, outbox: 'waiting' }]
+        this.holdEarlierMessages()
+        return true
+      }
       // Still running once the files are up: they wait with the message. Ended meanwhile: they
       // go now, as between turns, unless your Stop holds the queue: then they go after it.
       if (queueing && this.canQueue) {
@@ -187,7 +194,6 @@ export class ThreadSending {
         this.enqueueFiles(text, sent, attachments)
         return true
       }
-      const message = queuedMessage(uuid(), text, { files: sent, originals: attachments })
       // The connection went after the last file was up: the message waits, and its files with it.
       if (!this.canSend || !this.context.link()) {
         this.queue = [...this.queue, { ...message, outbox: 'waiting' }]
