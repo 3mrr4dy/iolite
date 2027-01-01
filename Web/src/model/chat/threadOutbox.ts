@@ -144,6 +144,7 @@ export class ThreadOutbox {
   editUnsent(this: ChatThread, item: QueuedMessage) {
     const current = this.queue.find((queued) => queued.id === item.id)
     if (!current || !canChangeUnsent(current) || !canEditQueued(current)) return
+    if (current.isUnsure) return void this.withdrawUnconfirmed(current, true)
     this.queue = this.queue.filter((queued) => queued.id !== item.id)
     if (current.text !== '') this.prefill = current.text
     this.returnedAttachments = [...this.returnedAttachments, ...(current.originals ?? [])]
@@ -155,6 +156,7 @@ export class ThreadOutbox {
   deleteUnsent(this: ChatThread, item: QueuedMessage) {
     const current = this.queue.find((queued) => queued.id === item.id)
     if (!current || !canChangeUnsent(current)) return
+    if (current.isUnsure) return void this.withdrawUnconfirmed(current, false)
     this.queue = this.queue.filter((queued) => queued.id !== item.id)
     this.update()
     this.flushOutbox()
@@ -196,7 +198,7 @@ export class ThreadOutbox {
   notSent(this: ChatThread, id: string, error: unknown) {
     const temporary = isTemporary(error)
     this.queue = this.queue.map((queued) =>
-      queued.id !== id ? queued : { ...queued, admissionId: undefined, outbox: temporary ? 'waiting' : 'failed', failure: temporary ? undefined : describeError(error) }
+      queued.id !== id ? queued : { ...queued, isUnsure: linkWent(error) || isTimeout(error) || (temporary && queued.isUnsure === true), admissionId: undefined, outbox: temporary ? 'waiting' : 'failed', failure: temporary ? undefined : describeError(error) }
     )
     this.update()
     // The link may still be up, so nothing else would start it again.
@@ -211,7 +213,12 @@ export class ThreadOutbox {
     this.deliveries = [...this.deliveries, ...sent.map((item): QueuedMessage => ({ ...item, outbox: 'unconfirmed' }))]
     if (sent.length > 0) this.update()
     const known = new Set(this.queue.map((item) => item.id))
-    const added = saved.filter((item) => (isOutbox(item) || item.isHeld) && !isDelivery(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))
+    const added = saved.filter((item) => (isOutbox(item) || item.isHeld) && !isDelivery(item) && !known.has(item.id)).map((item): QueuedMessage => {
+      if (item.outbox === 'sending') return { ...item, outbox: 'waiting', isUnsure: true }
+      // Earlier releases did not distinguish a timeout from a refusal in saved local holds.
+      if (item.isHeld && item.targetSession && item.isUnsure === undefined) return { ...item, isUnsure: true }
+      return item
+    })
     if (added.length === 0) return
     this.queue = [...this.queue, ...added]
     this.holdEarlierMessages()

@@ -108,17 +108,25 @@ final class MacWorkBridge: NSObject {
                                 "answer", fields: ["id": id, "result": ["ok": false, "error": "cancelled"]])
                             continue
                         }
-                        let response: [String: Any]
+                        let delivery: MacResultDelivery.Payload
                         let snapshot = request["action"] as? String == MacTaskAction.macWindow.rawValue
                             && (request["arguments"] as? [String])?.first == "screenshot"
                         if snapshot || request["action"] as? String == MacTaskAction.shareImage.rawValue,
                             result["ok"] as? Bool == true, let image = result["output"] as? String
                         {
-                            response = try await self.send("image", fields: ["id": id, "data": image])
+                            delivery = .image(image)
                         } else {
-                            response = try await self.send("answer", fields: ["id": id, "result": result])
+                            delivery = .answer(result)
                         }
-                        if response["accepted"] as? Bool != true && result["ok"] as? Bool == true {
+                        let deadline = (request["expiresAt"] as? NSNumber).map {
+                            Date(timeIntervalSince1970: $0.doubleValue)
+                        } ?? Date().addingTimeInterval(15)
+                        let outcome = await MacResultDelivery.deliver(
+                            delivery, id: id, expires: deadline,
+                            current: { self.live && self.web?.url == route },
+                            send: { try await self.send($0, fields: $1) })
+                        if outcome == .unconfirmed, result["ok"] as? Bool == true,
+                            !Task.isCancelled, self.live, self.web?.url == route {
                             self.undelivered()
                         }
                     } else {
@@ -128,7 +136,7 @@ final class MacWorkBridge: NSObject {
                 } catch {
                     if Task.isCancelled { return }
                     // A single transient failure should not mark the Mac offline for ten
-                    // seconds. Only reconnect the poll, never resend a command or result.
+                    // seconds. The poll never re-executes a leased command.
                     try? await Task.sleep(for: .seconds(retrySeconds))
                     retrySeconds = min(10, retrySeconds * 2)
                 }
@@ -191,6 +199,10 @@ final class MacWorkBridge: NSObject {
                     body:JSON.stringify(body), signal:controller.signal})
                 if (!r.ok || !r.headers.get('Content-Type')?.includes('application/json')) return {transportError:r.status}
                 return await r.json()
+            } catch (error) {
+                // WKWebView otherwise reports the same exception for lost replies and script bugs.
+                if (error.name === 'AbortError' || error.name === 'TypeError') return {transportError:0}
+                throw error
             } finally {
                 clearTimeout(timer)
                 if (globalThis.macPoll === controller) delete globalThis.macPoll
@@ -221,7 +233,7 @@ final class MacWorkBridge: NSObject {
         guard let window, window.attachedSheet == nil else { return }
         let alert = NSAlert()
         alert.messageText = "Couldn't confirm delivery to Hermes"
-        alert.informativeText = "Check the conversation before asking again. This Mac won’t resend the result."
+        alert.informativeText = "The action ran on this Mac. Check the result before asking again. The app won’t repeat the action."
         alert.beginSheetModal(for: window)
     }
 }

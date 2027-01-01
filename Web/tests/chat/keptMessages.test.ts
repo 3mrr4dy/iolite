@@ -121,6 +121,8 @@ describe('a queued message', () => {
     expect(later.thread.queue).toMatchObject([{ id: submission_id, isHeld: true }])
     expect(submits(later.gateway)).toEqual([])
     later.thread.removeQueued(later.thread.queue[0])
+    const cancelled = await later.gateway.answer(1, 'prompt.cancel', { status: 'terminal', outcome: 'cancelled' })
+    expect(cancelled.input_id).toBe(submission_id)
     await until(() => nextVisit().length === 0, 'it to be forgotten')
   })
 
@@ -172,6 +174,22 @@ describe('a queued message', () => {
     }
   })
 
+  it('keeps a late cancellation out of a replacement chat’s editor', async () => {
+    const opened = await open(running())
+    const { thread, gateway } = opened
+    thread.enqueue('Only here')
+    await gateway.answer(1, 'prompt.submit', { status: 'queued', admission_id: 'one' })
+    await until(() => thread.queue[0]?.admissionId === 'one', 'the gateway receipt')
+    thread.editQueued(thread.queue[0])
+    await until(() => gateway.sent.length === 3, 'the withdrawal')
+    await reattach(opened, { ...idle, stored_session_id: 'other' })
+    await gateway.answer(2, 'prompt.cancel', { status: 'terminal', outcome: 'cancelled' })
+    await until(() => thread.undelivered.length === 1, 'the original draft')
+    expect(thread.prefill).not.toBe('Only here')
+    expect(thread.undelivered[0]).toMatchObject({ targetSession: 'local-chat', text: 'Only here' })
+    expect(submits(gateway)).toHaveLength(1)
+  })
+
   it('stays gone when Remove was what lost its answer', async () => {
     const opened = await open(running([row('q1', 'Skip the tests')]))
     opened.thread.removeQueued(opened.thread.queue[0])
@@ -211,6 +229,31 @@ describe('a replacement Bot Chat', () => {
     expect(other.thread.undelivered).toMatchObject([{ text: 'Check this one' }])
     other.thread.sendAgain(other.thread.undelivered[0])
     expect(submits(other.gateway)).toEqual([])
+  })
+
+  it.each(['Stop', 'an Edit whose answer was lost'])('doesn’t get the old chat’s file from a message held by %s', async (how) => {
+    const opened = await open(running())
+    const { thread, gateway } = opened
+    const sent = thread.sendWithAttachments('Check this one', [picture()])
+    await gateway.answer(1, 'image.attach_bytes', uploaded())
+    expect(await sent).toBe(true)
+    await gateway.answer(2, 'prompt.submit', { status: 'queued', admission_id: 'adm-1' })
+    await until(() => thread.queue[0]?.admissionId !== undefined, 'the message to be queued')
+    if (how === 'Stop') {
+      thread.stop()
+      await gateway.answer(3, 'prompt.cancel', { status: 'terminal', outcome: 'cancelled' })
+    } else {
+      thread.editQueued(thread.queue[0])
+      await gateway.answer(3, 'prompt.cancel', undefined, lost)
+      await until(() => thread.queue.length === 1, 'it to show again')
+      await reattach(opened, running())
+    }
+    await until(() => thread.holdsQueue, 'the message to be held')
+    await reattach(opened, { ...idle, stored_session_id: 'other' })
+    thread.resumeQueue()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(submits(gateway)).toHaveLength(1)
+    expect([...thread.queue, ...thread.undelivered]).toMatchObject([{ text: 'Check this one', outbox: 'unconfirmed', targetSession: 'local-chat' }])
   })
 
   it('does not take a matching submission ID from another stored session as confirmation', async () => {

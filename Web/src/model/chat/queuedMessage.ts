@@ -40,6 +40,8 @@ export interface QueuedMessage {
   failure?: string
   /** Only this stored chat owns the uploaded files and submission receipt. */
   targetSession?: string
+  /** The gateway never answered for it, so it may have it: until it does answer, it goes only under this ID. */
+  isUnsure?: boolean
   /** A message sent as a turn: how many with the same words the chat had, this one included. `null` when that can't be told. */
   copies?: number | null
   /** It went with files. */

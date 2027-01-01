@@ -28,7 +28,7 @@ export function queuedRowState(
   message: QueuedMessage
 ) {
   // A held message stays yours offline; one on the gateway needs the gateway.
-  const ready = !isSendingQueued(message) && (message.isHeld || thread.canSend)
+  const ready = !isSendingQueued(message) && ((message.isHeld && !message.isUnsure) || thread.canSend)
   const files = queuedFiles(message)
   return {
     ready,
@@ -36,7 +36,9 @@ export function queuedRowState(
     canSendNow: ready && thread.canSendNow(message),
     canRemove: ready,
     editHint: canEditQueued(message) ? 'Takes it out of the queue and puts it in the message box' : 'Unavailable: its files were picked before this page last opened',
-    sendNowHint: thread.isHeldByStop(message)
+    sendNowHint: message.isUnsure
+      ? 'Retries with the same message ID'
+      : thread.isHeldByStop(message)
       ? 'Unavailable while held: Resume sends them in order'
       : !thread.state.isRunning
         ? 'Sends it as your next message'
@@ -69,7 +71,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
   const groups = [
     { key: 'heldByStop', title: 'Held after Stop', detail: 'Your next message sends these first.', messages: heldByStop, resumes: true },
     // One Resume sends both lists.
-    { key: 'held', title: 'Held', detail: 'These aren’t sent until you resume.', messages: held, resumes: heldByStop.length === 0 },
+    { key: 'held', title: 'Held', detail: held.some((item) => item.isUnsure) ? 'Delivery not confirmed. Resume checks for a prior send.' : 'These aren’t sent until you resume.', messages: held, resumes: heldByStop.length === 0 },
     thread.isAttached
       ? { key: 'waiting', title: 'Queued', detail: 'Each is sent when the reply before it ends.', messages: waiting, resumes: false }
       : { key: 'waiting', title: 'Queued', detail: 'Your gateway sends each when the reply before it ends.', messages: waiting, resumes: false }
