@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- No network entitlement: a reviewed command can't send anything anywhere. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- The one folder chosen in the app's picker, handed over for a single command. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- Run Homebrew's tools. Read-only, and leaves out etc and var, where services keep settings and data. -->
+	<key>com.apple.security.temporary-exception.files.absolute-path.read-only</key>
+	<array>
+		<string>/opt/homebrew/bin/</string>
+		<string>/opt/homebrew/lib/</string>
+		<string>/opt/homebrew/opt/</string>
+		<string>/opt/homebrew/share/</string>
+		<string>/opt/homebrew/Cellar/</string>
+	</array>
+</dict>
+</plist>

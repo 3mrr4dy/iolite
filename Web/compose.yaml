@@ -1,8 +1,15 @@
-# Usual Bot for the web, reachable only on your tailnet, over https, at
+# iolite for the web, reachable only on your tailnet, over https, at
 # https://usual-bot.<your-tailnet>.ts.net. Whoever can open the page controls your gateways, so keep
 # it on the tailnet unless you put your own login in front (docs/guides/web.md).
 #
-#   TS_AUTHKEY=tskey-auth-… docker compose up -d
+# Run it from Web/ in a clone of the repository: it builds iolite from the source there.
+#
+#   TS_AUTHKEY=tskey-auth-… docker compose up -d --build
+
+# Fixed, or it would come from the folder's name: the volumes are usual-bot_usual-bot-data and
+# usual-bot_tailscale-state wherever this runs, the same ones the original's setup made.
+name: usual-bot
+
 services:
   tailscale:
     image: tailscale/tailscale:stable
@@ -24,7 +31,16 @@ services:
     restart: unless-stopped
 
   usual-bot:
-    image: ghcr.io/usual-labs/usual-bot-web:latest
+    # iolite, built here and never downloaded. To run the original Usual Bot's published image
+    # instead, set both variables (docs/guides/web.md, Run the original Usual Bot).
+    image: ${USUALBOT_WEB_IMAGE:-usual-bot-web:latest}
+    pull_policy: ${USUALBOT_WEB_PULL:-build}
+    build:
+      context: ..
+      dockerfile: Web/Dockerfile
+      args:
+        # The page asks open tabs to reload when this changes.
+        COMMIT: ${USUALBOT_COMMIT:-local}
     network_mode: service:tailscale
     depends_on:
       - tailscale

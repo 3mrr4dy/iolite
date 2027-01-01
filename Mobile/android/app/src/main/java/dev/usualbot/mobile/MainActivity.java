@@ -138,6 +138,7 @@ public final class MainActivity extends Activity {
         getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : light, light);
 
         spinner = new ProgressBar(this);
+        spinner.setContentDescription(getString(R.string.opening));
         spinner.setIndeterminateTintList(getColorStateList(R.color.accent));
         root.addView(spinner, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER));
         spinner.setVisibility(View.GONE);
@@ -413,7 +414,7 @@ public final class MainActivity extends Activity {
         showScanBar(false);
         if (passing) clock.postDelayed(retry, RETRIES[Math.min(tries++, RETRIES.length - 1)] * 1000L);
         if (editing || (panel != null && words.equals(problem))) return;
-        Panel column = showPanel();
+        Panel column = showPanel(R.drawable.io_disconnected);
         problem = words;
         column.title(R.string.problem_title, 24);
         column.text(words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -427,7 +428,7 @@ public final class MainActivity extends Activity {
 
     private void showSetup() {
         Scanner.prepare(this);
-        Panel column = showPanel();
+        Panel column = showPanel(R.mipmap.ic_launcher);
         editing = true;
         column.title(server == null ? R.string.connect_title : R.string.connect_again, 28);
         String about = getString(R.string.connect_about);
@@ -609,7 +610,7 @@ public final class MainActivity extends Activity {
             use(code.address);
             return;
         }
-        Panel column = showPanel();
+        Panel column = showPanel(R.mipmap.ic_launcher);
         editing = true;
         pairing = code;
         column.title(R.string.pairing_title, 24);
@@ -691,10 +692,10 @@ public final class MainActivity extends Activity {
 
     // Views
 
-    private Panel showPanel() {
+    private Panel showPanel(int icon) {
         hidePanel();
         covered(true);
-        panel = new Panel(this);
+        panel = new Panel(this, icon);
         root.addView(panel.view, fill());
         return panel;
     }

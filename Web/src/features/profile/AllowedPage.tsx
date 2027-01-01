@@ -127,7 +127,7 @@ export function AllowedPage({ gateway, contact, everyChat = false }: ProfilePage
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction className="bg-destructive text-on-color hover:bg-destructive/90" onClick={() => remove(removing)}>
+                <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={() => remove(removing)}>
                   Remove Rule
                 </AlertDialogAction>
               </AlertDialogFooter>

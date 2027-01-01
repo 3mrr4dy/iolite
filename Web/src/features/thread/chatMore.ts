@@ -4,6 +4,7 @@
  * Go To and Sessions, their tools, Share (its link, window and export) and New Chat….
  */
 import { AppWindow, History, Link, ListTree, type LucideIcon, Search, Share, ShieldCheck, SquarePen, Wrench } from 'lucide-react'
+import { useApprovalDetail } from '@/features/thread/useApprovalDetail'
 import { showApprovalSettings } from '@/features/thread/ApprovalSettings'
 import { showSessionTools } from '@/features/thread/SessionTools'
 import { showSessions } from '@/features/sessions/Sessions'
@@ -21,6 +22,7 @@ import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
 export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread | null): () => MenuEntry[] {
+  const approvalDetail = useApprovalDetail(gateway, contact.kind === 'agent' ? contact : null, thread?.sessionId ?? null)
   const finder = useLoadedFinder(contact.id)
   return () => {
     const entries: MenuEntry[] = []
@@ -31,7 +33,7 @@ export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contac
         { kind: 'item', label: 'Sessions…', icon: History, onSelect: () => showSessions(shell, gateway, contact, thread) },
         separator,
         { kind: 'item', label: 'Tools and profile', icon: Wrench, onSelect: () => showSessionTools(shell, gateway, contact.id) },
-        { kind: 'item', label: 'Approvals…', icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) }
+        { kind: 'item', label: 'Approvals…', detail: approvalDetail, icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) }
       )
     } else entries.push(separator)
     const share = chatLinkEntries(gateway.id, contact.id)

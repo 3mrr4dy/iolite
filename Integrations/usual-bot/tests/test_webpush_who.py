@@ -158,7 +158,7 @@ class WhoHearsTests(unittest.TestCase):
         push.deliver("needs_you", "{name} needs you", "Wants to run “ls”", "ada", prompt="p2")
         fields = self.browser_fields[0]
         self.assertEqual(fields["title"], "Ada needs you")
-        self.assertEqual(fields["body"], "Open Usual Bot to answer.")
+        self.assertEqual(fields["body"], "Open iolite to answer.")
         self.assertEqual((fields["chat"], fields["kind"], fields["prompt"]), ("ada", "needs_you", "p2"))
         self.assertNotIn("read", fields)
         sent = json.loads(webpush.payload(store.devices()["web"], fields, "ada"))

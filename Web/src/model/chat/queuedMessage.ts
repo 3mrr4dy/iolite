@@ -45,7 +45,7 @@ export interface QueuedMessage {
 }
 
 /**
- * Starts the submission ID of a widget's prompt, so another device running Usual Bot can tell it
+ * Starts the submission ID of a widget's prompt, so another device running iolite can tell it
  * from a typed message while the turn runs: the gateway's queue doesn't carry its kind.
  */
 export const widgetPrefix = 'widget-'

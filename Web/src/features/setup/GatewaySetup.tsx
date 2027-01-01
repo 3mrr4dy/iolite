@@ -42,7 +42,7 @@ export function GatewaySetupSections({ gateway, open }: { gateway: GatewayModel;
     <>
       {/* What powers Hermes: one row, its page behind it. */}
       <ModelSettingsEntry setup={modelSetup(gateway)} online={online} open={() => open('models')} />
-      <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for.">
+      <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what iolite has no screen for.">
         <button
           type="button"
           onClick={() => askHermes()}

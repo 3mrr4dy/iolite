@@ -65,12 +65,12 @@ export function alertWords(alert: AgentAlert, contact: Pick<Contact, 'name'>, pr
   if (!previews) {
     const body =
       alert.kind === 'message'
-        ? 'New message. Open Usual Bot to read it.'
+        ? 'New message. Open iolite to read it.'
         : alert.kind === 'needsYou'
-          ? 'Open Usual Bot to answer.'
+          ? 'Open iolite to answer.'
           : alert.kind === 'taskFinished'
-            ? 'Open Usual Bot to read the result.'
-            : 'Open Usual Bot to see how it ended.'
+            ? 'Open iolite to read the result.'
+            : 'Open iolite to see how it ended.'
     return { title, body }
   }
   const preview = alert.preview.length > previewLimit ? `${alert.preview.slice(0, previewLimit - 1)}…` : alert.preview
@@ -97,7 +97,7 @@ export function badgeCount(model: Pick<GatewayModel, 'contacts' | 'threads' | 'r
   }, 0)
 }
 
-/** The tab's title with the count in front, as mail and chat sites do: "(3) Forge – Usual Bot". */
+/** The tab's title with the count in front, as mail and chat sites do: "(3) Forge – iolite". */
 export function badgedTitle(title: string, count: number): string {
   return count > 0 ? `(${count > 99 ? '99+' : count}) ${title}` : title
 }

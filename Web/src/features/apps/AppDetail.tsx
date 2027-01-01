@@ -117,7 +117,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-danger text-on-color hover:bg-danger/90"
+              className="bg-danger-fill text-on-color hover:bg-danger-fill/90"
               onClick={async () => {
                 if (await list.remove(server)) close()
               }}

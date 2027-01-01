@@ -12,8 +12,9 @@ vi.mock('@/features/sessionWorkspace/useSessionMessageSearch', () => ({
   }
 }))
 vi.mock('@/features/sessionWorkspace/SessionMessageResults', () => ({ SessionMessageResults: () => <p>Search messages</p> }))
-import { continueElsewhere, isLoopback, pastedSession, phoneOrigin } from '@/features/sessionWorkspace/handOff'
+import { continueElsewhere, isLoopback, pastedSession } from '@/features/sessionWorkspace/handOff'
 import { sessionMenu, SessionSidebar, type WorkspaceRow } from '@/features/sessionWorkspace/SessionSidebar'
+import { phoneOrigin } from '@/lib/phoneOrigin'
 
 const id = '@work:alpha'
 const secure = { origin: 'https://bot.example.com', hostname: 'bot.example.com' }

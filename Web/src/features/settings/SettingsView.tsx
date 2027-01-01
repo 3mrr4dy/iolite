@@ -8,6 +8,8 @@
  * `/settings/:tab` over the app, with its close button and Esc. Plugins is a tab here; the Mac opens
  * it as a sheet from the sidebar's puzzle piece, which here opens this tab.
  */
+import { desktop } from '@/desktop'
+import { MacAccessSettings } from './MacAccessSettings'
 import { Tabs as TabsPrimitive } from 'radix-ui'
 import { Check, ChevronLeft, ChevronRight, Plus, Server } from 'lucide-react'
 import { Fragment, type ReactNode, useLayoutEffect, useState } from 'react'
@@ -79,6 +81,8 @@ function useOpenEntry(page: SettingsPage | null): (entry: SettingsEntry) => void
 
 function content(page: SettingsPage, isPhone: boolean): ReactNode {
   switch (page) {
+    case 'mac-access':
+      return <MacAccessSettings />
     case 'general':
       return <GeneralSettings />
     case 'notifications':
@@ -135,7 +139,7 @@ function SettingsWindow({ page, openEntry }: { page: SettingsPage; openEntry: (e
             <Fragment key={id}>
               {group !== settingsPages[index - 1]?.group && (
                 <span aria-hidden="true" className="px-3 pt-3 pb-1 text-[12px] text-secondary-ink first:pt-1">
-                  {group}
+                  {desktop && group === 'This browser' ? 'This Mac' : group}
                 </span>
               )}
               <TabsPrimitive.Trigger
@@ -222,7 +226,7 @@ function PhoneList({ openEntry }: { openEntry: (entry: SettingsEntry) => void })
                 }
               >
                 <span className="text-ink">Add Gateway</span>
-                {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Usual Bot connects to two gateways at most.</span>}
+                {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">iolite connects to two gateways at most.</span>}
                 {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
               </PhoneRow>
               <PageRow page="bots" />
@@ -234,6 +238,7 @@ function PhoneList({ openEntry }: { openEntry: (entry: SettingsEntry) => void })
             </PhoneGroup>
             <PhoneGroup>
               <PageRow page="general" />
+              {desktop && <PageRow page="mac-access" />}
               <PageRow page="notifications" />
               <PageRow page="voice" />
             </PhoneGroup>

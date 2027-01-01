@@ -6,7 +6,7 @@
 	<dict>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- What Usual Bot shows up for: text, a web link or page, and up to ten images or files. -->
+			<!-- What iolite shows up for: text, a web link or page, and up to ten images or files. -->
 			<key>NSExtensionActivationRule</key>
 			<dict>
 				<key>NSExtensionActivationSupportsText</key>

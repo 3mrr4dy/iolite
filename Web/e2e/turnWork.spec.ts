@@ -102,7 +102,7 @@ for (const width of [1280, 720]) {
     await expect(between).toBeVisible()
     await expect(inside).toContainText('Used a skill')
     await expect(inside).toContainText('Search site catalog')
-    await expect(inside).toContainText('Couldn’t run commands')
+    await expect(inside).toContainText('It ended with an error (1)')
     await expect(inside).not.toContainText('notes.md')
     await expectAbove(inside, answer)
     expect(Math.abs((await boxOf(line)).y - y)).toBeLessThanOrEqual(1)
@@ -117,10 +117,11 @@ for (const width of [1280, 720]) {
 }
 
 const mark = (page: Page) => page.getByRole('main').locator('[data-reply-tools]').last()
-const opened = (page: Page) => page.getByRole('dialog', { name: 'Tools used for this reply' })
+/** Beside the conversation where there's room, and under the reply where there isn't. */
+const opened = (page: Page) => page.locator('#work-panel').or(page.getByRole('group', { name: 'Tools used for this reply' }))
 
 for (const width of [1280, 720, 390]) {
-  test(`a Bot’s chat at ${width} px: every message stays, with the tools a small mark beside the last`, async ({ page }) => {
+  test(`a Bot’s chat at ${width} px: every message stays, with the tools a small mark under the last`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1280, height: 800 })
     await openBot(page)
@@ -133,18 +134,21 @@ for (const width of [1280, 720, 390]) {
     await expect(page.getByRole('log')).not.toContainText('Worked for')
 
     const tools = answer.locator('[data-reply-tools]')
-    await expect(tools).toHaveAccessibleName('Used 3 tools, 1 call didn’t work')
-    await expect(tools).toHaveText('')
+    await expect(tools).toHaveAccessibleName('3 steps, something didn’t work')
+    await expect(tools).toHaveText('3 steps')
+    await expect(opened(page)).toHaveCount(0)
     await tools.press('Enter')
     const details = opened(page)
     await expect(details).toContainText('Used a skill')
     await expect(details).toContainText('Search site catalog')
-    await expect(details).toContainText('Couldn’t run commands')
+    await expect(details).toContainText('It ended with an error (1)')
     await expect(details).not.toContainText('notes.md')
     const { x, width: wide } = await boxOf(details)
     expect(x).toBeGreaterThanOrEqual(0)
     expect(x + wide).toBeLessThanOrEqual(width)
-    await page.keyboard.press('Escape')
+    if (width === 1280) await expect(details).toHaveAttribute('id', 'work-panel')
+    else await expectAbove(answer.locator('[data-message-words]').last(), details)
+    await tools.press('Enter')
     await expect(details).toHaveCount(0)
     await expect(tools).toBeFocused()
   })
@@ -153,9 +157,9 @@ for (const width of [1280, 720, 390]) {
 test('a Bot’s stopped turn without a reply keeps its tools and says it stopped', async ({ page }) => {
   await openBot(page)
   await play(page, [[0, 'message.start'], ...tool(2, 'terminal'), [40, 'message.complete', { status: 'interrupted' }]])
-  await expect(mark(page)).toHaveAccessibleName('Ran commands')
+  await expect(mark(page)).toHaveAccessibleName('Ran a command')
   await mark(page).click()
-  await expect(opened(page)).toContainText('Ran commands')
+  await expect(opened(page)).toContainText('Ran a command')
   await expect(page.getByRole('log').getByText('Stopped', { exact: true })).toBeVisible()
 })
 

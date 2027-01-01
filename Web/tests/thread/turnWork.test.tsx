@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 /** What a finished turn did, folded before a session's answer (src/features/thread/turnWork.ts, TurnWorkLine.tsx, usedTools.ts). A Bot's is in replyTools.test.tsx. */
-import { act } from 'react'
+import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bubbleJoins } from '@/features/thread/bubbleGroups'
 import { foldedItems, rowShowing, transcriptRows } from '@/features/thread/transcriptRows'
+import { WorkPanel } from '@/features/thread/WorkPanel'
+import { WorkPanelContext } from '@/features/thread/workPanelModel'
 import { TurnWorkLine, type TurnWorkLineProps } from '@/features/thread/TurnWorkLine'
-import { finishedWork, type TurnWorkOptions, workEntries, workLine } from '@/features/thread/turnWork'
+import { finishedWork, panelRow, type TurnWorkOptions, workEntries, workLine } from '@/features/thread/turnWork'
 import { receiptLine, type UsedTool, usedTools } from '@/features/thread/usedTools'
+import { ThreadState } from '@/model/chat/threadState'
+import { parseHistory } from '@/model/chat/transcriptItem'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
@@ -94,6 +98,43 @@ describe('what a finished turn folds', () => {
 
 describe('its line', () => {
   const line = (items: TranscriptItem[], more?: Partial<TurnWorkOptions>) => workLine(finished(items, more)[0], items)
+
+  it('recovers the same action names after Hermes wraps calls in restored history', () => {
+    const history = parseHistory([
+      { role: 'user', text: 'Mac task' },
+      { role: 'tool', name: 'tool_describe' },
+      ...['mac_run', 'mac_run', 'mac_write', 'mac_read'].map((name, i) => ({
+        role: 'tool', name: 'tool_call', tool_call_id: String(i), args: { calls: [{ name, arguments: { path: '/PRIVATE/notes.md', command: 'cat /PRIVATE/notes.md', content: 'PRIVATE' } }] }
+      })),
+      { role: 'assistant', text: 'Done' }
+    ])
+    const items = [...ThreadState.fromHistory(history, false).items]
+    expect(line(items).title).toBe('4 Mac actions')
+    expect(JSON.stringify(items)).not.toContain('PRIVATE')
+    const rows = parseHistory([
+      { role: 'tool', name: 'tool_call', labels: [{ name: 'mac_read', kind: 'tool' }] },
+      { role: 'tool', name: 'tool_call', args: { calls: [{ name: 'mac_run' }, { name: 'web_search' }] } },
+      { role: 'tool', name: 'tool_call', args: { calls: [{ name: 'mac_run /PRIVATE' }] } },
+      { role: 'tool', name: 'terminal', args: { calls: [{ name: 'mac_run' }] } }
+    ])
+    expect(rows.map(({ name }) => name)).toEqual(['mac_read', 'tool_call', 'tool_call', 'terminal'])
+  })
+
+  it('identifies Mac work without exposing commands, paths or implying every call succeeded', () => {
+    const items = transcript(user, used('tool_describe', 'mac_run', 'mac_run', 'mac_write', 'mac_read'), says('Done'))
+    expect(line(items, { times: { 2: timed(19) } })).toEqual({
+      title: '4 Mac actions · 19s', spoken: '4 Mac actions in 19 seconds', note: null
+    })
+    expect(line(items).title).toBe('4 Mac actions')
+    const mixed = transcript(user, used('mac_read', 'terminal'), says('Done'))
+    expect(line(mixed, { times: { 2: timed(11) } }).title).toBe('Worked for 11s')
+    const failed = transcript(user, { kind: 'activity', steps: [step('mac_write', { state: 'failed', context: '/PRIVATE' })] }, says('No'))
+    expect(line(failed).title).toBe('Couldn’t write a file on Mac')
+    expect(line(failed, { times: { 2: timed(2) } }).note).toBe('1 call didn’t work')
+    const tools = usedTools(['mac_run', 'mac_run', 'mac_write', 'mac_read'].map(name => step(name, { context: '/PRIVATE' })))
+    expect(tools.map(({ label, count }) => [label, count])).toEqual([['Ran commands on Mac', 2], ['Wrote a file on Mac', 1], ['Read a file on Mac', 1]])
+    expect(JSON.stringify(tools)).not.toContain('PRIVATE')
+  })
 
   it('has a time only when the turn was timed', () => {
     const items = transcript(user, used('patch', 'terminal'), says('Done')).map((item, at) => ({ ...item, date: at * 134_000 }))
@@ -209,13 +250,66 @@ describe('opened', () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const page = document.body.appendChild(document.createElement('div'))
     root = createRoot(page)
-    const secret = { context: 'SECRET', summary: 'SECRET', command: 'SECRET', output: 'SECRET' }
+    const secret = { context: '/SECRET/notes.md', summary: 'SECRET', command: 'npm test --token SECRET', output: 'SECRET' }
     const steps = calls.map((call) => step(call.replace('!', ''), { ...secret, state: call.endsWith('!') ? 'failed' : 'done' }))
     const items = transcript(user, says('Looking around'), { kind: 'activity', steps }, says('Done'), progress)
     const props = { items, showsTools: false, name: 'work', work: finished(items)[0], ...more }
     act(() => root!.render(<TurnWorkLine {...props} />))
     return { page, line: page.querySelector('button')!, again: (next: Partial<TurnWorkLineProps>) => act(() => root!.render(<TurnWorkLine {...props} {...next} />)) }
   }
+
+  it('counts individual steps across repeated tools from restored session history', () => {
+    const items = transcript(user, used('mac_window', 'mac_window', 'web_search', 'read_file', 'terminal', 'mac_window'), says('Done'))
+    expect(workLine(finished(items)[0], items).title).toBe('6 steps')
+  })
+
+  it('isolates turns that reuse tool-call IDs, including a turn with commentary before its tools', () => {
+    const repeated = used('mac_window')
+    const items = transcript(user, repeated, says('One'), user, says('Checking'), repeated, says('Two'))
+    for (const session of [true, false]) {
+      const works = finished(items, { session })
+      expect(works.map(work => panelRow(work, items))).toEqual([1, 5])
+    }
+  })
+
+  it('routes a completed session to the same panel, with no list in the transcript', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const page = document.body.appendChild(document.createElement('div'))
+    root = createRoot(page)
+    const items = transcript(user, used('read_file'), says('Next check'), used('terminal'), says('Done'))
+    const work = finished(items)[0]
+    const run = panelRow(work, items)
+    function Session({ initial }: { initial: number | null }) {
+      const [shown, show] = useState(initial)
+      const entries = workEntries(work, items, false)
+      return (
+        <WorkPanelContext value={{ shown, live: null, show }}>
+          <div role="log"><TurnWorkLine work={work} items={items} name="work" showsTools={false} folds /></div>
+          <WorkPanel turn={shown === run ? { key: String(run), steps: [], running: false, asked: 'Go', seconds: 12, entries } : null} onClose={() => show(null)} />
+        </WorkPanelContext>
+      )
+    }
+    for (const initial of [null, run]) {
+      act(() => root!.render(<Session key={initial ?? 'closed'} initial={initial} />))
+      const line = page.querySelector<HTMLButtonElement>('[data-turn-work] button')!
+      const panel = () => page.querySelector<HTMLElement>('#work-panel:not([inert])')
+      expect(line.getAttribute('aria-expanded')).toBe(String(initial !== null))
+      if (!initial) {
+        expect(panel()).toBeNull()
+        act(() => line.click())
+      }
+      expect(line.getAttribute('aria-controls')).toBe('work-panel')
+      expect(panel()?.textContent).toContain('Next check')
+      expect(panel()?.querySelectorAll('.story-list')).toHaveLength(2)
+      expect(page.querySelector('[role=log] :is(.story-inline,.story-list,[role=group])')).toBeNull()
+      act(() => panel()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click())
+      expect(line.getAttribute('aria-expanded')).toBe('false')
+      act(() => line.click())
+      expect(panel()).not.toBeNull()
+      act(() => line.click())
+      expect(panel()).toBeNull()
+    }
+  })
 
   it('is closed until you press it, and gone again after', () => {
     vi.useFakeTimers()
@@ -250,13 +344,12 @@ describe('opened', () => {
     expect(line.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('names the tools in Simple, never what they were given or gave back', async () => {
+  it('tells each step in order in Simple, never a whole path or command, or what came back', async () => {
     const { page, line } = draw(['mcp__harbor__search', 'mcp__harbor__search!', 'mcp__harbor__open_page!', 'patch!', 'terminal', 'terminal'])
     await act(async () => line.click())
-    const rows = [...page.querySelectorAll('ul[aria-label="Tools used"] > li')]
-    expect(rows).toHaveLength(3)
-    expect([...rows[0].querySelectorAll('li')].map((row) => row.textContent)).toEqual(['Search · 1 of 2 didn’t work', 'Open page · didn’t work'])
-    expect(rows.slice(1).map((row) => row.textContent)).toEqual(['Couldn’t edit files', 'Ran commands · 2 times'])
+    const rows = [...page.querySelectorAll('ol[aria-label="What it did"] > li')]
+    expect(rows.map((row) => row.textContent)).toEqual(['Search', 'Couldn’t search', 'Couldn’t open page', 'Couldn’t edit notes.md', 'Ran npm test ×2'])
+    expect(page.querySelectorAll('[aria-label="Didn’t work"]')).toHaveLength(3)
     expect(page.innerHTML).not.toContain('SECRET')
   })
 

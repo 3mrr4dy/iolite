@@ -6,11 +6,11 @@
 import { badgedTitle } from '@/model/notifications/alerts'
 import { setFaviconDot } from '@/model/notifications/favicon'
 
-let base = 'Usual Bot'
+let base = 'iolite'
 let count = 0
 let lead: string | null = null
 
-/** "(2) Scribe needs you · Forge – Usual Bot" or "(4) 3 waiting on you · …": what waits on you first (`waitingLead`), then the chat on screen. */
+/** "(2) Scribe needs you · Forge – iolite" or "(4) 3 waiting on you · …": what waits on you first (`waitingLead`), then the chat on screen. */
 export function composeTitle(title: string, count: number, waiting: string | null): string {
   return badgedTitle(waiting ? `${waiting} · ${title}` : title, count)
 }

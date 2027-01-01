@@ -1,5 +1,5 @@
 /**
- * Port of UsualUI/Settings/PluginsSettings.swift and PluginsRows.swift: one card with the Usual Bot
+ * Port of UsualUI/Settings/PluginsSettings.swift and PluginsRows.swift: one card with the iolite
  * plugin, a Bot's browser and a Bot's computer, each with its status and at most one button. The
  * app installs and updates its own plugin; anything else goes to the main Bot as a goal through
  * Ask Hermes, never as commands to copy. Under it, beyond the Mac's: Hermes's own plugins, by Bot.
@@ -105,7 +105,7 @@ function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean
   return (
     <CardRow
       icon={Puzzle}
-      title="Usual Bot plugin"
+      title="iolite plugin"
       line={
         <span className={toneClass[state.line.tone]} title={state.problem ?? undefined}>
           {state.line.text}

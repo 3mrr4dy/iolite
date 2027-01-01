@@ -35,11 +35,11 @@ function message(choice: SetupChoice, setup: GatewaySetup): string[] {
   const address = setup.address
   switch (choice.kind) {
     case 'switchTo':
-      return [`${address} is already on this Usual Bot server.`]
+      return [`${address} is already on this iolite server.`]
     case 'inUse':
       return [`This page is already connected to ${address}.`]
     case 'full':
-      return ['Usual Bot connects to two gateways at most. Sign out of one in Settings first.']
+      return ['iolite connects to two gateways at most. Sign out of one in Settings first.']
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
       if (isUnencrypted(setup)) lines.push('It uses plain http, so others on the same network could read what you send. Add it only if you trust this network.')

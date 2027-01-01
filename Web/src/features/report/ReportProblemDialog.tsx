@@ -62,7 +62,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'Usual Bot problem report.txt'
+    link.download = 'iolite problem report.txt'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
@@ -127,7 +127,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
             )}
             <span>
               Nothing leaves this page until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser’s history keeps it even before you submit,
-              and once submitted anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes’s own problems to Hermes.
+              and once submitted anyone can read it. iolite is an independent app, not made by Nous Research, so report Hermes’s own problems to Hermes.
             </span>
           </span>
         }

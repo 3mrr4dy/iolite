@@ -24,6 +24,7 @@ import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import { badIndex, maxIndexBodyBytes, mergeSessionIndex, parseIndexRequest, parseProfile, readSessionIndex } from './sessionIndex.js'
 import type { SavedGateway, StateStore } from './state.js'
+import { transcriptImage } from './transcriptImage.js'
 import { update } from './updates.js'
 import { deleteDrafts, maxDraftBodyBytes, syncDrafts } from './sessionDrafts.js'
 import { syncLabels } from './sessionLabels.js'
@@ -150,7 +151,7 @@ export function createApp(store: StateStore) {
       state.gateways.push(gateway)
       return gateway
     })
-    if (!result) return c.json({ error: 'too_many', message: `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Remove one first.` }, 409)
+    if (!result) return c.json({ error: 'too_many', message: `iolite keeps ${MAX_GATEWAYS} gateways at most. Remove one first.` }, 409)
     return c.json(summary(result))
   })
 
@@ -291,6 +292,13 @@ async function proxy(c: Context, gateway: GatewaySession) {
   const length = Number(c.req.header('content-length') ?? 'NaN')
   const body = !hasBody ? undefined : length <= 1_000_000 ? await c.req.arrayBuffer() : (c.req.raw.body ?? undefined)
   const response = await gateway.fetch(path + url.search, { method, headers, body, signal: c.req.raw.signal })
+  if (response.status === 404 && method === 'GET' && !headers.has('range')) {
+    const image = await transcriptImage(gateway, path, url.searchParams, c.req.raw.signal)
+    if (image) {
+      await response.body?.cancel()
+      return image
+    }
+  }
   const out = new Headers()
   for (const name of PASSED_RESPONSE_HEADERS) {
     const value = response.headers.get(name)

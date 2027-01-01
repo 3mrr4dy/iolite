@@ -1,5 +1,5 @@
 /*
- * Usual Bot's service worker: Web Push from the usual-bot plugin, and the installable app.
+ * iolite's service worker: Web Push from the usual-bot plugin, and the installable app.
  *
  * The same file runs in two kinds of registration (src/model/notifications/platform.ts):
  * - `/`, the app: keeps the page and its files so the app starts without a network, and shows the
@@ -110,13 +110,13 @@ function responseFor(action, data) {
 
 /** What `showNotification` gets for a push. With two gateways the body starts with which one, as the Mac's subtitle does. */
 function notificationFor(payload, gateway, names, max = maxActions()) {
-  const title = payload.title || 'Usual Bot'
+  const title = payload.title || 'iolite'
   const named = gateway && names && Object.keys(names).length > 1 ? names[gateway] : null
   const body = named ? named + ' · ' + (payload.body || '') : payload.body || ''
   const options = {
     body,
-    icon: '/icon-192.png?v=io1',
-    badge: '/badge-96.png?v=io1',
+    icon: '/icon-192.png?v=io2',
+    badge: '/badge-96.png?v=io2',
     silent: payload.sound === false,
     data: { gateway: gateway || null, chat: payload.chat || null, kind: payload.kind || null, prompt: payload.prompt || null, ask: (payload.prompt && payload.ask) || null }
   }

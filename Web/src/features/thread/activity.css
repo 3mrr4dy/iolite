@@ -72,27 +72,33 @@
   }
 }
 
-@property --reply-turn {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
+.working-time::before {
+  content: '· ';
 }
-
-/* The light round a Bot's waiting bubble. It shows only while it can move. */
-.reply-capsule::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  padding: 2px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--reply-turn), transparent 35%, color-mix(in oklab, var(--bot-accent, var(--primary)) 75%, var(--ink)) 92%, transparent);
-  mask: linear-gradient(black, black) content-box exclude, linear-gradient(black, black);
+.reply-capsule .working-time {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.reply-capsule .working-time::before {
+  content: none;
+}
+/* What it opens shows when you reach for it. */
+.reply-capsule ~ .activity-chevron {
   opacity: 0;
-  pointer-events: none;
+}
+.reply-capsule:is(:hover, :focus-within) ~ .activity-chevron,
+.activity-line[data-open='true'] .reply-capsule ~ .activity-chevron {
+  opacity: 0.6;
 }
 
-.reply-capsule:has(> .working-row[data-moving]:not([data-phase='typing']))::before {
-  opacity: 1;
+/* A narrow chat has room for a short stop button only. */
+.activity-line:has(.reply-capsule) {
+  container: activity-line / inline-size;
+}
+@container activity-line (max-width: 380px) {
+  .stop-what {
+    display: none;
+  }
 }
 
 /* With steps to open, it answers the pointer. */
@@ -106,35 +112,30 @@
   border-radius: 50%;
   background: currentColor;
 }
+/* While it acts, smaller, on the words' own line in place of their "…". */
+.activity-dots {
+  align-self: flex-end;
+  gap: 2.5px;
+  margin-inline-start: 3px;
+  padding-bottom: 5px;
+}
+.activity-dots i {
+  inline-size: 2.5px;
+  block-size: 2.5px;
+}
+/* All that moves while a Bot works: each dot in turn a little brighter. */
+.thinking-dots i {
+  opacity: 0.45;
+}
 @media (prefers-reduced-motion: no-preference) {
   .working-row[data-moving] .thinking-dots i {
-    animation: awaiting-reply 1.35s ease-in-out infinite;
+    animation: awaiting-reply 2s ease-in-out infinite;
   }
-  .working-row[data-moving] .thinking-dots i:nth-child(2) { animation-delay: 120ms; }
-  .working-row[data-moving] .thinking-dots i:nth-child(3) { animation-delay: 240ms; }
+  .working-row[data-moving] .thinking-dots i:nth-child(2) { animation-delay: 240ms; }
+  .working-row[data-moving] .thinking-dots i:nth-child(3) { animation-delay: 480ms; }
   @keyframes awaiting-reply {
-    0%, 52%, 100% { opacity: .46; transform: translateY(0); }
-    26% { opacity: 1; transform: translateY(-2px); }
-  }
-}
-
-/* A band of ink passes over "Typing…". Both ends of it are text colours, so it always reads. */
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .working-row[data-moving] .reply-typing {
-    background: linear-gradient(100deg, var(--secondary-ink) 40%, var(--ink) 50%, var(--secondary-ink) 60%) 100% 0 / 300% 100%;
-    background-clip: text;
-    color: transparent;
-    animation: reply-sweep 1.7s linear infinite;
-  }
-
-  @keyframes reply-sweep {
-    to { background-position: 0 0; }
-  }
-}
-
-@media (forced-colors: active) {
-  .reply-capsule::before {
-    display: none;
+    0%, 60%, 100% { opacity: 0.35; }
+    30% { opacity: 0.85; }
   }
 }
 
@@ -174,7 +175,6 @@
     22% { opacity: 0.95; }
   }
 
-  .activity-rows,
   .activity-step[data-state='running'] {
     animation: activity-in 0.18s cubic-bezier(0.25, 1, 0.5, 1) backwards;
   }
@@ -187,81 +187,8 @@
     animation: activity-words-out 0.14s ease-in forwards;
   }
 
-  /*
-   * A Bot's waiting bubble (`WorkingLine`). Waiting, the face breathes and glances about while a
-   * light in the Bot's colour goes round the edge. Typing, the light goes, the bubble opens to its
-   * words and the face bounces along. One glance runs through every phase, so the face never jumps.
-   */
-  .working-row[data-moving] .reply-face :is(.bot-glyph-form, .bot-picture) {
-    transform-origin: 50% 100%;
-    animation: reply-breathe 2.4s ease-in-out infinite;
-  }
-
-  .working-row[data-moving] .reply-face .bot-glyph[data-working] .bot-glyph-gaze {
-    animation: reply-glance 4.8s cubic-bezier(0.3, 0, 0.15, 1) infinite;
-  }
-
-  .working-row[data-moving] .reply-face .bot-glyph[data-working] .bot-glyph-eye {
-    animation: reply-blink 4.8s ease-in-out infinite;
-  }
-
-  .working-row[data-moving][data-phase='typing'] .reply-face {
-    transform-origin: 50% 100%;
-    animation: reply-bounce 0.84s infinite;
-  }
-
-  .reply-capsule:has(> .working-row[data-moving])::before {
-    animation: reply-orbit 1.8s linear infinite;
-    transition: opacity 0.2s ease-out;
-  }
-
-  .reply-capsule:has(> .working-row[data-moving][data-phase='typing']) {
-    animation: reply-open 0.36s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .reply-capsule:dir(rtl):has(> .working-row[data-moving][data-phase='typing']) {
-    animation-name: reply-open-rtl;
-  }
-
-  @keyframes reply-breathe {
-    0%, 100% { transform: none; }
-    50% { transform: scale(1.05, 0.93); }
-  }
-
-  @keyframes reply-glance {
-    0%, 22% { transform: translate(0, 0); }
-    28%, 46% { transform: translate(-8px, -2px); }
-    54%, 74% { transform: translate(7px, -2px); }
-    82%, 100% { transform: translate(0, 0); }
-  }
-
-  /* As it starts to look away, and as it comes back. */
-  @keyframes reply-blink {
-    0%, 22%, 28%, 76%, 82%, 100% { transform: scaleY(1); }
-    25%, 79% { transform: scaleY(0.1); }
-  }
-
-  @keyframes reply-bounce {
-    0%, 100% { transform: scale(1.07, 0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
-    45% { transform: translateY(-4px) scale(0.97, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3); }
-  }
-
-  @keyframes reply-orbit {
-    to { --reply-turn: 360deg; }
-  }
-
-  @keyframes reply-open {
-    from { clip-path: inset(0 calc(100% - 38px) 0 0 round 19px); }
-    to { clip-path: inset(0 round 19px); }
-  }
-
-  @keyframes reply-open-rtl {
-    from { clip-path: inset(0 0 0 calc(100% - 38px) round 19px); }
-    to { clip-path: inset(0 round 19px); }
-  }
-
   .activity-chevron {
-    transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1);
+    transition: transform 0.18s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.2s ease-out;
   }
 
   .activity-progress > span {

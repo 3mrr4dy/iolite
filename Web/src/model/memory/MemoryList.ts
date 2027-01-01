@@ -51,7 +51,7 @@ export function parseMemories(value: unknown): Memory[] {
   const ids = rows(field(value, 'nodes')).filter((node) => field(node, 'kind') === 'memory').map((node) => str(field(node, 'id')))
   const cards = rows(field(value, 'memory'))
   // The two lists come in the same order. If they ever don't match, nothing says which is which.
-  if (ids.length !== cards.length) throw new Error('The gateway sent a list Usual Bot doesn’t understand.')
+  if (ids.length !== cards.length) throw new Error('The gateway sent a list iolite doesn’t understand.')
   return cards.flatMap((card, index) => {
     const id = nonBlank(ids[index])
     const text = str(field(card, 'body'))

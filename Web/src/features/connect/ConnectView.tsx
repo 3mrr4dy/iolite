@@ -198,7 +198,7 @@ export function ConnectView({
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />
-                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this server reaches it.</p>
+                <p className="text-[12.5px] text-secondary-ink">Your Hermes address, with Web Access on. The iolite server must be able to reach it.</p>
                 <Button type="submit" disabled={busy || !address.trim()}>
                   Continue
                 </Button>
@@ -315,7 +315,7 @@ export function ConnectView({
         )}
 
         <p className="mt-8 text-center text-[12px] text-secondary-ink">
-          Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on this server and your gateway.
+          iolite isn’t affiliated with Nous Research. Your sign-in stays on this server and your gateway.
         </p>
       </div>
     </main>

@@ -22,7 +22,7 @@ final class Panel {
     /** Where the next view goes: {@link #whole}, or a group in it. */
     private LinearLayout column;
 
-    Panel(Activity activity) {
+    Panel(Activity activity, int icon) {
         this.activity = activity;
         whole = new LinearLayout(activity);
         column = whole;
@@ -30,7 +30,7 @@ final class Panel {
         column.setGravity(Gravity.CENTER_VERTICAL);
         column.setPadding(dp(24), dp(24), dp(24), dp(24));
         ImageView mark = new ImageView(activity);
-        mark.setImageResource(R.mipmap.ic_launcher);
+        mark.setImageResource(icon);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams frame = new LinearLayout.LayoutParams(dp(64), dp(64));
         frame.bottomMargin = dp(20);

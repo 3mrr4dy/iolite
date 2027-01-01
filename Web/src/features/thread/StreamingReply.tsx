@@ -6,7 +6,7 @@
  * Unfinished words do nothing: links are words, pictures their description, code and tables have no
  * buttons, and files, widgets and diagrams wait for the finished message, which `ItemView` draws.
  */
-import { type ComponentProps, memo, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, memo, type RefObject, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { defaultRehypePlugins } from 'streamdown'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useFreshInk } from '@/features/thread/freshInk'
@@ -14,10 +14,11 @@ import { AgentBubble } from '@/features/thread/ItemView'
 import { useReducedMotion } from '@/features/shell/navigation'
 import { isProse, ReplyMarkdown } from '@/features/thread/ReplyMarkdown'
 import { UnfinishedLink } from '@/features/thread/PreviewLink'
+import { OpenedRunsContext } from '@/features/thread/StepLines'
 import { rehypeDirection } from '@/features/thread/messageDirection'
 import { streamingMarkdown, usePaused, useRevealed } from '@/features/thread/replyStream'
 import { startsRight, StreamingBlocks } from '@/features/thread/streamingBlocks'
-import { type WorkingWords, continuingWords, stoppingWords, thinkingWords } from '@/features/thread/transcriptRows'
+import { type WorkingWords, continuingWords, stoppingWords, thinkingWords, typingWords } from '@/features/thread/transcriptRows'
 import { WorkingLine } from '@/features/thread/WorkingLine'
 import { textDirection } from '@/lib/bidi'
 import { cn } from '@/lib/utils'
@@ -98,10 +99,22 @@ export function StreamingMarkdown({ text, asked }: { text: string; asked?: 'rtl'
   )
 }
 
+/** A list of steps you opened stays with its line while the reply's words come, until you close it. `above`: it was open before the first of them. */
+function useHeldList(steps: readonly ToolStep[] | null, shows: boolean) {
+  const runs = useContext(OpenedRunsContext)
+  const run = steps?.[0]?.id
+  const opened = run !== undefined && runs?.has(run) === true
+  const [held, setHeld] = useState({ shows, above: shows && opened, list: shows && opened })
+  if (held.shows !== shows) setHeld({ shows, above: shows && opened, list: shows && opened })
+  else if (shows && opened && !held.list) setHeld({ ...held, list: true })
+  return { above: held.above, list: held.list && run !== undefined, folded: () => setHeld((now) => ({ ...now, above: false, list: false })) }
+}
+
 /**
  * The end of a running chat: the waiting line, then the reply in its place as its words come, and
  * the waiting line under it when they pause. `streams`: the turn is writing words. `working`: what
- * it's doing, `null` while it waits for you. `steps`: the tools used since it last said something.
+ * it's doing, `null` while it waits for you. `steps`: the turn's tools, or in Advanced those used since it last said something.
+ * `simple`: those steps open as plain names, without what they worked on. Open, the list stays while the words come.
  * `session`: a Hermes session, whose newest words settle into ink (`useFreshInk`).
  * `still`: the chat lost its gateway, so nothing more is coming for now. `onDrawn`: words of the
  * reply are on screen. `asked`: the way the message it answers reads. `drawnWords`: keeps the words on
@@ -114,6 +127,7 @@ export function StreamingReply({
   streams,
   working,
   steps,
+  simple = false,
   still,
   session = false,
   asked,
@@ -126,6 +140,7 @@ export function StreamingReply({
   streams: boolean
   working: WorkingWords | null
   steps: readonly ToolStep[] | null
+  simple?: boolean
   still: boolean
   session?: boolean
   asked?: 'rtl' | 'ltr' | 'auto'
@@ -150,10 +165,17 @@ export function StreamingReply({
     if (shows) onDrawn()
   }, [shows, onDrawn])
   // The words take the line's place in one step: one fading over them hides the first of them.
-  const waits = working !== null && (!shows || paused || still || working.text === stoppingWords)
-  const activity = shows && paused && working?.text === thinkingWords ? { ...working, text: continuingWords } : working
+  const listed = shows && !simple ? null : steps
+  const holds = useHeldList(listed, shows)
+  const waits = working !== null && (!shows || paused || still || working.text === stoppingWords || holds.list)
+  const activity = !shows || !working || still || working.text === stoppingWords ? working
+    : !paused ? { since: working.since, text: typingWords }
+    : working.text === thinkingWords ? { ...working, text: continuingWords } : working
+  const line = waits && activity && <WorkingLine key="working" words={activity} steps={listed} simple={simple} agentName={agentName} still={still} onFolded={holds.folded} />
   return (
     <>
+      {/* A session's finished work stands before its answer, so a list already open there stays where it is. */}
+      {session && holds.above && line}
       {shows && (
         <article key="reply" ref={written} aria-label={`${agentName}, still writing`} aria-busy="true" className={cn('flex w-full min-w-0 flex-col items-start', joinsAbove && '-mt-3')}>
           <AgentBubble joinsAbove={joinsAbove}>
@@ -161,7 +183,7 @@ export function StreamingReply({
           </AgentBubble>
         </article>
       )}
-      {waits && activity && <WorkingLine key="working" words={activity} steps={shows ? null : steps} agentName={agentName} still={still} />}
+      {!(session && holds.above) && line}
     </>
   )
 }

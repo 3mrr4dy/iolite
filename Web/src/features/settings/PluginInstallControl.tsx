@@ -84,7 +84,7 @@ export function PluginInstallButton({ gateway, state, online }: { gateway: Gatew
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent className="bg-floating shadow-float">
           <AlertDialogHeader>
-            <AlertDialogTitle>{verb === 'Update' ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?'}</AlertDialogTitle>
+            <AlertDialogTitle>{verb === 'Update' ? 'Update the iolite plugin?' : 'Install the iolite plugin?'}</AlertDialogTitle>
             {/* The same sentence as the Gateway page's row: installing accepts Hermes's "caution" rating. */}
             <AlertDialogDescription>Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.</AlertDialogDescription>
           </AlertDialogHeader>
@@ -112,7 +112,7 @@ export function PluginInstallRow({ gateway }: { gateway: GatewayModel }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px]">
       <span className="min-w-0 flex-1">
-        <span className="text-ink">Usual Bot plugin</span>
+        <span className="text-ink">iolite plugin</span>
         {state.status && <span className={`ml-2 ${toneClass[state.status.tone]}`}>{state.status.text}</span>}
       </span>
       <PluginInstallButton gateway={gateway} state={state} online={online} />

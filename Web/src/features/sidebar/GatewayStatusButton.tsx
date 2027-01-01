@@ -7,7 +7,7 @@
  * has the same in Settings, behind the gear.
  */
 import type { GatewaySummary } from '@shared/api'
-import { Check, Layers, LayoutGrid, ListFilter, LogOut, Pencil, Plus, RefreshCw, Search, Settings } from 'lucide-react'
+import { Check, Layers, LayoutGrid, ListFilter, LogOut, Pencil, Plus, QrCode, RefreshCw, Search, Settings } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { DropdownMenuEntries } from '@/components/menu'
@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { displayAddress } from '@/gateway/errors'
 import { type LinkState, linkStatusText } from '@/gateway/linkStatus'
+import { ConnectPhoneDialog } from '@/features/connectPhone/ConnectPhone'
 import { withShortcut } from '@/features/shell/keyboard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
@@ -39,6 +40,7 @@ import { useUnreadOnly } from '@/model/sidebar/unread'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { textDirection } from '@/lib/bidi'
+import { phoneWebApp } from '@/lib/phoneOrigin'
 import { cn } from '@/lib/utils'
 
 export function gatewayName(gateway: Pick<GatewaySummary, 'name' | 'address'>): string {
@@ -56,7 +58,7 @@ export function NewsDot() {
 }
 
 /** What signing out does, under the button and in its confirmation. On the web it's the whole deployment's. */
-export const signOutNote = 'Signing out removes this gateway’s sign-in from the Usual Bot server, for every browser that uses it, and its cached chats and drafts from this browser.'
+export const signOutNote = 'Signing out removes this gateway’s sign-in from the iolite server, for every browser that uses it, and its cached chats and drafts from this browser.'
 
 /** The gateway's initial on a disc, with its state on the edge. */
 function GatewayDisc({ name, state, size }: { name: string; state: LinkState; size: number }) {
@@ -109,6 +111,8 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
   const navigation = useShellNavigation()
   const [renaming, setRenaming] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
+  const [connectingPhone, setConnectingPhone] = useState(false)
+  const phoneAddress = phoneWebApp()
   const state = gateway.linkState
   const name = gatewayName(app.activeGateway ?? gateway.summary)
   const withNews = app.gateways.filter((other) => other.id !== gateway.id && app.gatewaysWithNews.has(other.id))
@@ -155,6 +159,15 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
             <span className="text-[12px] font-normal whitespace-normal text-secondary-ink">{status}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {phoneAddress && (
+            <>
+              <DropdownMenuItem onSelect={() => setConnectingPhone(true)}>
+                <QrCode aria-hidden="true" />
+                Connect Phone by QR…
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           {railWatch && <RailActions gateway={gateway} watch={railWatch} worthDoing={worthDoing} />}
           <GatewayChoices app={app} onPick={(id) => navigation.openGateway(id)} />
           <DropdownMenuSeparator />
@@ -168,6 +181,7 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {phoneAddress && <ConnectPhoneDialog address={phoneAddress} open={connectingPhone} onOpenChange={setConnectingPhone} />}
       <RenameGatewayDialog app={app} gatewayId={gateway.id} open={renaming} onOpenChange={setRenaming} />
       <SignOutDialog app={app} gatewayId={gateway.id} name={name} open={signingOut} onOpenChange={setSigningOut} />
     </>
@@ -237,7 +251,7 @@ export function GatewayChoices({ app, onPick }: { app: AppModel; onPick: (gatewa
         Add Gateway…
       </DropdownMenuItem>
       {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && (
-        <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">Usual Bot connects to two gateways at most.</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">iolite connects to two gateways at most.</DropdownMenuLabel>
       )}
       {app.isDemo && <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">The demo’s gateways are made up.</DropdownMenuLabel>}
     </>
@@ -269,7 +283,7 @@ export function RenameGatewayDialog({ app, gatewayId, open, onOpenChange }: { ap
         >
           <DialogHeader>
             <DialogTitle>Rename Gateway</DialogTitle>
-            <DialogDescription>Every browser that uses this Usual Bot server sees the name. Leave it empty to use the address.</DialogDescription>
+            <DialogDescription>Every browser that uses this iolite server sees the name. Leave it empty to use the address.</DialogDescription>
           </DialogHeader>
           <Input aria-label="Gateway name" autoFocus placeholder={host} value={name} dir={textDirection(name)} onChange={(event) => setName(event.target.value)} />
           <DialogFooter>
@@ -295,7 +309,7 @@ export function SignOutDialog({ app, gatewayId, name, open, onOpenChange }: { ap
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction className="bg-destructive text-on-color hover:bg-destructive/90" onClick={() => void app.signOut(gatewayId)}>
+          <AlertDialogAction className="bg-danger-fill text-on-color hover:bg-danger-fill/90" onClick={() => void app.signOut(gatewayId)}>
             Sign Out
           </AlertDialogAction>
         </AlertDialogFooter>

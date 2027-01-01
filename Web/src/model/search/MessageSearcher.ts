@@ -193,7 +193,7 @@ export class MessageSearcher {
     while (!thread.hasFullHistory) {
       if (thread.historyOmitted) return { kind: 'unavailable', reason: `${contact.name}’s chat is too long to load here, so this message can’t be shown.` }
       if (thread.phase === 'failed') return { kind: 'unavailable', reason: thread.failure ?? `${contact.name}’s chat didn’t load.` }
-      if (!this.isOnline) return { kind: 'unavailable', reason: 'Usual Bot isn’t connected to the gateway, so it can’t load this message yet.' }
+      if (!this.isOnline) return { kind: 'unavailable', reason: 'iolite isn’t connected to the gateway, so it can’t load this message yet.' }
       if (Date.now() >= deadline) return { kind: 'unavailable', reason: `${contact.name}’s chat is taking too long to load. Try again in a moment.` }
       model.openThread(contact)
       // Waits for the chat to attach, which can take seconds for a long one.

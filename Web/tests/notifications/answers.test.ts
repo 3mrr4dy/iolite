@@ -114,8 +114,8 @@ describe('answering in the chat', () => {
   it('answers nothing in a room, or from another gateway', async () => {
     const { app, model } = setUp()
     expect(await answerWhenLoaded(model, 'room:launch', allowOnce, quick)).toEqual({ kind: 'failed', reason: 'Open the room to answer.' })
-    expect(notAnswerable(app, 'demo-home')).toBe('It’s from another gateway than the one Usual Bot has open. Open it to answer.')
-    expect(notAnswerable(app, null)).toBe('It doesn’t say which gateway it’s from. Open Usual Bot to answer.')
+    expect(notAnswerable(app, 'demo-home')).toBe('It’s from another gateway than the one iolite has open. Open it to answer.')
+    expect(notAnswerable(app, null)).toBe('It doesn’t say which gateway it’s from. Open iolite to answer.')
     expect(notAnswerable(app, 'demo-work')).toBeNull()
   })
 

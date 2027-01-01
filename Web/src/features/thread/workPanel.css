@@ -1,0 +1,75 @@
+/* The list of a turn's tools beside the conversation (WorkPanel.tsx). */
+.work-panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(var(--chat-bars, 0px) + 6px);
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  max-height: calc(100% - var(--chat-bars, 0px) - 14px);
+  color: var(--ink);
+}
+.work-panel-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-left: 20px;
+}
+.work-panel-asked {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  color: var(--secondary-ink);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Closing is always in sight, and quiet until you reach for it. */
+@media (hover: hover) {
+  .work-panel-head button {
+    opacity: 0.5;
+  }
+  .work-panel:is(:hover, :focus-within) .work-panel-head button {
+    opacity: 1;
+  }
+}
+.work-panel-list {
+  min-height: 0;
+  padding-bottom: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.work-panel-list > [data-work-item] {
+  margin: 8px 20px;
+  overflow-wrap: anywhere;
+}
+.work-panel-time {
+  flex-shrink: 0;
+  color: var(--secondary-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The conversation makes room for it. */
+.chat-frame:has(> * > .work-panel:not([data-leaving])) [role='log'] {
+  padding-inline-end: 312px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .work-panel {
+    transform-origin: 100% 0;
+    animation: work-panel-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .work-panel[data-leaving] {
+    animation: work-panel-out 0.2s ease-in forwards;
+  }
+  @keyframes work-panel-in {
+    from { opacity: 0; transform: translateX(10px); }
+  }
+  @keyframes work-panel-out {
+    to { opacity: 0; transform: translateX(8px); }
+  }
+}

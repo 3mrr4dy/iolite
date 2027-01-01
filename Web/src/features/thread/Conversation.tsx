@@ -31,6 +31,8 @@ import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
 import { CardDeck, type CardSlot } from '@/features/thread/cards/CardDeck'
 import { NoticeLine, ProgressLines } from '@/features/thread/FoldedLines'
+import { WorkPanel, type PanelTurn } from '@/features/thread/WorkPanel'
+import { useRoomForPanel, WorkPanelContext, type WorkPanelControl } from '@/features/thread/workPanelModel'
 import { ActivityLine, OpenedRunsContext } from '@/features/thread/StepLines'
 import { ChatContactContext } from '@/features/thread/WorkingLine'
 import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
@@ -47,7 +49,7 @@ import { StreamingReply } from '@/features/thread/StreamingReply'
 import { ReplyTools } from '@/features/thread/ReplyTools'
 import { replyTools, ReplyToolsContext } from '@/features/thread/replyToolsModel'
 import { TurnWorkLine } from '@/features/thread/TurnWorkLine'
-import { finishedWork } from '@/features/thread/turnWork'
+import { finishedWork, panelRow, stepsOf, workEntries } from '@/features/thread/turnWork'
 import { DateLabel, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
@@ -60,7 +62,7 @@ import '@/features/profile/EarlierChatsSection'
 import { NewChatLine } from '@/features/thread/NewChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { bubbleJoins } from '@/features/thread/bubbleGroups'
-import { cardsIndex, foldedItems, isToolActivity, reconnectingWords, stoppingWords, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, foldedItems, isToolActivity, reconnectingWords, stoppingWords, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, turnSteps, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
 function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
@@ -175,9 +177,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     setSpeaks(true)
   }, [])
   useSealedInPlace({ content, drawn, written: drawnWords, load, items, streams })
-  // The tools used since the Bot last said something open under the waiting line; once it speaks, they're a line of their own there.
+  // The turn's tools open under the waiting line. In Advanced, those since the Bot last said something: once it speaks, they're a line of their own there.
   const newest = items[items.length - 1]
-  const currentRun = working && !writing && !speaks && showsTools && newest?.content.kind === 'activity' ? newest.content.steps : null
+  const simpleRun = useMemo(() => (active && !showsTools ? turnSteps(items, thread.state.turnStartIndex) : null), [active, showsTools, items, thread.state.turnStartIndex])
+  const advancedRun = showsTools && newest?.content.kind === 'activity' ? newest.content.steps : null
+  const currentRun = !working ? null : showsTools ? (speaks ? null : advancedRun) : simpleRun
   const [openedRuns] = useState(() => new Set<string>())
 
   // MARK: What the rows share.
@@ -196,6 +200,34 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const usedAt = useMemo(() => new Map(session ? [] : works.map((work) => [work.at, replyTools(work, items, showsTools)])), [session, works, items, showsTools])
   // The line of a turn's work has the date of what it stands for.
   const datedItems = useMemo(() => (showsTools && works.length === 0 ? items : items.filter((item, at) => worksAt.has(at) || (!folded.has(at) && (showsTools || !isToolActivity(item))))), [items, showsTools, works, folded, worksAt])
+  // Simple's list of a turn's tools floats beside the conversation where there's room. Advanced has every step in the conversation itself.
+  const roomy = useRoomForPanel(content)
+  const [shownRow, showRow] = useState<number | null>(null)
+  const liveAt = useMemo(() => simpleRun ? items.findIndex(({ content }, at) =>
+    at >= turnStart && content.kind === 'activity' && content.steps[0] === simpleRun[0]) : -1, [simpleRun, items, turnStart])
+  const liveRow = items[liveAt]?.id ?? null
+  const panel = useMemo<WorkPanelControl | null>(() => (roomy && !showsTools ? { shown: shownRow, live: liveRow, show: showRow } : null), [roomy, showsTools, shownRow, liveRow])
+  // A reloaded transcript may reuse local row numbers for unrelated turns.
+  useEffect(() => { showRow(null) }, [load, contact.id])
+  // A deliberate jump to text folded into a session should reveal that text once.
+  // Opening the last unread item or remounting a virtual row must never open the panel.
+  useEffect(() => {
+    if (!roomy || showsTools || !session || target === null || target === returnJump) return
+    const match = works.find((work) => work.folded.some((at) => items[at].id === target && items[at].content.kind === 'assistant'))
+    if (match) showRow(panelRow(match, items))
+  }, [roomy, showsTools, session, target, returnJump, works, items])
+  const panelTurn = useMemo<PanelTurn | null>(() => {
+    if (!panel || shownRow === null) return null
+    const key = String(shownRow)
+    if (simpleRun && panel.live === shownRow) return { key, asked: askedBefore(items, liveAt), steps: simpleRun, running: true, seconds: null }
+    const work = works.find(one => panelRow(one, items) === shownRow)
+    if (!work) return null
+    // Keep interim session messages in their original order. A tools-only turn uses the
+    // exact same StoryList as the live panel so expansion and scroll position survive.
+    const entries = session && work.folded.some((at) => items[at].content.kind === 'assistant')
+      ? workEntries(work, items, false) : undefined
+    return { key, asked: askedBefore(items, work.at), steps: stepsOf(work, items), running: false, seconds: work.time?.seconds ?? null, entries, reveals: jumpedTo }
+  }, [panel, shownRow, simpleRun, liveAt, works, items, session, jumpedTo])
   /** The turn that ran here just ended: its work was on screen, and folds from there. */
   const [turn, setTurn] = useState({ running, load, ended: false })
   if (turn.running !== running || turn.load !== load) setTurn({ running, load, ended: turn.running && !running && turn.load === load })
@@ -216,7 +248,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const live = runsForABot ? null : (
     <>
       {/* First, where the finished message will be. */}
-      {running && <StreamingReply thread={thread} agentName={agentName} joinsAbove={lastShown?.content.kind === 'assistant'} streams={streams} working={working} steps={currentRun} still={lost} session={session} asked={asked} drawnWords={drawnWords} onDrawn={onDrawn} />}
+      {running && <StreamingReply thread={thread} agentName={agentName} joinsAbove={lastShown?.content.kind === 'assistant'} streams={streams} working={working} steps={currentRun} simple={!showsTools} still={lost} session={session} asked={asked} drawnWords={drawnWords} onDrawn={onDrawn} />}
       {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />}
     </>
   )
@@ -323,7 +355,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 items={items}
                 showsTools={showsTools}
                 name={`work-${load}-${work.id}`}
-                folds={turn.ended && work === works[works.length - 1] && (showsTools || said)}
+                folds={turn.ended && work === works[works.length - 1] && said}
                 reveals={jumpedTo && work.folded.some((index) => items[index].id === jumpedTo.id) ? jumpedTo : null}
                 faded={fades}
               />
@@ -391,6 +423,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         <WidgetContext.Provider value={widgets}>
           <ChatContactContext.Provider value={contact}>
             <OpenedRunsContext.Provider value={openedRuns}>
+            <WorkPanelContext.Provider value={panel}>
             <BotDirectoryContext.Provider value={directory}>
               <WaitingAsksContext.Provider value={waitingAsks}>
                 <div ref={content} className={session ? 'contents' : 'bot-chat contents'} data-tinted={!!tint || undefined} style={tint ? { '--bot-accent': tint } as CSSProperties : undefined}>
@@ -415,16 +448,24 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     header={header}
                     label={session ? 'Session messages' : `Conversation with ${agentName}`}
                   />
+                  <WorkPanel turn={panelTurn} onClose={() => showRow(null)} />
                 </div>
                 {pictures.viewer}
               </WaitingAsksContext.Provider>
             </BotDirectoryContext.Provider>
+            </WorkPanelContext.Provider>
             </OpenedRunsContext.Provider>
           </ChatContactContext.Provider>
         </WidgetContext.Provider>
       </MediaContext.Provider>
     </MessageActionsContext.Provider>
   )
+}
+
+/** What you wrote that began the turn with the item at `at`; `null` when something else did. */
+function askedBefore(items: readonly TranscriptItem[], at: number): string | null {
+  const start = items.slice(0, Math.max(at, 0)).findLast(({ content }) => ['user', 'routine', 'botMessage', 'botAnswer'].includes(content.kind))
+  return start?.content.kind === 'user' ? start.content.text.trim().split('\n')[0].slice(0, 200) || null : null
 }
 
 /**

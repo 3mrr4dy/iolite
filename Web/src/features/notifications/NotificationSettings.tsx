@@ -39,7 +39,7 @@ export function NotificationSettings() {
       {blocked && (
         <SettingsSection title="Notifications are off">
           <SettingsNote tone="ink" role="alert">
-            {inMacApp() ? 'Allow Usual Bot in System Settings → Notifications.' : <>Notifications are blocked for this site, so the alerts below appear only inside this page. {unblockWords()}</>}
+            {inMacApp() ? 'Allow iolite in System Settings → Notifications.' : <>Notifications are blocked for this site, so the alerts below appear only inside this page. {unblockWords()}</>}
           </SettingsNote>
         </SettingsSection>
       )}
@@ -66,11 +66,11 @@ function AlertsSection({ choices }: { choices: NotificationChoices }) {
   return (
     <SettingsSection
       title="Alerts"
-      footer="Alerts appear unless you’re reading that chat. While Usual Bot is in front, they show inside the page. Hiding previews keeps what Bots say and ask for out of new notifications."
+      footer="Alerts appear unless you’re reading that chat. While iolite is in front, they show inside the page. Hiding previews keeps what Bots say and ask for out of new notifications."
     >
       <SettingsToggle label="Messages and replies" checked={choices.get('messages')} onChange={(on) => choices.set('messages', on)} />
       <SettingsToggle label="When a Bot needs you" checked={choices.get('needsYou')} onChange={(on) => choices.set('needsYou', on)} />
-      <SettingsToggle label="Background task completions" checked={choices.get('tasks')} onChange={(on) => choices.set('tasks', on)} note={inMacApp() ? 'While Usual Bot is running.' : 'Only while Usual Bot is open in a tab.'} />
+      <SettingsToggle label="Background task completions" checked={choices.get('tasks')} onChange={(on) => choices.set('tasks', on)} note={inMacApp() ? 'While iolite is running.' : 'Only while iolite is open in a tab.'} />
       <SettingsToggle label="Play a sound" checked={choices.get('sound')} onChange={(on) => choices.set('sound', on)} disabled={!any} />
       <SettingsToggle label="Show previews" checked={choices.get('previews')} onChange={(on) => choices.set('previews', on)} disabled={!any} />
     </SettingsSection>
@@ -111,7 +111,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
     case 'noPlugin':
       body = (
         <>
-          <SettingsNote tone="ink">Your gateway doesn’t have the Usual Bot plugin yet. It’s what sends notifications to this browser while Usual Bot is closed.</SettingsNote>
+          <SettingsNote tone="ink">Your gateway doesn’t have the iolite plugin yet. It’s what sends notifications to this browser while iolite is closed.</SettingsNote>
           {pluginButton('Install the Plugin…')}
         </>
       )
@@ -119,7 +119,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
     case 'oldPlugin':
       body = (
         <>
-          <SettingsNote tone="ink">{`Your gateway’s Usual Bot plugin is older than ${webPushSince}, the first to send notifications to browsers. Update it to get them here while Usual Bot is closed.`}</SettingsNote>
+          <SettingsNote tone="ink">{`Your gateway’s iolite plugin is older than ${webPushSince}, the first to send notifications to browsers. Update it to get them here while iolite is closed.`}</SettingsNote>
           {pluginButton('Update the Plugin…')}
         </>
       )
@@ -156,7 +156,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
     case 'askPermission':
       body = (
         <>
-          <SettingsNote tone="ink">{inMacApp() ? 'Get alerts in Notification Center. macOS will ask for permission.' : 'Get notifications in this browser even when Usual Bot isn’t open. Your browser asks you to allow them first.'}</SettingsNote>
+          <SettingsNote tone="ink">{inMacApp() ? 'Get alerts in Notification Center. macOS will ask for permission.' : 'Get notifications in this browser even when iolite isn’t open. Your browser asks you to allow them first.'}</SettingsNote>
           <SettingsActions>
             <Button type="button" size="sm" disabled={busy} onClick={() => void run(() => device.enable())}>
               Turn On Notifications
@@ -166,7 +166,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
       )
       break
     case 'blocked':
-      body = <SettingsNote tone="ink">{inMacApp() ? 'Allow Usual Bot in System Settings → Notifications.' : <>Notifications are blocked for this site. {unblockWords()} Then come back to this page.</>}</SettingsNote>
+      body = <SettingsNote tone="ink">{inMacApp() ? 'Allow iolite in System Settings → Notifications.' : <>Notifications are blocked for this site. {unblockWords()} Then come back to this page.</>}</SettingsNote>
       break
     case 'adding':
       body = offline ? <SettingsNote tone="ink">{offlineWords(false)}</SettingsNote> : <Checking text="Adding this browser to your gateway…" />
@@ -195,7 +195,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
             label="Always notify this browser"
             checked={choices.get('always')}
             onChange={(on) => choices.set('always', on)}
-            note="Off, this browser is notified while you use it, or when no Mac or iPhone is signed up to this gateway, so you don’t hear everything twice. On, it’s notified like your other devices, even with no Usual Bot tab open."
+            note="Off, this browser is notified while you use it, or when no Mac or iPhone is signed up to this gateway, so you don’t hear everything twice. On, it’s notified like your other devices, even with no iolite tab open."
           />
           <div>
             <SettingsActions>
@@ -214,7 +214,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
   return (
     <SettingsSection
       title={inMacApp() ? 'This Mac' : 'This browser'}
-      footer={inMacApp() ? 'Notifications arrive while Usual Bot is running, including when the window is closed.' : 'Reach this browser even when Usual Bot isn’t open. Your gateway encrypts each notification for this browser alone and sends it through the browser’s own push service, which can’t read it.'}
+      footer={inMacApp() ? 'Notifications arrive while iolite is running, including when the window is closed.' : 'Reach this browser even when iolite isn’t open. Your gateway encrypts each notification for this browser alone and sends it through the browser’s own push service, which can’t read it.'}
     >
       {body}
       {problem && (
@@ -229,15 +229,15 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
 
 /** Why this browser can't take Web Push here, and what to do. */
 export function unavailableWords(device: Pick<PushDevice, 'support'>): string {
-  if (inMacApp()) return 'Usual Bot can show in-app alerts. Check System Settings → Notifications for Mac notifications.'
+  if (inMacApp()) return 'iolite can show in-app alerts. Check System Settings → Notifications for Mac notifications.'
   if (device.support === 'insecure') {
-    return 'Browsers send notifications only to pages opened over https, or on this computer as localhost. This page is on plain http, so Usual Bot alerts you only while its tab is open. The tailnet setup in the web guide gives you https.'
+    return 'Browsers send notifications only to pages opened over https, or on this computer as localhost. This page is on plain http, so iolite alerts you only while its tab is open. The tailnet setup in the web guide gives you https.'
   }
   if (device.support === 'homeScreen') {
-    return 'On iPhone and iPad, Safari sends notifications only to Usual Bot on your Home Screen. Tap Share, then Add to Home Screen. Open Usual Bot from there, sign in if it asks, and turn notifications on in its Settings › Notifications.'
+    return 'On iPhone and iPad, Safari sends notifications only to iolite on your Home Screen. Tap Share, then Add to Home Screen. Open iolite from there, sign in if it asks, and turn notifications on in its Settings › Notifications.'
   }
-  if (isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)) return 'Notifications need iOS or iPadOS 16.4 or later. Update in the Settings app, under General › Software Update, then open Usual Bot from your Home Screen again.'
-  return 'This browser can’t get notifications while Usual Bot is closed. Usual Bot alerts you while its tab is open.'
+  if (isAppleMobile(navigator.userAgent, navigator.maxTouchPoints)) return 'Notifications need iOS or iPadOS 16.4 or later. Update in the Settings app, under General › Software Update, then open iolite from your Home Screen again.'
+  return 'This browser can’t get notifications while iolite is closed. iolite alerts you while its tab is open.'
 }
 
 function Checking({ text }: { text: string }) {

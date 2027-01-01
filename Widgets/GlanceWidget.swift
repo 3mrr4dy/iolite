@@ -50,13 +50,16 @@ struct GlanceProvider: TimelineProvider {
 }
 
 extension Glance {
+    /// The placeholder's main Bot, an ID no real Bot has.
+    static let sampleMainBot = "sample:io"
+
     /// For the widget gallery and while loading: shapes, not anyone's Bots.
     static var placeholder: Glance {
         Glance(
             isSignedIn: true, isOnline: true,
             waiting: [
                 Chat(
-                    id: "hermes", name: "Hermes", tint: "#BAACFF", isRoom: false,
+                    id: sampleMainBot, name: "Hermes", tint: IoMark.lilac, isRoom: false,
                     status: String(localized: "Hermes wants to run a command"), count: 1)
             ],
             working: [
@@ -70,6 +73,7 @@ extension Glance {
 struct GlanceView: View {
     let entry: GlanceEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         switch family {
@@ -90,8 +94,8 @@ struct GlanceView: View {
 
     /// Why there's nothing to list, when that's so.
     private var unavailable: Text? {
-        guard let glance else { return Text("Open Usual Bot to see who's waiting on you.") }
-        guard glance.isSignedIn else { return Text("Sign in to Usual Bot to see your Bots here.") }
+        guard let glance else { return Text("Open iolite to see who's waiting on you.") }
+        guard glance.isSignedIn else { return Text("Sign in to iolite to see your Bots here.") }
         return nil
     }
 
@@ -99,9 +103,15 @@ struct GlanceView: View {
 
     private var small: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark.circle")
-                .font(.title3)
-                .foregroundStyle(count > 0 ? Color.orange : Color.secondary)
+            if unavailable != nil {
+                IoMark(size: 28)
+                    .foregroundStyle(Color(hex: colorScheme == .dark ? IoMark.lilac : IoMark.deep))
+                    .widgetAccentable()
+            } else {
+                Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark.circle")
+                    .font(.title3)
+                    .foregroundStyle(count > 0 ? Color.orange : Color.secondary)
+            }
             Spacer(minLength: 0)
             if let unavailable {
                 unavailable.font(.footnote).foregroundStyle(.secondary)
@@ -155,7 +165,9 @@ struct GlanceView: View {
     private func row(_ chat: Glance.Chat, needsYou: Bool) -> some View {
         Link(destination: Glance.link(to: chat.id) ?? URL(string: "usualbot://")!) {
             HStack(spacing: 10) {
-                ChatDot(id: chat.id, name: chat.name, tint: chat.tint, isRoom: chat.isRoom)
+                ChatDot(
+                    id: chat.id, name: chat.name, tint: chat.tint, isRoom: chat.isRoom,
+                    isSampleIo: chat.id == Glance.sampleMainBot)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(chat.status).font(.subheadline).lineLimit(1).privacySensitive()
                     if chat.count > 1 {
@@ -194,9 +206,11 @@ struct GlanceView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark")
-                        .font(.system(size: 13, weight: .semibold))
-                    if unavailable == nil {
+                    if unavailable != nil {
+                        IoMark(size: 30)
+                    } else {
+                        Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark")
+                            .font(.system(size: 13, weight: .semibold))
                         Text(count, format: .number).font(.system(.title3, design: .rounded).weight(.semibold))
                     }
                 }
@@ -234,7 +248,7 @@ struct GlanceView: View {
         private var inline: some View {
             Group {
                 if unavailable != nil {
-                    Label("Usual Bot", systemImage: "bubble.left.and.bubble.right")
+                    Label("iolite", systemImage: "bubble.left.and.bubble.right")
                 } else if count > 0 {
                     Label("\(count) waiting on you", systemImage: "hand.raised.fill")
                 } else if !working.isEmpty {

@@ -78,13 +78,18 @@ describe('ChatHeader', () => {
     expect(mocks.setTerminalShown).toHaveBeenCalledWith(true)
   })
 
-  it('says when the Bot isn’t asking, and only then', async () => {
+  it('keeps a silent approval mode in the name menu and off the header', async () => {
     const setting = chatApproval(gateway, contact('agent'))
     show('agent')
     expect(button('Atlas isn’t asking in this chat')).toBeNull()
     await setting.set('on')
     show('agent')
-    act(() => button('Atlas isn’t asking in this chat')!.click())
+    expect(host.textContent).not.toContain('Not asking')
+    expect(button('Atlas isn’t asking in this chat')).toBeNull()
+    act(() => host.querySelector('.chat-identity button')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))
+    const entry = items().find(item => item.textContent?.includes('Approvals…'))
+    expect(entry?.textContent).toContain('Not asking in this chat')
+    act(() => entry!.click())
     expect(mocks.showApprovals).toHaveBeenCalledWith(expect.anything(), gateway, 'atlas')
     show('room')
     expect(button('Atlas isn’t asking in this chat')).toBeNull()

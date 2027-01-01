@@ -287,11 +287,11 @@ export class ThreadSideWork {
   /** Answers that can't arrive any more: they were meant for a session that's gone. */
   loseUnansweredWork(this: ChatThread, unanswered: Set<string>) {
     this.sideQuestions = this.sideQuestions.map((question) =>
-      question.answer.kind === 'waiting' && unanswered.has(question.id) ? { ...question, answer: { kind: 'failed', reason: 'The answer was lost while Usual Bot was offline. Ask again.' } } : question
+      question.answer.kind === 'waiting' && unanswered.has(question.id) ? { ...question, answer: { kind: 'failed', reason: 'The answer was lost while iolite was offline. Ask again.' } } : question
     )
     // A task the gateway never confirmed may not have started at all.
     const lost = this.backgroundTasks.filter((task) => task.id.startsWith('local-') && unanswered.has(task.id))
-    for (const task of lost) this.state.addNotice(`Usual Bot went offline as “${task.task}” was starting; if no answer comes, start it again.`)
+    for (const task of lost) this.state.addNotice(`iolite went offline as “${task.task}” was starting; if no answer comes, start it again.`)
     this.backgroundTasks = this.backgroundTasks.filter((task) => !lost.includes(task))
     this.update()
   }

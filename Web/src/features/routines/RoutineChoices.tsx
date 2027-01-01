@@ -85,7 +85,7 @@ export function resultsHint(delivery: RoutineDelivery, agentName: string, list: 
     case 'inbox':
       return 'Filed unread in the Inbox, under Routines. Reply there to carry it on.'
     case 'elsewhere':
-      return list.deliveryTargets.some((target) => target.id === delivery.raw) ? 'Posted in its home channel there.' : 'Set up in Hermes. Usual Bot leaves it as it is.'
+      return list.deliveryTargets.some((target) => target.id === delivery.raw) ? 'Posted in its home channel there.' : 'Set up in Hermes. iolite leaves it as it is.'
   }
 }
 

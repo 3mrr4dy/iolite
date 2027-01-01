@@ -19,6 +19,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private(set) var window: ConversationWindow!
     private var menus: MacMenus!
     private var localWork: MacWorkBridge?
+    private var settings: MacSettingsBridge!
     private var login: SignIn?
     private var alerts: MacAlerts!
     let transfers = Downloads()
@@ -55,6 +56,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "macAlerts")
         }
+        MacSettingsBridge.install(on: config.userContentController, handler: self)
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.setURLSchemeHandler(assets, forURLScheme: DesktopOrigin.scheme)
         config.userContentController.add(self, name: "usualDesktop")
@@ -67,7 +69,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if !demo { window.setFrameAutosaveName("UsualBotShared") }
         applyAppearance(NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
         titleWatch = web.observe(\.title, options: [.new]) { [weak self] view, _ in
-            MainActor.assumeIsolated { self?.window.title = view.title ?? "Usual Bot" }
+            MainActor.assumeIsolated { self?.window.title = view.title ?? "iolite" }
         }
         menus = MacMenus(webView: web, show: { [weak self] in self?.show() },
                          reload: { [weak self] in self?.reload() }, signIn: { [weak self] in self?.signIn() })
@@ -75,6 +77,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if !demo && !CommandLine.arguments.contains("--check-status") {
             localWork = MacWorkBridge(window: window, web: web)
         }
+        settings = MacSettingsBridge(web: web, menus: menus, work: localWork, demo: demo)
         show()
         #if DESKTOP_CHECKS
         DesktopChecks.start(self)
@@ -101,7 +104,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         alerts?.pageLeft()
         expected = url
         do { try assets.load(in: web, at: url, demo: demo) }
-        catch { failure("The bundled interface couldn’t be opened. Reinstall Usual Bot.") }
+        catch { failure("The bundled interface couldn’t be opened. Reinstall iolite.") }
     }
 
     func reload() {
@@ -131,7 +134,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func failure(_ description: String) {
         guard window.attachedSheet == nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Usual Bot"
+        alert.messageText = "iolite"
         alert.informativeText = description
         alert.addButton(withTitle: "Reload")
         alert.addButton(withTitle: "Cancel")
@@ -155,6 +158,11 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        if message.name == MacSettingsBridge.name {
+            guard trusted(message), ready, !expired, let settings else { return replyHandler(nil, "Settings unavailable") }
+            settings.receive(message.body, reply: replyHandler)
+            return
+        }
         guard trusted(message), let alerts, message.name == "macAlerts" else { return replyHandler(nil, "Not available") }
         alerts.receive(message.body, reply: replyHandler)
     }
@@ -172,7 +180,7 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             localWork?.setReady(true)
             if let link = pendingLink { pendingLink = nil; open(link.0, link.1) }
         case "expired":
-            guard !expired, !demo else { return }
+            guard !expired, !demo, !CommandLine.arguments.contains("--check-status") else { return }
             localWork?.setReady(false)
             expired = true
             if NSApp.isActive { signIn() }

@@ -1,21 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="500" viewBox="0 0 1024 500">
-  <rect width="1024" height="500" fill="#181425"/>
-  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="144" font-weight="bold" letter-spacing="-7" fill="#FBFAFD">
-    <text x="80" y="235">Usual</text>
-    <text x="80" y="366">Bot</text>
-  </g>
-  <defs>
-    <g id="io" transform="rotate(-10 50 50)" fill="#BAACFF">
-      <path d="M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 26.2 91.2 35.6L94 55.4C96.5 74.2 82 84.5 62.5 84.5L44 84.5Q36 84.5 30.5 88.4L24 92.4Q18.5 95.3 18.5 89.6L18.5 78.1C10.3 73.9 5 66.5 6.1 55.1Z"/>
-      <g transform="rotate(-3 50 50)" fill="#181425">
-        <rect x="40" y="38" width="11.4" height="24" rx="6"/>
-        <rect x="63" y="38" width="11.4" height="24" rx="6"/>
-      </g>
-    </g>
-  </defs>
-  <g transform="translate(577 41) scale(3.5)">
-    <use xlink:href="#io" transform="rotate(-20 50 50) translate(-13 6)" opacity=".24"/>
-    <use xlink:href="#io" transform="rotate(-8 50 50) translate(-6 2)" opacity=".53"/>
-    <use xlink:href="#io"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500"><rect width="1024" height="500" fill="#181425"/><g fill="#FBFAFD" transform="translate(80 176) scale(1.52)"><path d="M2 41Q2 30 12 30Q22 30 22 41V78Q22 89 12 89Q2 89 2 78Z"/><circle cx="12" cy="14.5" r="11.1"/>
+<path fill-rule="evenodd" d="M58 29C77 29 90 42 90 59S77 90 58 90 26 77 26 59 39 29 58 29ZM58 46C50.5 46 46 51.6 46 59.4S50.5 73 58 73 70 67.2 70 59.4 65.5 46 58 46Z"/>
+<rect x="94" y="2" width="20" height="87" rx="10"/>
+<rect x="121" y="30" width="20" height="59" rx="10"/><circle cx="131" cy="14.5" r="11.1"/>
+<g transform="translate(1.75 0)"><path d="M154 31V22Q154 11 164 11Q174 11 174 22V31H182Q191 31 191 39Q191 47 182 47H174V65C174 72 179 72 182 72Q191 71 191 79C191 86 186 90 175 90C161 90 154 82 154 68V47Q145 47 145 39Q145 31 154 31Z"/></g>
+<g transform="translate(5 0)"><path fill-rule="evenodd" d="M212 65C214 72 219 75.5 226 75.5C235 75.5 237.5 71 243 71C251 71 253 81 244 85.5C239 88.5 232 90.2 224 90.2C205 90.2 192.4 77.8 192.4 60C192.4 42 205 29 223 29C242 29 252.6 41 252.6 56.5Q252.6 65 244.6 65ZM212 53H234C233.7 47.7 229.9 43.3 223.2 43.3 217.1 43.3 213.3 47.2 212 53Z"/></g></g><g transform="translate(541 80) scale(3.43)"><path fill="#BAACFF" fill-rule="evenodd" transform="rotate(-10 50 50)" d="M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 26.2 91.2 35.6L94 55.4C96.5 74.2 82 84.5 62.5 84.5L44 84.5Q36 84.5 30.5 88.4L24 92.4Q18.5 95.3 18.5 89.6L18.5 78.1C10.3 73.9 5 66.5 6.1 55.1Z M39.69969 44.53158A5.7 6 -3 0 1 45.07786 38.24149A5.7 6 -3 0 1 51.08407 43.93495L51.7121 55.91851A5.7 6 -3 0 1 46.33392 62.2086A5.7 6 -3 0 1 40.32772 56.51514Z M62.66817 43.32786A5.7 6 -3 0 1 68.04634 37.03776A5.7 6 -3 0 1 74.05254 42.73123L74.68058 54.71478A5.7 6 -3 0 1 69.3024 61.00487A5.7 6 -3 0 1 63.2962 55.31141Z"/></g></svg>

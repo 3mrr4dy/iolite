@@ -239,6 +239,9 @@ export class CanonicalProtocol {
             session_id: id,
             command: field(prompt, 'command') ?? '',
             description: field(prompt, 'description') ?? '',
+            // Not as `kind`: this protocol doesn't say whether a folder is to be changed or only read.
+            approval_kind: field(prompt, 'approval_kind') ?? null,
+            why: field(prompt, 'why') ?? null,
             choices: field(prompt, 'choices') ?? []
           }
         }

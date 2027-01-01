@@ -48,7 +48,7 @@ export function RoomWorkingRow({ working, picking, since, members, isBusy }: { w
       <span className="min-w-0 truncate text-[13px] text-ink">{words}</span>
       {elapsed && (
         <span aria-label={elapsed.spoken} className="shrink-0 text-[13px] text-secondary-ink tabular-nums">
-          {elapsed.text}
+          · {elapsed.text}
         </span>
       )}
     </span>

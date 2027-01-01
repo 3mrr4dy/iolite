@@ -1,5 +1,10 @@
 # Releasing
 
+iolite has no TestFlight app or published image: people [build it from source](getting-started.md#1-get-the-app).
+This is how the original project, [Usual Bot by Usual Labs](https://github.com/usual-labs/usual-bot),
+releases its own. The accounts, app IDs, services and images named here are theirs, and the release
+workflows run only in their repository. A fork needs its own.
+
 For maintainers. Usual Bot ships through **TestFlight**, on the Mac and the iPhone alike.
 [`scripts/testflight.sh`](../../scripts/testflight.sh) archives both apps with push and uploads
 them; Xcode signs them for the App Store and makes the certificates and profiles it needs itself.
@@ -65,7 +70,7 @@ what merges is what you reviewed.
   (the TestFlight workflow's **Version bump** input does the same). `scripts/version.sh --dry-run`
   prints what the next upload would get without building anything.
 - **The last version comes from tags.** Each upload tags the commit it built `vX.Y.Z`, with the
-  build in the tag's message (`Usual Bot 0.8.4 (202612180130)`), and the next upload starts from the
+  build in the tag's message (`iolite 0.8.4 (202612180130)`), and the next upload starts from the
   newest such tag its commit reaches. `scripts/version.sh --tag` makes the tag. The repository's
   "Release tags" ruleset protects `v*` tags, so pushing one takes a maintainer with its bypass. The
   prefix is named once in `scripts/version.sh` and once in the Web image workflow. Nothing on `main` changes per upload. `MARKETING_VERSION` in
@@ -121,7 +126,7 @@ what merges is what you reviewed.
    ```
 
    The workflow and the script don't tag the commit. After either, tag it with the version and build
-   the log's `Usual Bot <version> (<build>)` line names, and push the tag, or the next upload takes
+   the log's `iolite <version> (<build>)` line names, and push the tag, or the next upload takes
    the same version:
 
    ```sh

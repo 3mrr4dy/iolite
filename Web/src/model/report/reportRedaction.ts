@@ -91,12 +91,12 @@ export function addressKind(address: string): string {
   try {
     url = new URL(address)
   } catch {
-    return 'an address Usual Bot couldn’t read'
+    return 'an address iolite couldn’t read'
   }
   const scheme = url.protocol === 'https:' ? 'https' : 'http'
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (isTailnet(address)) return `a Tailscale address, over ${scheme}`
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `the Usual Bot server’s own machine, over ${scheme}`
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `the iolite server’s own machine, over ${scheme}`
   if (isLocalHost(host)) return `a local network address, over ${scheme}`
   return `hermes.example.com (a public address, not the real one), over ${scheme}`
 }

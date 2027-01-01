@@ -1,5 +1,5 @@
 #!/bin/sh
-# Archives Usual Bot for the Mac and the iPhone, with push, and uploads both to TestFlight.
+# Archives iolite for the Mac and the iPhone, with push, and uploads both to TestFlight.
 #
 # On your Mac, Xcode signs with the team's distribution certificates and profiles, which it makes
 # itself: sign in to the team under Xcode › Settings › Accounts first. The TestFlight workflow
@@ -15,7 +15,7 @@
 # times over 15 minutes (scripts/upload-retry.sh). A failed upload doesn't stop the other
 # platform's: the script says which platform wasn't uploaded and exits non-zero at the end. A
 # failed archive, or a failed export before altool's upload, still stops it at once. Each
-# upload that went through logs "Uploaded Usual Bot <version> (<build>) for <platform>".
+# upload that went through logs "Uploaded iolite <version> (<build>) for <platform>".
 #
 # To upload only the platform that's missing under the version and build the other one has, from
 # the same commit: TESTFLIGHT_VERSION=0.9.1 TESTFLIGHT_BUILD=202612192230 scripts/testflight.sh iphone
@@ -177,7 +177,7 @@ EOF
         set -- -allowProvisioningUpdates
     fi
 
-    echo "Usual Bot $version ($build) for $platform"
+    echo "iolite $version ($build) for $platform"
     archive="$out/UsualBot-$platform.xcarchive"
     rm -rf "$archive" "$out/$platform"
     xcodebuild archive -quiet -project UsualBot.xcodeproj -scheme UsualBot -configuration Release \
@@ -206,10 +206,10 @@ EOF
         missing="$missing $platform"
         upload_status=$status
     elif [ "$destination" = upload ]; then
-        echo "Uploaded Usual Bot $version ($build) for $platform"
+        echo "Uploaded iolite $version ($build) for $platform"
     fi
 done
 if [ -n "$missing" ]; then
-    echo "Not uploaded:$missing. Usual Bot $version ($build)."
+    echo "Not uploaded:$missing. iolite $version ($build)."
     exit "$upload_status"
 fi

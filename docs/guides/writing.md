@@ -1,4 +1,4 @@
-# Writing text in Usual Bot
+# Writing text in iolite
 
 Every word in the app should help someone act. When in doubt, cut.
 
@@ -9,7 +9,8 @@ Every word in the app should help someone act. When in doubt, cut.
    if it's background, it goes in the user guide or stays in the Advanced view.
 3. **One name per thing:** chat (not conversation or thread), Bot (not agent or bot), gateway (not
    server). "Hermes" only for the software you install or update, and not both for one thing in one
-   line: "Update Hermes", not "Update Hermes on your gateway". "Usual Bot", not "the app" or "we".
+   line: "Update Hermes", not "Update Hermes on your gateway". "iolite", not "the app" or "we",
+   and always lowercase, even to start a sentence. Io is the assistant, not the app.
    Another product's bot (Telegram's, or the one you're moving from) stays lowercase.
 4. **One word for a message that hasn't gone yet:** Queued.
 5. **Buttons and menu items are Title Case** ("Allow Once", "Don't Allow"). Everything else,

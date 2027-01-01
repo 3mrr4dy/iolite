@@ -1,46 +1,20 @@
 /**
  * A finished turn's work in a session, in one quiet line just before its answer: "Worked for 2m 14s". It opens onto
- * what happened, in order. Simple names the tools and how often each was used, never what they were
- * given or gave back; Advanced lists every step (turnWork.ts).
+ * what happened, in order. Simple tells each step in words (StoryList.tsx);
+ * Advanced lists what each was given and gave back (turnWork.ts).
  */
 import { ChevronRight } from 'lucide-react'
-import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useId, useRef, useState } from 'react'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
 import { prefersStillness } from '@/lib/motion'
 import { OpenedRunsContext } from '@/features/thread/StepLines'
 import { HoldPlaceContext } from '@/features/thread/transcriptContext'
-import { type TurnWork, workEntries, workLine } from '@/features/thread/turnWork'
+import { panelRow, runNames, type TurnWork, workEntries, workLine } from '@/features/thread/turnWork'
+import { useWorkPanel, workPanelId } from '@/features/thread/workPanelModel'
 import { Entry } from '@/features/thread/WorkEntries'
+import { WorkFold, workCard, workRows } from '@/features/thread/WorkFold'
 import '@/features/thread/turnWork.css'
-
-/** A little more than the fold's own transition (turnWork.css), ms. */
-const foldTime = 240
-
-/** What's folded: there while it's open and while it closes, and gone after. `starts`: open at first, to close from there. */
-function useFold(open: boolean, starts: boolean, onClosed: () => void) {
-  const [mounted, setMounted] = useState(open || starts)
-  const [shown, setShown] = useState(open || starts)
-  const body = useRef<HTMLDivElement>(null)
-  const closed = useRef(onClosed)
-  useEffect(() => {
-    closed.current = onClosed
-  })
-  if (open && !mounted) setMounted(true)
-  useLayoutEffect(() => {
-    if (!mounted) return
-    // Laid out as it is now, for it to move from.
-    void body.current?.offsetHeight
-    setShown(open)
-    if (open) return
-    const timer = setTimeout(() => {
-      setMounted(false)
-      requestAnimationFrame(() => closed.current())
-    }, prefersStillness() ? 0 : foldTime)
-    return () => clearTimeout(timer)
-  }, [open, mounted])
-  return { mounted, shown, body }
-}
 
 export interface TurnWorkLineProps {
   work: TurnWork
@@ -49,7 +23,7 @@ export interface TurnWorkLineProps {
   showsTools: boolean
   /** Names the turn in `OpenedRunsContext`, so it stays as you left it while its row is away. */
   name: string
-  /** The turn ended just now, with its work on screen: it folds from there. */
+  /** The turn ended just now, with what it said on the way on screen: those words fold from there. */
   folds?: boolean
   /** The message in it a jump went to: it opens for each. */
   reveals?: { id: number } | null
@@ -61,26 +35,24 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
   const holdPlace = useContext(HoldPlaceContext)
   const id = useId()
   /** Steps you opened while the turn ran keep it open. */
-  const names = [
-    name,
-    ...work.folded.flatMap((at) => {
-      const { content } = items[at]
-      return content.kind === 'activity' ? content.steps.slice(0, 1).map((step) => step.id) : []
-    })
-  ]
-  const [open, setOpen] = useState(() => names.some((one) => runs?.has(one)))
+  const names = [name, ...runNames(work, items)]
+  const panel = useWorkPanel(showsTools ? null : panelRow(work, items))
+  const [inline, setOpen] = useState(() => names.some((one) => runs?.has(one)))
+  const open = panel ? panel.open : inline
+  const [pressed, setPressed] = useState(inline)
   const change = (next: boolean) => {
     for (const one of names) runs?.delete(one)
     if (next) runs?.add(name)
     setOpen(next)
+    setPressed(true)
   }
   const revealed = useRef<{ id: number } | null>(null)
-  if (reveals && revealed.current !== reveals) {
+  if (!panel && reveals && revealed.current !== reveals) {
     revealed.current = reveals
     if (!open) setOpen(true)
+    if (!pressed) setPressed(true)
   }
   const [startsOpen] = useState(() => folds && !prefersStillness())
-  const { mounted, shown, body } = useFold(open, startsOpen, () => holdPlace(false))
   const { title, note, spoken } = workLine(work, items)
   const entries = workEntries(work, items, showsTools)
   const label = (
@@ -97,9 +69,11 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
         <button
           type="button"
           aria-expanded={open}
-          aria-controls={mounted ? id : undefined}
+          aria-controls={open ? (panel ? workPanelId : id) : undefined}
           aria-label={spoken}
+          onMouseDown={(event) => { if (panel) event.preventDefault() }}
           onClick={() => {
+            if (panel) return panel.toggle()
             if (!open) holdPlace(true)
             change(!open)
           }}
@@ -109,16 +83,13 @@ export function TurnWorkLine({ work, items, showsTools, name, folds = false, rev
           <ChevronRight aria-hidden="true" className="turn-work-chevron size-3 shrink-0 opacity-70" />
         </button>
       )}
-      {mounted && entries.length > 0 && (
-        <div ref={body} id={id} role="group" aria-label="Work before the answer" data-shown={shown} inert={!open} className="turn-work-body">
-          <div className="min-h-0 overflow-hidden">
-            <div className="my-1.5 ms-px flex min-w-0 flex-col gap-3 border-s border-secondary-ink/25 py-0.5 ps-3.5 pe-1">
-              {entries.map((entry) => (
-                <Entry key={`${entry.kind}-${entry.id}`} entry={entry} showsTools={showsTools} found={reveals !== null && reveals.id === entry.id} />
-              ))}
-            </div>
-          </div>
-        </div>
+      {!panel && entries.length > 0 && (
+        <WorkFold id={id} open={open} starts={startsOpen} onClosed={() => holdPlace(false)} label="Work before the answer" className={cn(showsTools ? workRows : workCard, 'gap-3')}>
+          {/* Folding by itself, it has only what was on screen: the tools show when you open it. */}
+          {entries.filter(({ kind }) => pressed || kind === 'words').map((entry) => (
+            <Entry key={`${entry.kind}-${entry.id}`} entry={entry} showsTools={showsTools} found={reveals !== null && reveals.id === entry.id} />
+          ))}
+        </WorkFold>
       )}
     </div>
   )

@@ -73,7 +73,7 @@ export function deviceNameFrom(userAgent: string, maxTouchPoints = 0, installed 
               ? 'Safari'
               : // A Home Screen app on iPhone doesn't say Safari.
                 installed
-                ? 'Usual Bot'
+                ? 'iolite'
                 : 'A browser'
   const system = /iPhone|iPod/.test(userAgent)
     ? 'iPhone'

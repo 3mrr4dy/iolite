@@ -1,9 +1,10 @@
 /**
  * What a finished turn did on the way to its answer. In a session its tools, its progress and what it
  * said between them fold into one line just before the answer (TurnWorkLine.tsx). In a Bot's chat what
- * it said stays a message, and the rest is behind a small mark beside the last one (ReplyTools.tsx).
+ * it said stays a message, and the rest opens under the last one from a small mark beside it (ReplyTools.tsx).
  * Only those fold. What you wrote or approved, notices, errors, files and the answer keep their own rows.
  */
+import { macAction } from '@/features/thread/macActivity'
 import type { BotExchange } from '@/model/chat/botTalk'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
@@ -143,6 +144,22 @@ export const stepsOf = ({ folded }: TurnWork, items: readonly TranscriptItem[]) 
     return content.kind === 'activity' ? content.steps : []
   })
 
+/** A turn can begin with commentary. The first activity row also identifies its live panel. */
+export function panelRow(work: TurnWork, items: readonly TranscriptItem[]): number {
+  const at = work.folded.find(index => {
+    const { content } = items[index]
+    return content.kind === 'activity' && content.steps.length > 0
+  })
+  return at === undefined ? work.id : items[at].id
+}
+
+/** Each run of steps it folds, by its first step: what a run you opened is remembered by. */
+export const runNames = ({ folded }: TurnWork, items: readonly TranscriptItem[]) =>
+  folded.flatMap((at) => {
+    const { content } = items[at]
+    return content.kind === 'activity' ? content.steps.slice(0, 1).map((step) => step.id) : []
+  })
+
 /** Whether the Simple view, which keeps to-dos, helpers and reasoning to the Advanced one, has something behind the line. */
 const tellsSimply = (work: TurnWork, items: readonly TranscriptItem[]) => work.folded.some((at) => items[at].content.kind === 'assistant') || toldSteps(stepsOf(work, items)).length > 0
 
@@ -158,10 +175,27 @@ export interface WorkLine {
 /** For a session: "Worked for 2m 14s" when the time was measured, and what it did when it wasn't: dates in the history don't say when a turn began. */
 export function workLine(work: TurnWork, items: readonly TranscriptItem[]): WorkLine {
   const tools = usedTools(stepsOf(work, items))
+  // Only label the entire turn as Mac work when it involved no other services.
+  if (tools.length && tools.every(({ tool }) => macAction(tool))) {
+    const count = tools.reduce((total, tool) => total + tool.count, 0)
+    if (work.time || count > 1) {
+      const note = failedNote(tools.reduce((total, tool) => total + tool.failed, 0))
+      const label = count === 1 ? '1 Mac action' : `${count} Mac actions`
+      const title = work.time ? `${label} · ${shownSeconds(work.time.seconds)}` : label
+      const spoken = work.time ? `${label} in ${spokenSeconds(work.time.seconds)}` : label
+      return { title, note, spoken: note ? `${spoken}, ${note}` : spoken }
+    }
+  }
   if (work.time) {
     const note = failedNote(tools.reduce((sum, tool) => sum + tool.failed, 0))
     const spoken = `Worked for ${spokenSeconds(work.time.seconds)}`
     return { title: `Worked for ${shownSeconds(work.time.seconds)}`, note, spoken: note ? `${spoken}, ${note}` : spoken }
+  }
+  // Tool kinds collapse repeated calls. Count the actual steps the user can review.
+  if (tools.length > 2) {
+    const title = `${tools.reduce((sum, tool) => sum + tool.count, 0)} steps`
+    const note = failedNote(tools.reduce((sum, tool) => sum + tool.failed, 0))
+    return { title, note, spoken: note ? `${title}, ${note}` : title }
   }
   const { title, note } = tools.length > 0 ? receiptLine(tools, true) : { title: 'Worked on it', note: null }
   return { title, note, spoken: note ? `${title}, ${note}` : title }
@@ -182,15 +216,20 @@ export function workEntries(work: TurnWork, items: readonly TranscriptItem[], sh
   /** What was timed, up to the calls listed so far. */
   const timed = showsTools ? (work.time?.steps ?? []) : []
   let next = 0
+  /** Advanced keeps each run as it came. Simple has one list for all of them up to the next words, as while the turn ran. */
+  let run: ToolStep[] = []
   const thoughtsUntil = (end: number) => {
     for (; next < end; next++) if (!timed[next].tool && timed[next].seconds !== null) entries.push({ kind: 'thought', id: timed[next].id, seconds: timed[next].seconds! })
   }
   for (const at of work.folded) {
     const { id, content } = items[at]
-    if (content.kind === 'assistant') entries.push({ kind: 'words', id, text: content.text })
+    if (content.kind === 'assistant') {
+      entries.push({ kind: 'words', id, text: content.text })
+      run = []
+    }
     else if (content.kind === 'progress' && showsTools) entries.push({ kind: 'progress', id, todos: content.todos, helpers: content.helpers })
     else if (content.kind === 'activity') {
-      let run: ToolStep[] = []
+      if (showsTools) run = []
       for (const step of content.steps) {
         if (told && !told.has(step)) continue
         const place = timed.findIndex((one, index) => index >= next && one.id === step.id)

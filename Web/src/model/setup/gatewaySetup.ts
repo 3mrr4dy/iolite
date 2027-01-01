@@ -25,7 +25,7 @@ export const setupNameLimit = 60
 export class SetupProblem extends Error {}
 
 export const setupWords = {
-  notSetupCode: 'That isn’t a Usual Bot setup code.',
+  notSetupCode: 'That isn’t an iolite setup code.',
   invalid: 'That doesn’t look like a gateway address.',
   noCode: 'There’s no code in that picture. Try one where the whole code shows.'
 }

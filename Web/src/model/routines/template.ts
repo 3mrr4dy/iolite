@@ -117,7 +117,7 @@ export function parseTemplate(entry: unknown): RoutineTemplate | null {
 
 /** The catalog in `{"blueprints": [...]}`, skipping entries it can't read. */
 export function parseCatalog(page: unknown): RoutineTemplate[] {
-  if (!isObject(page) || !Array.isArray(page.blueprints)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+  if (!isObject(page) || !Array.isArray(page.blueprints)) throw new Error('The gateway sent a response iolite doesn’t understand.')
   return page.blueprints.map(parseTemplate).filter((template): template is RoutineTemplate => template !== null)
 }
 

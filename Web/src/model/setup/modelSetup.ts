@@ -100,7 +100,7 @@ function webPage(value: unknown, schemes = ['https:', 'http:']): string | null {
  * `free_tier.status`: offered only when there's a free identity that carries replies (`available`).
  * `enabled` alone means "can still be claimed here", which a remote app can't. Hermes claims it only
  * for its own Desktop app or `hermes setup` on its computer (`hermes_cli/welcome_trial.py`), so
- * Usual Bot offers it once it's claimed there; `free_tier.provision` isn't used.
+ * iolite offers it once it's claimed there; `free_tier.provision` isn't used.
  */
 export function offeredFreeModel(status: unknown): FreeModel | null {
   if (field(status, 'available') !== true) return null

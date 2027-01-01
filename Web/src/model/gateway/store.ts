@@ -194,7 +194,7 @@ export class GatewayStore {
       .save(this.model.id, { ...sections.shared })
       .catch((error: unknown) => {
         console.warn('[usual-bot] Couldn’t save the sidebar’s settings', error)
-        sections.problem = 'Couldn’t save the sidebar’s sections on the Usual Bot server. They’re saved with your next change.'
+        sections.problem = 'Couldn’t save the sidebar’s sections on the iolite server. They’re saved with your next change.'
         this.model.notify()
       })
       .finally(() => {

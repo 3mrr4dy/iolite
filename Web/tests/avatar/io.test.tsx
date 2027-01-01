@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IoStone } from '@/components/avatar/IoStone'
-import { ioPresence, usesIo } from '@/components/avatar/ioPresence'
+import { ioLabel, ioPresence, usesIo } from '@/components/avatar/ioPresence'
 import { botAccent } from '@/features/composer/accent'
 import { quietLink } from '@/gateway/linkStatus'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -74,7 +74,33 @@ describe('Io follows Hermes confirmations', () => {
     expect(show(2500)).toBe('ready')
   })
 
-  it.each(['denied', 'failed-tool', 'cancelled', 'interrupted', 'replay', 'stream-only', 'empty', 'error'])('never gives %s a success tick', (why) => {
+  it('says a stop was asked for until Hermes confirms it, and how a lost link stands', () => {
+    const state = new ThreadState()
+    state.sendLocally('Begin')
+    const stopping = { ...thread(state), stopping: true } as ChatThread
+    expect(ioPresence(stopping, 'working', quietLink)).toBe('stopping')
+    expect(ioLabel('stopping')).toBe('Stopping')
+    const link = { ...quietLink, applies: true, isOnline: false }
+    expect(ioLabel('disconnected', { ...link, kind: 'connecting' })).toBe('Connecting')
+    expect(ioLabel('disconnected', { ...link, kind: 'offline' })).toBe('Disconnected')
+    expect(ioLabel('disconnected', { ...link, hasNetwork: false })).toBe('No network')
+    expect(ioLabel('done', link)).toBe('Reply complete')
+  })
+
+  it('counts a message to another Bot as work, and takes the tick back with an undo', () => {
+    const state = new ThreadState()
+    const show = () => ioPresence(thread(state), 'idle', quietLink, 1010)
+    state.sendLocally('Ask Pantry')
+    state.apply(event('tool.start', { name: 'message_agent', tool_id: 'ask', args: { target: 'pantry', message: 'Hi' } }))
+    expect(show()).toBe('working')
+    state.apply(event('tool.complete', { tool_id: 'ask', result: { ok: true } }))
+    state.apply(event('message.complete', { status: 'complete', text: 'Sent' }), 1000)
+    expect(show()).toBe('done')
+    state.rewind(state.items[0].id)
+    expect(show()).toBe('ready')
+  })
+
+  it.each(['denied', 'failed-tool', 'unanswered-tool', 'failed-ask', 'unanswered-ask', 'cancelled', 'interrupted', 'replay', 'stream-only', 'empty', 'error'])('never gives %s a success tick', (why) => {
     const state = new ThreadState()
     state.sendLocally('Begin')
     if (why === 'denied') state.addAnswered({ command: 'test', choice: 'deny' })
@@ -82,6 +108,9 @@ describe('Io follows Hermes confirmations', () => {
       state.apply(event('tool.start', { name: 'read_file', tool_id: 'one' }))
       state.apply(event('tool.complete', { tool_id: 'one', result: { error: 'failed' } }))
     }
+    if (why === 'unanswered-tool') state.apply(event('tool.start', { name: 'read_file', tool_id: 'one' }))
+    if (why.endsWith('-ask')) state.apply(event('tool.start', { name: 'message_agent', tool_id: 'ask', args: { target: 'pantry', message: 'Hi' } }))
+    if (why === 'failed-ask') state.apply(event('tool.complete', { tool_id: 'ask', result: { error: 'No such Bot' } }))
     if (why === 'replay') state.replayingEvents = true
     if (why === 'stream-only') state.apply(event('message.delta', { text: 'Live words' }))
     const status = ['interrupted', 'error'].includes(why) ? why : why === 'stream-only' ? undefined : 'complete'

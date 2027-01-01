@@ -23,7 +23,7 @@ export type PushToTalkPhase =
   | { kind: 'listening' }
   /** Let go: the last words are coming, or the chat is opening. */
   | { kind: 'sending' }
-  /** Sent, or left in the chat to send once Usual Bot reconnects. */
+  /** Sent, or left in the chat to send once iolite reconnects. */
   | { kind: 'sent'; note: string }
   /** Nothing went, and why. */
   | { kind: 'problem'; message: string }
@@ -102,7 +102,7 @@ export class PushToTalk extends Observable {
     const model = this.gateway()
     const chosen = model ? this.chosenRecipient(model) : ({ kind: 'noBots' } as const)
     if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot chosen for Push to Talk isn’t here any more. Choose another in Settings › General.' })
-    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'There’s no Bot to talk to yet. Add one in Usual Bot first.' })
+    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'There’s no Bot to talk to yet. Add one in iolite first.' })
     const contact = chosen.contact
     this.recipient = contact
     this.recipientName = contact.name
@@ -222,7 +222,7 @@ export class PushToTalk extends Observable {
         return this.show({ kind: 'sent', note: `Sent to ${contact.name}` })
       case 'holds':
         model.thread(contact).send(message)
-        return this.show({ kind: 'sent', note: `You’re offline, so it waits in ${contact.name}’s chat and sends once Usual Bot reconnects.` })
+        return this.show({ kind: 'sent', note: `You’re offline, so it waits in ${contact.name}’s chat and sends once iolite reconnects.` })
       case 'opening':
         return this.show({ kind: 'problem', message: `${contact.name}’s chat didn’t open in time, so this didn’t send.` })
     }

@@ -181,7 +181,7 @@ export class SkillHub extends Observable {
     }
     const answer = await rpc.request<unknown>('skills.manage', { ...params, profile: this.profile }, 60_000)
     const rows = isObject(answer) ? (params.action === 'search' ? answer.results : answer.items) : undefined
-    if (!isObject(answer) || !Array.isArray(rows)) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    if (!isObject(answer) || !Array.isArray(rows)) throw new Error('The gateway sent a response iolite doesn’t understand.')
     return { items: hubSkills(rows), pages: typeof answer.total_pages === 'number' ? answer.total_pages : 1 }
   }
 }

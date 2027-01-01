@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="design/identity/feature.png" width="680" alt="Usual Bot">
+  <img src="design/identity/feature.png" width="680" alt="iolite">
 </h1>
 
 <p align="center">
@@ -20,7 +20,7 @@
   An independent project unaffiliated with Usual Labs or Nous Research.</sub>
 </p>
 
-Usual Bot connects to the Hermes gateway you already run and works with Hermes
+iolite connects to the Hermes gateway you already run and works with Hermes
 [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode): each Bot is a contact
 with its one ongoing Bot Chat, group chats are rooms, and routines sit in each Bot's profile.
 These are the same conversations you see in the Hermes desktop app. The sidebar shows which
@@ -29,7 +29,7 @@ routines, MCP servers and Bots. For anything else, it asks your main Bot to do i
 its chat, and you see the message before it goes.
 
 > [!NOTE]
-> Usual Bot is young. It's tested against Hermes's gateway Webapp and its older dashboard. See
+> iolite is young. It's tested against Hermes's gateway Webapp and its older dashboard. See
 > [What you need](#what-you-need).
 
 ## Install
@@ -68,7 +68,7 @@ That opens a made-up team of Bots, a room and some routines. Nothing is sent any
 2. Turn on your Hermes gateway's Webapp, and make sure this device can reach it and it has a
    sign-in set up. [Getting started](docs/guides/getting-started.md#2-get-your-gateway-ready)
    shows how.
-3. In Usual Bot, enter the gateway's address, for example `https://hermes.example.com`, and sign in
+3. In iolite, enter the gateway's address, for example `https://hermes.example.com`, and sign in
    on the gateway's page that opens. Your Bots appear as contacts.
 
 To run it on your own iPhone, set your Apple team in `Config/Local.xcconfig` first; see
@@ -80,7 +80,7 @@ This video and the screenshots show an earlier version. Current builds use the l
 
 https://github.com/user-attachments/assets/3c48ca26-d8e7-4028-8acd-c5afce1ca191
 
-![Usual Bot on the Mac: the chat list, and a Bot asking to run a command](docs/screenshots/mac-approval.png)
+![iolite on the Mac: the chat list, and a Bot asking to run a command](docs/screenshots/mac-approval.png)
 
 <table>
   <tr>
@@ -146,8 +146,8 @@ The film and all screenshots come from the built-in demo, with made-up Bots.
 - **Background tasks.** `/bg` has the Bot do a task in the background while you keep chatting. You get a
   notification when it's done while the app runs; otherwise the result is there when you next open it.
 - **Push.** With the `usual-bot` plugin on your gateway, your Mac and iPhone hear from your Bots
-  even when Usual Bot is closed, sealed so nothing in between can read it. Push needs the
-  TestFlight app; a copy you build yourself alerts only while it runs.
+  even when iolite is closed, sealed so nothing in between can read it. Push needs the
+  original Usual Bot's TestFlight app; a copy of iolite you build yourself alerts only while it runs.
 - **Rooms.** Group chats with several Bots.
 - **Routines.** Each Bot's scheduled jobs, with a switch to pause and resume them.
 - **Quick message (Mac).** ⌥Space opens a small panel to message any Bot from anywhere.
@@ -162,8 +162,8 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
   device: on your tailnet, your home network, or the internet over `https`. Plain `http` is
   allowed only for private and Tailscale addresses. The older dashboard (`hermes dashboard`, port
   9119) works too, but there routines and other Bots can't post into your chats.
-- **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth); Usual
-  Bot uses its browser sign-in for apps (`native_pkce` in `/api/status`).
+- **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth); iolite
+  uses its browser sign-in for apps (`native_pkce` in `/api/status`).
 - **Tested with** Hermes Agent 0.22.7 to 0.23.3 (the Webapp), and 0.21.5 and 0.22.5 (the dashboard).
 - **The SwiftUI app** runs on macOS 26 and iOS 26 or later. Building it needs Xcode 27 or newer.
 - **On the web**, a computer that runs Docker and can reach the gateway, and a current browser.
@@ -174,7 +174,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 | --- | --- |
 | [Getting started](docs/guides/getting-started.md) | Building the app, preparing your gateway and signing in |
 | [User guide](docs/guides/user-guide.md) | Every feature, with keyboard shortcuts |
-| [Usual Bot for the web](docs/guides/web.md) | Running it yourself in a browser |
+| [iolite for the web](docs/guides/web.md) | Running it yourself in a browser |
 | [Troubleshooting](docs/guides/troubleshooting.md) | What error messages mean and how to fix them |
 | [Architecture](docs/guides/architecture.md) | How the code is laid out and talks to the gateway |
 | [Releasing](docs/guides/releasing.md) | For maintainers: shipping a build through TestFlight |
@@ -191,7 +191,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 | `App/` | The thin app shell and platform pieces (sign-in, the ⌥Space panel, notifications). |
 | `NotificationService/`, `ShareExtension/` | The notification and share extensions. |
 | `Config/` | Build settings (`.xcconfig`), Info.plist and entitlements. |
-| `Web/` | Usual Bot for the web: the page (React) and its small server, built as a Docker image. |
+| `Web/` | iolite for the web: the page (React) and its small server, built as a Docker image. |
 | `Integrations/usual-bot` | The Hermes plugin for push, a Bot's browser and terminal. Runs on your gateway. |
 | `Services/` | The push relay and the TestFlight update check (Cloudflare Workers). |
 | `scripts/` | Checks, the TestFlight upload and release helpers. |
@@ -206,7 +206,7 @@ Bug reports, fixes, accessibility work and protocol support are very welcome. St
 
 ## License
 
-Usual Bot is licensed under the [Apache License 2.0](LICENSE). Hermes Agent is a separate project
+iolite is licensed under the [Apache License 2.0](LICENSE). Hermes Agent is a separate project
 by Nous Research under its own license.
 
 The iPhone app includes TailscaleKit from
@@ -283,5 +283,5 @@ SOFTWARE.
 
 Hermes and Hermes Agent are names of Nous Research. The original Hermes character drawing
 remains in the [avatar archive](design/avatars/2026-10-24-hermes/). This edition uses the
-two-eyed Io stone as its icon. Usual Bot is independent of Nous Research and has no endorsement
+two-eyed Io stone as its icon. iolite is independent of Nous Research and has no endorsement
 from it.

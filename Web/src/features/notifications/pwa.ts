@@ -87,7 +87,7 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-/** Whether, and how, this browser can install Usual Bot as an app. */
+/** Whether, and how, this browser can install iolite as an app. */
 export class InstallPrompt extends Observable {
   private event: InstallPromptEvent | null = null
   installed = isStandalone()

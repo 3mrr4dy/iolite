@@ -67,7 +67,7 @@ export const macPlatform: PushPlatform = {
     for (const notification of await macShelf.shown()) if (notification.data?.gateway === gatewayId) notification.close()
   },
 
-  deviceName: () => 'Usual Bot on Mac'
+  deviceName: () => 'iolite on Mac'
 }
 
 export const macShelf: NotificationShelf = {

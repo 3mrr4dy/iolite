@@ -9,6 +9,7 @@
  * On the web the name is the deployment's, kept on our server for every browser; notifications
  * stay this browser's (Storage in docs/agents/web.md).
  */
+import { desktop, desktopAction, desktopDemo } from '@/desktop'
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -38,12 +39,24 @@ export function connectionStatus(gateway: GatewayModel): string {
   return `Offline, retrying… ${linkStatusText(state)}`
 }
 
+function HermesSignIn() {
+  if (!desktop) return null
+  return (
+    <SettingsSection title="Hermes sign-in">
+      <SettingsRow label={desktopDemo ? 'Sign-in isn’t available in the demo.' : 'Sign in again on this Mac.'}>
+        <Button type="button" size="sm" variant="outline" disabled={desktopDemo} onClick={() => desktopAction('signin')}>Sign in…</Button>
+      </SettingsRow>
+    </SettingsSection>
+  )
+}
+
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()
   const gateway = useActiveGateway()
   const subpage = useGatewaySubpage()
   if (gateway && subpage.page) return <GatewaySubpageView page={subpage.page} gateway={gateway} backLabel="Gateway" close={() => subpage.open(null)} />
   if (!gateway) {
+    if (desktop) return <HermesSignIn />
     return (
       <SettingsSection title="Gateway">
         <SettingsNote>You’re not connected to a gateway. Sign in from the main window.</SettingsNote>
@@ -79,7 +92,7 @@ export function useGatewayChange(): (change: () => void) => void {
 function GatewayList({ app }: { app: AppModel }) {
   const changeGateway = useGatewayChange()
   return (
-    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Usual Bot connects to two gateways at most.' : undefined}>
+    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'iolite connects to two gateways at most.' : undefined}>
       {app.gateways.map((saved) => (
         <SettingsRow
           key={saved.id}
@@ -140,30 +153,30 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
     <>
       <SettingsSection
         title="Connection"
-        footer={app.gateways.length > 1 ? 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.' : undefined}
+        footer={!desktop && app.gateways.length > 1 ? 'Its name is the same in every browser that uses this iolite server. Its notifications are for this browser only.' : undefined}
       >
         <NameRow app={app} summary={summary} />
         <SettingsToggle
           label="Notifications"
           checked={notifies}
           onChange={(on) => void (device ? (on ? device.turnOn() : device.turnOff()) : choices.setNotifies(gateway.id, on))}
-          note={notifies ? undefined : 'This gateway doesn’t notify this browser, here or with it closed.'}
+          note={notifies ? undefined : desktop ? 'Notifications are off for this gateway on this Mac.' : 'This gateway doesn’t notify this browser, here or with it closed.'}
         />
-        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</SettingsNote>}
+        {needsUpdate && notifies && <SettingsNote>Update the iolite plugin on this gateway so its notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
-        {/* The address (and name) as a code, so the iPhone needn't type it. */}
-        <SettingsActions>
+        <SettingsRow label="iolite app for iPhone">
           <Button type="button" variant="outline" size="sm" onClick={() => setAddsPhone(true)}>
             Add iPhone…
           </Button>
-        </SettingsActions>
-        <AddPhoneDialog gateway={summary} open={addsPhone} onOpenChange={setAddsPhone} />
+        </SettingsRow>
+        <AddPhoneDialog open={addsPhone} onOpenChange={setAddsPhone} />
         <SettingsValue label="Status">{connectionStatus(gateway)}</SettingsValue>
         {link && !gateway.isDemo && gateway.linkState.kind === 'offline' && <ErrorCodeLine className="px-3.5 py-2" code={connectionCode(link.lastClose ?? null, link.hasNetwork)} />}
         {gateway.details?.version && <SettingsValue label="Hermes version">{gateway.details.version}</SettingsValue>}
         {gateway.details?.account && <SettingsValue label="Signed in as">{gateway.details.account}</SettingsValue>}
         {home && <SettingsValue label="Signed in through">{gatewayName(home)}</SettingsValue>}
       </SettingsSection>
+      <HermesSignIn />
       <SettingsSection title="Sign Out" footer={signOutNote}>
         <SettingsActions>
           <Button type="button" variant="destructive" size="sm" onClick={() => setSigningOut(true)}>

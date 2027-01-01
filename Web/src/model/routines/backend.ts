@@ -6,7 +6,7 @@ import { parseRun, parseStoredMessage, type RoutineRun, type RunMessage } from '
 import { parseCatalog, type RoutineTemplate } from '@/model/routines/template'
 import { parseSkills, type Skill } from '@/model/skills/skill'
 
-const invalid = () => new Error('The gateway sent a response Usual Bot doesn’t understand.')
+const invalid = () => new Error('The gateway sent a response iolite doesn’t understand.')
 
 /** Where a `RoutineList` reads and changes routines: the gateway's cron routes, or the demo. */
 export interface RoutineBackend {

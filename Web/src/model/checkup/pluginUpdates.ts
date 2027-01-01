@@ -1,7 +1,7 @@
 /**
  * Port of HermesKit/Gateway/PluginUpdates.swift: other plugins' updates, for Settings › Gateway.
  * Hermes 1.0's read-only `plugins.manage check` in every Bot, and each update the user says yes to.
- * The Usual Bot plugin has its own row, so it isn't listed here. Hidden when Hermes has no `check`
+ * The iolite plugin has its own row, so it isn't listed here. Hidden when Hermes has no `check`
  * (0.23.x answers 4017 "unknown plugins action").
  */
 import { describeError, errorWords } from '@/gateway/errors'
@@ -178,7 +178,7 @@ export class PluginUpdates extends Observable {
     }
   }
 
-  /** Updates each listed plugin in turn. Not Hermes's `update_all`: that would update the Usual Bot plugin too, and can't say how each is getting on. */
+  /** Updates each listed plugin in turn. Not Hermes's `update_all`: that would update the iolite plugin too, and can't say how each is getting on. */
   async updateAll() {
     if (this.isUpdatingAll) return
     this.isUpdatingAll = true

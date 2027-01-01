@@ -10,7 +10,7 @@
  * profile, the search palette and their shortcuts reach the same things.
  */
 import { ChevronLeft, History, ListTree, ShieldCheck } from 'lucide-react'
-import { ioLabels, useIoPresence, usesIo } from '@/components/avatar/ioPresence'
+import { ioLabel, useIoPresence, usesIo } from '@/components/avatar/ioPresence'
 import type { IoState } from '@/components/avatar/IoStone'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
@@ -30,8 +30,8 @@ import { showSessions, useSessionsOpening } from '@/features/sessions/Sessions'
 import { showChatOutline } from '@/features/thread/ChatOutline'
 import { useLoadedFinder } from '@/features/thread/chatFinder'
 import { PauseStatus } from '@/features/pause/Pausing'
+import { useApprovalDetail } from '@/features/thread/useApprovalDetail'
 import { showApprovalSettings } from '@/features/thread/ApprovalSettings'
-import { NotAskingButton } from '@/features/thread/NotAsking'
 import { askNewChat } from '@/features/thread/NewChat'
 import { PinnedButton } from '@/features/thread/PinnedMessages'
 import { newChatUnavailable } from '@/model/chat/freshChat'
@@ -59,8 +59,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const { isPhone } = shell
   const isBot = contact.kind === 'agent'
   const finder = useLoadedFinder(contact.id)
+  const approvalDetail = useApprovalDetail(gateway, isBot ? contact : null, thread?.sessionId ?? null)
   const nameMenu = chatLinkEntries(gateway.id, contact.id)
-  if (isBot && thread) nameMenu.push(separator, { kind: 'item', label: 'Approvals…', icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) })
+  if (isBot && thread) nameMenu.push(separator, { kind: 'item', label: 'Approvals…', detail: approvalDetail, icon: ShieldCheck, onSelect: () => showApprovalSettings(shell, gateway, contact.id) })
   const sessions = () => { if (thread) showSessions(shell, gateway, contact, thread) }
   const outline = () => { if (thread && finder) showChatOutline(shell, gateway, contact, thread) }
   useSessionsOpening(shell, gateway, contact, thread)
@@ -76,13 +77,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
     <header className="chat-header relative z-[5] shrink-0" data-phone={isPhone || undefined}>
       <div className="flex items-center gap-0.5">
         {isPhone ? (
-          <>
-            <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} look="plain" size={phoneToolSize} className="chat-header-glass" onClick={() => navigation.closeChat()} />
-            {isBot && <NotAskingButton gateway={gateway} contact={contact} phone />}
-          </>
+          <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} look="plain" size={phoneToolSize} className="chat-header-glass" onClick={() => navigation.closeChat()} />
         ) : (
           <>
-            {isBot && <NotAskingButton gateway={gateway} contact={contact} />}
             {thread && <IconButton label="Sessions" tip={withShortcut('Sessions', 'sessions')} look="plain" size={toolSize} icon={History} onClick={sessions} className="chat-header-glass chat-header-tool" />}
             <PinnedButton gateway={gateway} contactId={contact.id} finder={finder} size={toolSize} />
             {thread && finder && (
@@ -99,7 +96,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
           <Tooltip>
             <TooltipTrigger asChild>
               <ContextMenuTrigger asChild>
-                <NamePill contact={contact} ioState={io ? presence : undefined} members={members} note={note} phone={isPhone} onClick={() => navigation.toggleDetails()} pressed={panelShown} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
+                <NamePill contact={contact} ioState={io ? presence : undefined} status={io ? ioLabel(presence, gateway.linkState) : undefined} members={members} note={note} phone={isPhone} onClick={() => navigation.toggleDetails()} pressed={panelShown} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
               </ContextMenuTrigger>
             </TooltipTrigger>
             <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
@@ -120,6 +117,7 @@ function NamePill({
   contact,
   members,
   ioState,
+  status,
   note,
   phone,
   pressed,
@@ -130,6 +128,8 @@ function NamePill({
   contact: Contact
   members: Contact[]
   ioState?: IoState
+  /** `ioState` in words. */
+  status?: string
   note: LinkNote | null
   phone: boolean
   pressed: boolean
@@ -137,7 +137,7 @@ function NamePill({
   onClick: () => void
 } & React.ComponentProps<'button'>) {
   return (
-    <button type="button" {...rest} onClick={onClick} aria-expanded={pressed} aria-description={ioState ? `${ioLabels[ioState]}. ${hint}` : hint} className={cn('chat-name min-w-0 cursor-pointer rounded-full text-left outline-none', phone ? 'h-11 pr-4 pl-2' : 'h-[41px] pr-4 pl-[9px]')}>
+    <button type="button" {...rest} onClick={onClick} aria-expanded={pressed} aria-description={status ? `${status}. ${hint}` : hint} className={cn('chat-name min-w-0 cursor-pointer rounded-full text-left outline-none', phone ? 'h-11 pr-4 pl-2' : 'h-[41px] pr-4 pl-[9px]')}>
       <span key={contact.id} className="chat-name-content flex min-w-0 items-center gap-2">
         <ContactAvatar contact={contact} members={members} ioState={ioState} size={phone ? 28 : 23} />
         <span className="flex min-w-0 flex-col">

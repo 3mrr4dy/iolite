@@ -51,7 +51,7 @@ store = plugin.store
 webpush = plugin.webpush
 router = APIRouter()
 STALE = "Restart Hermes to finish the update."
-_FAILED = "The Usual Bot plugin failed. Hermes's log says why."
+_FAILED = "The iolite plugin failed. Hermes's log says why."
 _told_stale = False
 _told_failed: set[tuple[str, str]] = set()
 
@@ -257,7 +257,7 @@ def read_settings() -> dict:
 def put_alerts(chat: str, new: Alerts) -> dict:
     """How much a Bot's chat (its profile) or a room (`room:<id>`) notifies, on every device."""
     if not _SESSION.match(chat):
-        raise HTTPException(status_code=400, detail="That isn't a chat Usual Bot knows.")
+        raise HTTPException(status_code=400, detail="That isn't a chat iolite knows.")
     if new.until is not None and not math.isfinite(new.until):
         raise HTTPException(status_code=400, detail="A mute's end has to be a time.")
     if new.level not in store.LEVELS:
@@ -281,7 +281,7 @@ def put_device(device_id: str, new: Device) -> dict:
     changes = new.model_dump(exclude_none=True)
     known = store.devices().get(device_id)
     if webpush.forgotten(changes, known):
-        raise HTTPException(status_code=404, detail="This browser isn’t signed up here any more. Open Usual Bot to sign it up again.")
+        raise HTTPException(status_code=404, detail="This browser isn’t signed up here any more. Open iolite to sign it up again.")
     if "subscription" in changes or (known is not None and webpush.is_web(known)):
         return _put_browser(device_id, changes, known)
     if known is None and not all(changes.get(key) for key in _RELAYED):
@@ -339,7 +339,7 @@ def test(new: Test) -> dict:
     browser = webpush.is_web(store.devices().get(new.device) or {})
     fate = plugin.push.send_test(new.device)
     if fate == "gone":
-        raise HTTPException(status_code=404, detail="Your gateway doesn’t know this device. Open Usual Bot again.")
+        raise HTTPException(status_code=404, detail="Your gateway doesn’t know this device. Open iolite again.")
     if fate != "sent":
         service = "Your browser’s push service" if browser else "The push relay"
         raise HTTPException(status_code=502, detail=f"{service} couldn’t deliver it. Try again in a moment.")

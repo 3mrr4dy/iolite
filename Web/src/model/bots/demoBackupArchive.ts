@@ -5,7 +5,7 @@
  */
 
 export function demoBackupArchive(profile: string, name: string): Uint8Array<ArrayBuffer> {
-  const soul = new TextEncoder().encode(`# ${name}\n\nA made-up Bot from Usual Bot’s demo. Restoring this file makes a new one.\n`)
+  const soul = new TextEncoder().encode(`# ${name}\n\nA made-up Bot from iolite’s demo. Restoring this file makes a new one.\n`)
   const padding = (512 - (soul.length % 512)) % 512
   return gzip(concat([header(`${profile}/`, 0, true), header(`${profile}/SOUL.md`, soul.length, false), soul, new Uint8Array(padding), new Uint8Array(1024)]))
 }

@@ -380,7 +380,7 @@ function eventID(): string {
 
 /** An iCalendar file of the event, which a calendar app opens to add it. */
 export function calendarFile(event: DetectedEvent, now: Date, uid: string = eventID()): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Usual Bot//EN', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp(now)}`]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//iolite//EN', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp(now)}`]
   if (event.allDay) lines.push(`DTSTART;VALUE=DATE:${dayStamp(event.start)}`, `DTEND;VALUE=DATE:${dayStamp(event.end)}`)
   else lines.push(`DTSTART:${stamp(event.start)}`, `DTEND:${stamp(event.end)}`)
   lines.push(`SUMMARY:${escaped(event.title)}`, 'END:VEVENT', 'END:VCALENDAR')

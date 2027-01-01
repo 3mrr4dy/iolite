@@ -378,7 +378,7 @@ export class ThreadCommands {
     }
     const sessionId = this.sessionId
     const link = this.context.link()
-    if (!this.canSend || sessionId === null || !link) return undelivered('offline', 'Usual Bot isn’t connected to your gateway right now.')
+    if (!this.canSend || sessionId === null || !link) return undelivered('offline', 'iolite isn’t connected to your gateway right now.')
     this.state.noteHidden(prompt)
     if (this.state.isRunning) {
       const item = queuedMessage(widgetPrefix + uuid(), prompt, { isFromWidget: true })

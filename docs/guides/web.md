@@ -1,16 +1,30 @@
-<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> Usual Bot</a> / <a href="getting-started.md">Getting started</a>
+<a href="../../README.md"><img src="../../Web/public/icon-192.png" alt="" width="24" height="24" align="absmiddle"> iolite</a> / <a href="getting-started.md">Getting started</a>
 
-# Usual Bot for the web
+# iolite for the web
 
-Usual Bot for the web is the same Usual Bot, in a browser: for Windows, Linux, Android, a computer
+iolite for the web is the same iolite, in a browser: for Windows, Linux, Android, a computer
 that isn't yours, or anyone who'd rather not install an app. It has the Mac app's features and
 talks to the same Hermes gateway, so your chats, rooms and routines are the same everywhere.
 
-There's no Usual Bot website to sign in to. You run it yourself, next to your gateway or anywhere
-that can reach it, from a Docker image.
+There's no iolite website to sign in to. You run it yourself, next to your gateway or anywhere
+that can reach it, from a Docker image you build from this repository. There's no published iolite
+image: `ghcr.io/usual-labs/usual-bot-web` is [the original Usual Bot](#run-the-original-usual-bot).
 
-For this edition, [build the image from source](#build-it-yourself). The published
-`ghcr.io/usual-labs/usual-bot-web` images in this guide are upstream builds.
+## Open your private workspace on another device
+
+Choose **Connect Phone by QR** from the account menu, Settings → General or the command palette.
+The Mac app also offers it in the iolite menu. Connect the phone to the same Tailscale network
+as the server and scan with the phone's camera. The code opens the web app in the browser.
+It contains only the private HTTPS address. Sign in with Hermes if asked. To keep it on the phone,
+choose **Add to Home Screen** in the browser. The server continues running when the Mac is asleep.
+
+The page can use its own HTTPS address on a Tailscale hostname. For a Mac or a localhost build,
+set `VITE_USUALBOT_PHONE_ORIGIN` to the server's bare HTTPS origin at build time. The web image
+accepts this as a build argument. Keep private builds private. This setting neither configures
+a server nor grants access. The independent sign-in in `Web/private/login.html` is for the owner's
+guarded deployment. Serve it at `/login` with no caching and the matching content security policy.
+Keep the password endpoint and session verification on the same origin. The generic web image
+does not install an authentication gateway.
 
 ## Writing in Arabic
 
@@ -99,9 +113,15 @@ Choose the session title, then **Tools and profile** to see the model, approval
 mode, enabled toolsets and loaded tools. In a Bot chat, right-click the Bot or open
 its profile and choose **Bot Settings → This Chat**. On a phone you can also use **More**.
 
-In the Simple view, a line under a reply tells you which tools the assistant
-tried. Expand it for the individual tools when there are several. The app can
-show failures only when Hermes provides the outcome or the browser retained it.
+While a Bot works, its bubble shows the Bot's face, three dots and, after five
+seconds, elapsed time. Reduce Motion keeps the face and dots still.
+
+Select the bubble or its arrow to see the steps so far. In Simple view, they
+open beside the conversation or below the bubble if space is tight. Select a
+step to see more detail. When the reply arrives, the line under it opens the
+same list. It stays closed until you open it. Advanced view shows individual
+calls and their details inline. A failure is visible only when Hermes provides
+the outcome or the app retained it.
 
 The session title menu also has **Find in Session** and, when supported,
 **Export Session**. The model button opens controls for this session's model,
@@ -174,20 +194,19 @@ it to read the whole passage or remove it. Add your own words and send.
 The full passage goes with them. **Reply** still quotes the whole message
 above the box. Quotes in drafts stay in this browser.
 
-In a Bot chat, click the small tool icons beside the reply to see what the Bot
-used. A warning marks a failed call. On a phone, look beside the time.
-Bot replies keep their normal timestamps. Both Bots and Sessions keep links
-in the answer without adding a panel of search results below it.
+In Simple view, select the step count under a Bot reply or the line above a
+Session answer to see its work. It opens in the same right-hand panel during
+and after the reply. Choose another answer to switch the panel, or select the
+same line again to close it. On narrow screens the list opens in place.
 
 When a Bot is paused, select the pause icon beside its name to see when
 it paused and choose **Resume**. You can keep sending messages while its
 routines are paused.
 
-In Sessions, open the line above the answer to see what happened in order,
-including any calls that failed. **Worked for** shows a duration when the
-page saw the full turn and it took at least five seconds. Otherwise the
-summary can name the tools without a time. Advanced view shows individual
-steps. **Stop** asks Hermes to interrupt the current reply. If confirmation
+In Sessions, the panel includes the updates between steps. **Worked for**
+shows a duration when the page saw the full turn and it took at least five
+seconds. The step count includes repeated calls. Advanced view shows
+individual calls and their results inline. **Stop** asks Hermes to interrupt the current reply. If confirmation
 doesn't arrive, check the status before trying again.
 
 ### Choosing when Hermes asks
@@ -198,8 +217,9 @@ On a request, choose **More → Approval Settings…**. You still need to answer
 a request that's already waiting.
 
 - **Run without asking** lets this chat run risky commands, including ones
-  that change or delete files. Press the shield in the header and choose
-  **Ask as usual** to follow the profile's setting again.
+  that change or delete files. The **Approvals…** menu item shows
+  when this chat or its profile skips requests. Open it and choose **Ask as
+  usual** to follow the profile's setting again.
 - In **Settings → Bots**, choose the Bot and open **Approvals**. **Always
   ask** leaves the decision to you. **Smart** lets a model assess commands
   and approve some on your behalf. **Never ask** applies across that profile.
@@ -246,7 +266,7 @@ device. Use the Sessions dialog for message searches and synced history.
 
 The web server keeps a per-account index of up to 500 earlier session IDs and dates per
 profile. When a browser with older local history opens Sessions it contributes up to 100
-recent entries. A chat retired without any Usual Bot client seeing it may be absent.
+recent entries. A chat retired without any iolite client seeing it may be absent.
 Previews stay local. Explicit sign-out clears the index. The list shows up to 500 sessions
 including the current one.
 
@@ -277,7 +297,7 @@ include today. The library shows items from conversations available in this brow
 ## How it works
 
 ```
-your browser ──► Usual Bot for the web (your server) ──► your Hermes gateway
+your browser ──► iolite for the web (your server) ──► your Hermes gateway
 ```
 
 A browser can't talk to a Hermes gateway directly: the gateway refuses other websites, and its
@@ -300,7 +320,7 @@ on the web, such as ⌥⌘F for Find in Chat (⌘F stays the browser's); press ?
 Windows and Linux) to see them. Report a Problem can't add a screenshot, and forgets what it
 recorded when you reload the page.
 
-Push to talk works only while Usual Bot's page is in front, with Right ⌥, ⌘ or ⌃ (Right Alt or Ctrl
+Push to talk works only while iolite's page is in front, with Right ⌥, ⌘ or ⌃ (Right Alt or Ctrl
 on Windows and Linux); set it in Settings › General. Adding a picture of your screen asks the
 browser each time. Scan, on a phone, takes a photo without finding the page's edges. A voice note
 recorded on the web shows in the Mac and iPhone apps as an audio file, with its transcript.
@@ -308,7 +328,7 @@ recorded on the web shows in the Mac and iPhone apps as an audio file, with its 
 ## What you need
 
 - **A computer that runs Docker** and stays on: a home server, a NAS, a small VPS, or the Mac or
-  PC your gateway runs on.
+  PC your gateway runs on. It needs Git and Docker Compose too, as it builds iolite itself.
 - **Your Hermes gateway**, with its Webapp on and a sign-in set up, as in
   [Getting started](getting-started.md#2-get-your-gateway-ready). The server, not your browser,
   must be able to reach it.
@@ -322,19 +342,18 @@ and is reachable only there, over `https`. It can also reach a gateway on your t
 
 1. Make an auth key in Tailscale's admin console (Settings › Keys). A one-off key is enough; tag
    it if your access rules use tags.
-2. Get the two files the setup needs: `Web/compose.yaml` and `Web/tailscale/serve.json` from this
-   repository, in the same layout:
+2. Get the source:
 
    ```sh
-   mkdir -p usual-bot/tailscale && cd usual-bot
-   curl -fsSLO https://raw.githubusercontent.com/usual-labs/usual-bot/main/Web/compose.yaml
-   curl -fsSL -o tailscale/serve.json https://raw.githubusercontent.com/usual-labs/usual-bot/main/Web/tailscale/serve.json
+   git clone https://github.com/3mrr4dy/iolite.git
+   cd iolite/Web
    ```
 
-3. Start it:
+3. Build and start it. The first build takes a few minutes:
 
    ```sh
-   TS_AUTHKEY=tskey-auth-… docker compose up -d
+   export USUALBOT_COMMIT=$(git rev-parse HEAD)
+   TS_AUTHKEY=tskey-auth-… docker compose up -d --build
    ```
 
 4. Open `https://usual-bot.<your-tailnet>.ts.net` on any device on your tailnet. The first visit
@@ -352,14 +371,14 @@ and is reachable only there, over `https`. It can also reach a gateway on your t
 2. **Username and password:** sign in right there.
    **Single sign-on (OIDC) or Nous:** open the gateway's sign-in page from the link the page shows
    and sign in. Your browser then lands on a `http://127.0.0.1…` address that doesn't load. Copy
-   that address and paste it into Usual Bot within two minutes.
+   that address and paste it into iolite within two minutes.
 
 The sign-in stays on the server, shared by every browser you open the page in, and renews itself.
 You can add a second gateway in Settings, as on the Mac.
 
 ## Notifications
 
-1. Install the Usual Bot plugin on your gateway: notifications need version 0.21.0 or later.
+1. Install the iolite plugin on your gateway: notifications need version 0.21.0 or later.
    Settings › Plugins installs or updates it in every Bot.
 2. In each browser you want them in, open Settings › Notifications, click **Turn On
    Notifications** and allow them. **Send Test** checks receipt by this browser.
@@ -373,49 +392,88 @@ closed when another app is registered, turn on **Always notify this browser**.
 A tapped alert waits up to five minutes for the page to open and finish sign-in.
 
 Each browser joins the same notifications as your Mac and iPhone: the device you're using hears
-first, the others 20 seconds later unless you've read the chat. A browser with no Usual Bot tab
+first, the others 20 seconds later unless you've read the chat. A browser with no iolite tab
 open is notified only when you have no Mac or iPhone signed up, so you don't hear everything twice.
 To be notified in a browser anyway, turn on **Always notify this browser** in Settings ›
 Notifications.
 
-While a Usual Bot tab is in front, what a Bot says in another chat shows inside the page. To choose
+While an iolite tab is in front, what a Bot says in another chat shows inside the page. To choose
 what a Bot or a room alerts you about, pick **All**, **Only When It Needs Me** or **Nothing** under
 **Bots and rooms** in Settings › Notifications, or mute it for a while. With plugin 0.17.0 or later
 the choice is the same on all your devices; with an older one it's this browser's.
 
 In Chrome and Edge, a notification that asks for your OK has **Allow once** and **Don't allow**, and
-a question with one or two choices shows them as buttons. Usual Bot opens a tab to give your answer
+a question with one or two choices shows them as buttons. iolite opens a tab to give your answer
 if none is open. Other browsers show no buttons: click the notification to answer in the chat.
 
 Browsers need `https` (or `localhost`) for notifications and the microphone, which the tailnet
 setup gives you. On plain `http`, alerts show only while the tab is open.
 
-To use Usual Bot as an app of its own, with the unread count on its icon, choose **Install Usual
-Bot** in Settings › General (Chrome and Edge), or add it to your Home Screen on an iPhone or iPad.
+To use iolite as an app of its own, with the unread count on its icon, choose **Install iolite**
+in Settings › General (Chrome and Edge), or add it to your Home Screen on an iPhone or iPad.
 
 ## Updates
 
-The page tells you when a newer version is out. To update:
+An image you build doesn't check for updates. To update, get the latest source and build it again,
+from `iolite/Web`:
 
 ```sh
-docker compose pull && docker compose up -d
+git pull
+export USUALBOT_COMMIT=$(git rev-parse HEAD)
+TS_AUTHKEY=tskey-auth-… docker compose up -d --build
 ```
 
-Your gateways and sign-ins are kept in the `usual-bot-data` volume. A browser tab still open from
-before the update says **Reload to use the new version**.
+Compose asks for `TS_AUTHKEY` every time; give it the same key as before. `docker compose pull`
+doesn't update iolite.
 
-Images are published with each TestFlight build as `ghcr.io/usual-labs/usual-bot-web`: `:latest`
-and the build number (`:202612060217`), and each release as its version (`:0.7.0`). Pin a version
-if you'd rather update by hand.
+Your gateways and sign-ins are kept in the `usual-bot-data` volume, and the tailnet device in
+`tailscale-state`. `docker compose down -v` deletes both. A browser tab still open from before the
+update says **Reload to use the new version**.
+
+### Coming from another folder
+
+Compose puts a project name before each volume's, such as `usual-bot_usual-bot-data`. This setup
+always uses `usual-bot`, which is also what the original's setup used in its `usual-bot` folder, so
+starting iolite there takes over that server, its address and its sign-ins.
+
+If you ran it from a folder with another name, such as `Web`, your volumes start with that name in
+lower case. Check with `docker volume ls`, and keep using them by adding the name to each command:
+`docker compose -p web up -d --build`.
+
+### Run the original Usual Bot
+
+The original project, [Usual Bot by Usual Labs](https://github.com/usual-labs/usual-bot), publishes
+its own image, with its own look, features and versions. To run that instead of iolite, from
+`iolite/Web`:
+
+```sh
+export USUALBOT_WEB_IMAGE=ghcr.io/usual-labs/usual-bot-web:latest USUALBOT_WEB_PULL=never
+docker pull "$USUALBOT_WEB_IMAGE" &&
+  TS_AUTHKEY=tskey-auth-… docker compose up -d --no-build
+```
+
+Run the same lines to update it. In place of `:latest` you can pin one of its versions, such as
+`:0.7.0`. It uses the same address and volumes, so only one of the two runs at a time. Back up the
+`usual-bot-data` volume before you switch, as one may not read what the other saved.
+
+To go back to iolite, clear both settings and [update](#updates) as above:
+
+```sh
+unset USUALBOT_WEB_IMAGE USUALBOT_WEB_PULL
+```
 
 ## Other ways to run it
 
-Without Tailscale, run the image on its own and put your own `https` and sign-in in front:
+Without Tailscale, [build the image](#build-it-yourself), run it on its own and put your own `https`
+and sign-in in front:
 
 ```sh
 docker run -d --name usual-bot -p 127.0.0.1:8080:8080 -v usual-bot-data:/data \
-  -e USUALBOT_HOSTS=bot.example.com ghcr.io/usual-labs/usual-bot-web:latest
+  -e USUALBOT_HOSTS=bot.example.com usual-bot-web
 ```
+
+To update it, `git pull`, build the image again, remove the old container with
+`docker rm -f usual-bot`, and run the same command. The volume keeps your sign-ins.
 
 The server answers only at IP addresses, `localhost`, `*.ts.net` names and the names in
 `USUALBOT_HOSTS`, which stops other websites from reaching it through your browser.
@@ -426,7 +484,7 @@ The server answers only at IP addresses, `localhost`, `*.ts.net` names and the n
 | `HOST` | The address it listens on. The image listens on all of them; the tailnet setup uses `127.0.0.1`, inside the container's own network. |
 | `USUALBOT_HOSTS` | Extra host names the page may be opened at, comma-separated. |
 | `USUALBOT_ALLOWED_GATEWAYS` | Only these gateway addresses can be added, Hermes Cloud machines included, comma-separated. Empty allows any. |
-| `USUALBOT_UPDATES` | `1` in official images: check for a newer image every six hours. `0` turns it off. |
+| `USUALBOT_UPDATES` | Leave it at `0`, the default in images you build. `1`, set in the original's images, checks every six hours for a newer image of the original, not of iolite. |
 | `USUALBOT_DATA` | Where the server keeps its file. `/data` in the image. |
 
 ## Your data
@@ -451,13 +509,13 @@ device sees them.
 ```sh
 git clone https://github.com/3mrr4dy/iolite.git
 cd iolite
-docker build -f Web/Dockerfile -t usual-bot-web .
+docker build -f Web/Dockerfile --build-arg COMMIT=$(git rev-parse HEAD) -t usual-bot-web .
 ```
 
-Use `usual-bot-web:latest` in place of the published image in the
-[run command](#other-ways-to-run-it) on that machine.
+The [tailnet setup](#run-it-on-your-tailnet) does this for you. For any other, start the image with
+the [run command](#other-ways-to-run-it) on that machine.
 
-Images you build don't check for updates. To work on it, see [Web/AGENTS.md](../../Web/AGENTS.md):
+To work on it, see [Web/AGENTS.md](../../Web/AGENTS.md):
 `cd Web && pnpm install && USUALBOT_DEMO=1 pnpm dev` opens a made-up team of Bots at
 `http://localhost:5173` without a gateway.
 

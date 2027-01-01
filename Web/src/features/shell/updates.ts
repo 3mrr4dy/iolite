@@ -7,11 +7,12 @@
 import type { AppInfo, BuildInfo, UpdateInfo } from '@shared/api'
 import { api } from '@/api'
 import { desktop } from '@/desktop'
+import { projectURL } from '@/lib/project'
 import { local } from '@/lib/storage'
 import { Observable } from '@/model/observable'
 
 /** Where "How to update" goes: the web guide's Updates section. */
-export const updateGuideURL = 'https://github.com/usual-labs/usual-bot/blob/main/docs/guides/web.md#updates'
+export const updateGuideURL = `${projectURL}/blob/main/docs/guides/web.md#updates`
 
 /** How often the page asks the server again, besides each time it's focused. */
 export const checkIntervalMs = 30 * 60 * 1000
@@ -55,9 +56,9 @@ export function updateToOffer(update: UpdateInfo | undefined, laterBuild: number
 
 /** The banner's title, as UpdateBanner.swift words it. */
 export function updateTitle(update: UpdateInfo, running: string): string {
-  if (!update.version) return 'A new Usual Bot is out.'
-  if (update.version === running) return `A newer build of Usual Bot ${update.version} is out.`
-  return `Usual Bot ${update.version} is out.`
+  if (!update.version) return 'A new iolite is out.'
+  if (update.version === running) return `A newer build of iolite ${update.version} is out.`
+  return `iolite ${update.version} is out.`
 }
 
 /** What the page knows about updates: an image to update to, and whether this tab is older than the server. */

@@ -1,12 +1,12 @@
 # Architecture
 
-How Usual Bot is put together, for anyone about to change it. For the details of one package, read
+How iolite is put together, for anyone about to change it. For the details of one package, read
 its `AGENTS.md` and `docs/agents/` notes; they're kept up to date with the code.
 
 ## The big picture
 
 ```
-┌──────────────────────── Usual Bot (one SwiftUI app, Mac + iPhone) ────────────────────────┐
+┌──────────────────────── iolite (one SwiftUI app, Mac + iPhone) ───────────────────────────┐
 │ App/            app entry, sign-in presenters, ⌥Space panel, menu bar, notifications      │
 │   │                                                                                       │
 │   ▼                                                                                       │
@@ -33,7 +33,7 @@ its `AGENTS.md` and `docs/agents/` notes; they're kept up to date with the code.
 
 ## Talking to Hermes
 
-Usual Bot speaks the same protocol as the official Hermes desktop app, to the gateway's own web
+iolite speaks the same protocol as the official Hermes desktop app, to the gateway's own web
 listener, the **Webapp** (default port 9120), or to the older **dashboard** (default port 9119). It
 doesn't use the OpenAI-compatible API server, which has no profile list, no streaming per-profile
 chat and no rooms.

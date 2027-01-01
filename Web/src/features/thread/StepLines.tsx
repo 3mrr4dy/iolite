@@ -5,22 +5,28 @@ import { textDirection } from '@/lib/bidi'
 import { cn } from '@/lib/utils'
 import { activityLine, category, duration, symbol as stepsSymbol, verb } from '@/features/thread/activitySummary'
 import { FoldedRow } from '@/features/thread/FoldedLines'
+import { macOperationWords } from '@/features/thread/macActivity'
 
 /** The runs of steps you opened in this conversation, by their first step: one stays open as the waiting line becomes the finished one. */
 export const OpenedRunsContext = createContext<Set<string> | null>(null)
 
-/** Whether you opened this run of steps, and the way to change it. */
-export function useOpenedRun(steps: readonly ToolStep[] | null): [boolean, (open: boolean) => void] {
-  const runs = useContext(OpenedRunsContext)
+/** Whether you opened the work with any of these names, and the way to change it. Only you do: nothing opens by itself. */
+export function useOpened(names: readonly string[]): [boolean, (open: boolean) => void] {
+  const shared = useContext(OpenedRunsContext)
+  const [own] = useState(() => new Set<string>())
+  const runs = shared ?? own
   const [, redraw] = useState(0)
-  const id = steps?.[0]?.id
   const change = (open: boolean) => {
-    if (id === undefined || !runs) return
-    if (open) runs.add(id)
-    else runs.delete(id)
+    for (const name of names) runs.delete(name)
+    if (open && names.length > 0) runs.add(names[0])
     redraw((count) => count + 1)
   }
-  return [id !== undefined && runs?.has(id) === true, change]
+  return [names.some((name) => runs.has(name)), change]
+}
+
+/** The same for one run of steps. */
+export function useOpenedRun(steps: readonly ToolStep[] | null): [boolean, (open: boolean) => void] {
+  return useOpened(steps?.[0] ? [steps[0].id] : [])
 }
 
 /** One quiet line for a run of tool calls; click to see each step. `took`: how long the whole reply took, once it's known (seconds). */
@@ -79,7 +85,8 @@ const shortResult = 16
 /** What the Bot used, on what, what came of it and how long it took. */
 function StepRow({ step }: { step: ToolStep }) {
   const [whole, setWhole] = useState(false)
-  const context = step.context || step.name.replaceAll('_', ' ')
+  const operation = macOperationWords(step.operation)
+  const context = step.context || (operation ? '' : step.name.replaceAll('_', ' '))
   const result = step.state === 'running' ? null : (step.summary ?? null)
   const beside = result !== null && step.state === 'done' && result.length <= shortResult && !result.includes('\n')
   const time = step.duration !== undefined && step.duration >= 1 ? duration(step.duration) : null
@@ -92,10 +99,13 @@ function StepRow({ step }: { step: ToolStep }) {
     <div role="listitem" data-state={step.state} className="activity-step flex min-w-0 items-baseline gap-3 rounded-lg px-2 py-1 text-[12.5px]">
       <span className="w-[52px] shrink-0 [overflow-wrap:anywhere] text-secondary-ink">{verb(step.name)}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {operation && <span className="text-ink">{operation}</span>}
         {/* A column of targets: each starts at its edge, whatever way its words run. */}
-        <span dir={direction} className={cn('text-left font-mono break-words [overflow-wrap:anywhere] text-ink', whole ? 'whitespace-pre-wrap' : 'line-clamp-3')}>
-          {context}
-        </span>
+        {context && (
+          <span dir={direction} className={cn('text-left font-mono break-words [overflow-wrap:anywhere] text-ink', whole ? 'whitespace-pre-wrap' : 'line-clamp-3')}>
+            {context}
+          </span>
+        )}
         {result && !beside && (
           <span dir={textDirection(result)} className={cn('text-left text-[12px] [overflow-wrap:anywhere] text-secondary-ink', whole ? 'whitespace-pre-wrap' : 'line-clamp-2')}>
             {result}

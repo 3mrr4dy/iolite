@@ -19,7 +19,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
 import { dateText, timeOf } from '@/features/thread/dateLabels'
-import { ReplyTools } from '@/features/thread/ReplyTools'
+import { ReplyToolsList, ReplyToolsMark, useReplyTools } from '@/features/thread/ReplyTools'
 import { ReplyToolsContext } from '@/features/thread/replyToolsModel'
 import { MessageActionsContext, MessageBranchContext, messageMenu, moreReactions, quickReactions } from '@/features/thread/messageActions'
 import { pickedIn, wordsOf } from '@/features/thread/pickedWords'
@@ -76,6 +76,7 @@ export function MessageRow({
   const actions = useContext(MessageActionsContext)
   const branch = useContext(MessageBranchContext)
   const used = useContext(ReplyToolsContext)
+  const tools = useReplyTools(used)
   const { isPhone, showDialog } = useShell()
   const { readingId } = useReadAloud()
   const row = useRef<HTMLElement>(null)
@@ -122,7 +123,6 @@ export function MessageRow({
         <article ref={row} aria-label={time ? `${author}, ${time}` : author} data-item-id={item.id} data-quote-author={author} data-quote-mention={mention ?? undefined} className={cn('message-row relative flex w-full min-w-0 flex-col', isMine ? 'items-end max-[699.98px]:pl-16' : 'items-start')}>
           <div className={cn('message-beside flex w-full min-w-0 items-end gap-2', isMine ? 'flex-row-reverse' : 'flex-row')} style={{ '--bubble-inset': `${bubbleInset}px` } as CSSProperties}>
             <div ref={content} className={cn('message-content flex min-w-0 flex-col', isMine ? 'items-end' : 'items-start')}>{children}</div>
-            {used && !isPhone && <ReplyTools used={used} className="mb-2" />}
             {actions && !isPhone && (
               <div ref={toolbar} className={cn('message-actions flex shrink-0 items-center gap-0.5 pb-1.5', isMine ? 'flex-row-reverse' : 'flex-row')}>
                 {canReact && <IconButton label="React" icon={Smile} look="plain" size={26} tip={false} className="message-action message-extra" onClick={() => pick('quick')} />}
@@ -141,13 +141,14 @@ export function MessageRow({
           </div>
           {opened.reactions && <ReactionPicker anchor={isPhone ? content : toolbar} showing={picking} onClose={() => setPicking(null)} onPick={(emoji) => actions?.react(emoji, item)} picked={reactions.find((reaction) => !reaction.byAgent)?.emoji ?? null} />}
           {reactions.length > 0 && <Reactions item={item} isMine={isMine} inset={bubbleInset} />}
-          {/* A phone has no bar, and beside the bubble the mark would narrow it. */}
-          {used && isPhone && (
-            <div className="mt-1 flex items-center gap-1.5 pl-2 text-[11.5px] text-secondary-ink">
-              {time && <span aria-hidden="true" className="tabular-nums">{time}</span>}
-              <ReplyTools used={used} />
+          {/* A phone has no bar for the time. */}
+          {used && (
+            <div dir="ltr" className="mt-1 flex w-full min-w-0 items-center gap-2.5 pl-2 text-[11.5px] text-secondary-ink">
+              {isPhone && time && <span aria-hidden="true" className="tabular-nums">{time}</span>}
+              <ReplyToolsMark used={used} opening={tools} />
             </div>
           )}
+          {used && <ReplyToolsList used={used} opening={tools} />}
           {isReading && (
             <button
               type="button"

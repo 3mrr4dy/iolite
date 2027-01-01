@@ -4,6 +4,8 @@
  *
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */
+import { macDetails, type MacAct } from '@/model/chat/macAct'
+import type { MacOperation } from '@/model/chat/macOperation'
 import type { WebSource } from '@/model/chat/webSources'
 import { field, int, num, rows, str } from '@/gateway/json'
 import type { AnsweredApproval } from '@/model/chat/answeredApproval'
@@ -117,6 +119,21 @@ export function togglingReaction(emoji: string | null, reactions: Reaction[]): R
 
 // MARK: - Tool steps
 
+const macTools = ['mac_run', 'mac_read', 'mac_write', 'mac_list', 'mac_search', 'mac_app', 'mac_window', 'mac_share_image', 'request_mac_action'] as const
+export type MacTool = (typeof macTools)[number]
+
+/** Hermes may wrap one paired Mac action in tool_call on resume. Resolve only
+ * that exact, known name. Keep mixed batches and unrelated services generic. */
+export function displayedToolName(row: unknown): string | undefined {
+  const name = str(field(row, 'name'))
+  if (name !== 'tool_call') return name
+  const calls = rows(field(field(row, 'args'), 'calls'))
+  const entries = calls.length ? calls : rows(field(row, 'labels'))
+  if (entries.length !== 1) return name
+  const inner = str(field(entries[0], 'name'))
+  return macTools.find(tool => tool === inner) ?? name
+}
+
 export type StepState = 'running' | 'done' | 'failed'
 
 /** One tool call the Bot made. */
@@ -139,6 +156,9 @@ export interface ToolStep {
   command?: string
   output?: string
   exitCode?: number
+  /** The kind of thing a `mac_app` or `mac_window` call did, from a fixed list (`macOperation.ts`). */
+  operation?: MacOperation
+  [macDetails]?: MacAct
   /** The web pages a search or read found, for the reply's Sources (`webSources.ts`). */
   sources?: WebSource[]
 }
@@ -183,7 +203,7 @@ export function parseHistoryMessage(row: unknown): HistoryMessage | null {
   const metadata = field(row, 'display_metadata')
   const message: HistoryMessage = { role, reactions: reactionList(field(metadata, 'reactions')) }
   if (text !== undefined) message.text = role === 'user' ? stripInjectedContext(text) : text
-  const name = str(field(row, 'name'))
+  const name = role === 'tool' ? displayedToolName(row) : str(field(row, 'name'))
   if (name !== undefined) message.name = name
   const context = str(field(row, 'context'))
   if (context !== undefined) message.context = context

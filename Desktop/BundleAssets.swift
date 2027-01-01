@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// router need no desktop fork. Only signed app resources supply scripts and CSS.
 enum DesktopOrigin {
     static let relay = URL(string: "http://localhost:9186/")!
-    static let login = URL(string: "http://localhost:9120/")!
+    static let login = URL(string: "http://localhost:9186/login")!
     static let scheme = "usualassets"
 
     static func belongs(_ url: URL, to root: URL = relay) -> Bool {

@@ -1,14 +1,18 @@
 /**
  * Port of UsualUI/Settings/SettingsView.swift's `GeneralSettings` and its General page: the view,
  * appearance, how chats show and send, push to talk, the Bots you've hidden, a Bot's browser, and the web's own: installing
- * Usual Bot as an app. Kept per browser.
+ * iolite as an app. Kept per browser.
  *
  * Not on the web: Zoom (the browser's own zoom does it, ⌘+ and ⌘−), iPhone's chat text size (the
  * browser's text size), Launch at Login and the Quick Message shortcut recorder (docs/agents/web.md
  * › Not on the web).
  */
+import { desktop } from '@/desktop'
+import { useMacAccess } from './macAccess'
+import { Switch } from '@/components/ui/switch'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { ConnectPhoneSection } from '@/features/connectPhone/ConnectPhone'
 import { HiddenBotsSettings } from '@/features/profile/HiddenBots'
 import { BrowserSettings } from '@/features/screen/BrowserSettings'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
@@ -35,6 +39,8 @@ export function GeneralSettings() {
       <SettingsSection title="View">
         <ViewChoice />
       </SettingsSection>
+      {desktop && <QuickMessageSection />}
+      <ConnectPhoneSection />
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
       <SessionsSection isPhone={isPhone} />
@@ -49,11 +55,29 @@ export function GeneralSettings() {
   )
 }
 
+function QuickMessageSection() {
+  const { state, error, refresh } = useMacAccess()
+  return (
+    <SettingsSection title="Quick Message">
+      <div className="flex min-h-11 items-center gap-3 px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="quick-message-hotkey" className="text-sm text-ink">Global keyboard shortcut</label>
+          <p id="quick-message-note" className="text-xs text-secondary-ink">Start a message from any app while iolite is running.</p>
+        </div>
+        {state?.shortcut && <kbd className="rounded-md border border-border bg-pane px-2 py-0.5 font-sans text-xs text-ink">{state.shortcut}</kbd>}
+        {error ? <Button size="sm" variant="outline" onClick={refresh}>Retry</Button> : (
+          <Switch id="quick-message-hotkey" aria-describedby="quick-message-note" data-mac-access={state?.shortcut ? 'shortcutOff' : 'shortcutOn'} disabled={!state} checked={Boolean(state?.shortcut)} />
+        )}
+      </div>
+    </SettingsSection>
+  )
+}
+
 function AppearanceSection() {
   const preferences = useChatPreferences()
   const [choice, setChoice] = useState<Appearance>(appearance)
   return (
-    <SettingsSection title="Appearance" footer="To make everything bigger or smaller, use your browser’s zoom.">
+    <SettingsSection title="Appearance" footer={desktop ? "Use the View menu to zoom in or out." : "To make everything bigger or smaller, use your browser’s zoom."}>
       <SettingsPicker
         label="Theme"
         value={choice}
@@ -83,11 +107,11 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   return (
     <SettingsSection
       title="Chat"
-      footer={`With routine results not in full, each one is a line you click to read. Link previews are fetched by the server this page runs on from each site a reply links to, which sees the server’s address.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
+      footer={showsSendKey ? 'Shift-Return always adds a new line.' : undefined}
     >
       <SettingsToggle label="Show Bot replies as they’re written" checked={preferences.streamBotReplies} onChange={(on) => preferences.set('streamBotReplies', on)} />
-      <SettingsToggle label="Show routine results in full" checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
-      <SettingsToggle label="Show link previews" checked={preferences.showsLinkPreviews} onChange={(on) => preferences.set('showsLinkPreviews', on)} />
+      <SettingsToggle label="Show routine results in full" note="When off, each one is a line you click to read." checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
+      <SettingsToggle label="Show link previews" note="The iolite server fetches them, so the sites linked to see its address." checked={preferences.showsLinkPreviews} onChange={(on) => preferences.set('showsLinkPreviews', on)} />
       {showsSendKey && (
         <SettingsPicker
           label="Send messages with"
@@ -154,16 +178,16 @@ function InstallSection() {
   return (
     <SettingsSection
       title="App"
-      footer="As an app, Usual Bot opens in its own window, shows the unread count on its icon and starts even when the server can’t be reached, with the chats this browser kept."
+      footer="As an app, iolite opens in its own window, shows the unread count on its icon and starts even when the server can’t be reached, with the chats this browser kept."
     >
       {prompt.canPrompt ? (
         <SettingsActions>
           <Button type="button" size="sm" onClick={() => void prompt.install()}>
-            Install Usual Bot
+            Install iolite
           </Button>
         </SettingsActions>
       ) : (
-        <SettingsNote tone="ink">In Safari, tap Share, then Add to Home Screen. Open Usual Bot from your Home Screen to get notifications.</SettingsNote>
+        <SettingsNote tone="ink">In Safari, tap Share, then Add to Home Screen. Open iolite from your Home Screen to get notifications.</SettingsNote>
       )}
     </SettingsSection>
   )

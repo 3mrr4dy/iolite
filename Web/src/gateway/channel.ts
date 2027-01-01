@@ -106,7 +106,7 @@ export function describeRefusal(reason: string, detail?: string): string {
     case 'export_too_large':
       return 'This chat is too long for Hermes to export.'
     case 'invalid_params':
-      return detail !== undefined ? `Hermes didn’t accept the request: ${detail}` : 'Hermes didn’t accept the request. Updating Usual Bot or Hermes may fix it.'
+      return detail !== undefined ? `Hermes didn’t accept the request: ${detail}` : 'Hermes didn’t accept the request. Updating iolite or Hermes may fix it.'
     default:
       return detail ?? `Hermes refused: ${reason.replaceAll('_', ' ')}.`
   }
