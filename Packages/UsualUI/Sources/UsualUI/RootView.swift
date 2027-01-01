@@ -1496,7 +1496,7 @@ struct ContactsSplitView<Footer: View>: View {
                 if showsProfile, contact.id == selection, let panel = profile?(contact, { showsProfile = false }) {
                     panel
                         #if DEBUG && targetEnvironment(simulator)
-                            .onAppear { FrameMark.demoProfileAppeared() }
+                            .background { DemoProfileAppearance() }
                         #endif
                 }
             }

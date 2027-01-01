@@ -6,6 +6,31 @@ import SwiftUI
     import AppKit
 #endif
 
+#if os(iOS) && DEBUG && targetEnvironment(simulator)
+    import UIKit
+
+    /// SwiftUI's onAppear can run while the preceding page still fills the screen.
+    /// Only tell the hosted demo to take its screenshot after the push finishes.
+    struct DemoProfileAppearance: UIViewControllerRepresentable {
+        final class Observer: UIViewController {
+            override func viewDidAppear(_ animated: Bool) {
+                super.viewDidAppear(animated)
+                guard view.window != nil else { return }
+                FrameMark.afterCommit { FrameMark.demoProfileAppeared() }
+            }
+        }
+
+        func makeUIViewController(context: Context) -> Observer {
+            let observer = Observer()
+            observer.view.backgroundColor = .clear
+            observer.view.isUserInteractionEnabled = false
+            return observer
+        }
+
+        func updateUIViewController(_ controller: Observer, context: Context) {}
+    }
+#endif
+
 /// Timings to the frame that shows a change (`Trace`, category `perf`): from a click, a key or the
 /// app turning active to the end of the run-loop turn whose frame went to the screen. Cheap enough
 /// to stay on in Release; every line holds durations and counts only (`ms`, `kept`, `row_bodies`).

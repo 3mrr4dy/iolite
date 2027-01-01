@@ -149,7 +149,7 @@ for screen in OpenBot OpenSession; do
   fi
   bash Mobile/ios/Tests/open-sample.sh "$pid" "$screen" < "$ready" || stuck=1
   watch "$pid" "$screen-profile" "$profile"
-  sleep 1
+  sleep 3
   xcrun simctl io "$udid" screenshot "$out/$screen-profile.png"
   test -s "$out/$screen-profile.png"
 done
