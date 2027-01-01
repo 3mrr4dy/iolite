@@ -59,3 +59,13 @@ test('a build names one exact public host, or stops', () => {
   for (const name of refused) assert.ok(!allowed(name), name)
   assert.match(build, /pairHost ==~ hostName\) \|\| pairHost ==~ privateName/)
 })
+
+test('neither a private login page nor a QR-only sign-out retains the previous chat', () => {
+  const activity = sources['MainActivity.java']
+  const method = (name) => activity.split('void ' + name + '(')[1].split('\n    }')[0]
+  assert.match(method('loaded'), /if \(login\) forgetChat\(\)/)
+  assert.match(method('signedOut'), /forgetChat\(\)/)
+  assert.match(method('forgetChat'), /remove\(PATH\)\.apply\(\)/)
+  assert.match(method('forgetChat'), /CookieManager\.getInstance\(\)\.flush\(\)/)
+  assert.match(method('remember'), /if \(failed \|\| loading \|\| forgetHistory\) return;/)
+})

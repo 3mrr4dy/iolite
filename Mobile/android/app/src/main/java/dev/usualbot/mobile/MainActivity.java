@@ -329,6 +329,8 @@ public final class MainActivity extends Activity {
 
     /** Keeps which chat was open: only the path, and only a conversation's. */
     private void remember() {
+        // A rejected navigation can leave the old URL in the hidden WebView until a new scan.
+        if (failed || loading || forgetHistory) return;
         String url = web.getUrl();
         if (!server.contains(url)) return;
         String path = Uri.parse(url).getEncodedPath();
@@ -374,9 +376,11 @@ public final class MainActivity extends Activity {
         tries = 0;
         if (!editing) hidePanel();
         web.setVisibility(View.VISIBLE);
+        boolean login = "/login".equals(Uri.parse(url).getPath());
+        if (login) forgetChat();
         if (forgetHistory) web.clearHistory();
         forgetHistory = false;
-        showScanBar("/login".equals(Uri.parse(url).getPath()));
+        showScanBar(login);
         saver.install();
         remember();
     }
@@ -409,8 +413,15 @@ public final class MainActivity extends Activity {
         fail(getString(server.tailnet ? R.string.problem_refused : R.string.problem_refused_public), false);
     }
 
+    private void forgetChat() {
+        saved.edit().remove(PATH).apply();
+        CookieManager.getInstance().flush();
+        forgetHistory = true;
+    }
+
     /** The server wants a new sign-in, and here that takes a code. */
     void signedOut() {
+        forgetChat();
         fail(R.string.signed_out_title, getString(R.string.signed_out_about), false);
     }
 
