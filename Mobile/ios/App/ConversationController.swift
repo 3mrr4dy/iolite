@@ -230,7 +230,7 @@ private struct PhoneRecovery: View {
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            content
+            content.fixedSize(horizontal: false, vertical: true)
             ScrollView { content }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -251,10 +251,15 @@ private struct PhoneRecovery: View {
             if scanFirst {
                 if privateServer && !receivingCode {
                     Text("Can’t reach your saved server. Scan a new code to connect from any network.")
+                        .foregroundStyle(.secondary)
                         .padding(.top, 10)
                 }
-                Text("On Mac or the web, open iolite and go to **Settings → General → Connect Phone by QR**.")
-                    .padding(.top, 12)
+                VStack(spacing: 4) {
+                    Text("On Mac or the web, open iolite’s **Settings**.")
+                    Text("**General → Connect Phone by QR**")
+                }
+                .accessibilityElement(children: .combine)
+                .padding(.top, 18)
             } else if let problem {
                 Text(problem).padding(.top, 10)
             }
