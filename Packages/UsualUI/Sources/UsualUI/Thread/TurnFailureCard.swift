@@ -83,7 +83,14 @@ struct TurnFailureCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             actionRow
-            if let code = failure.errorCode { ErrorCodeLine(code: code) }
+            if let code = failure.errorCode {
+                #if os(iOS)
+                    // Another code starts closed.
+                    FailureDetails(code: code).id(code)
+                #else
+                    ErrorCodeLine(code: code)
+                #endif
+            }
         }
         .cardSurface()
     }
@@ -213,6 +220,91 @@ struct TurnFailureCard: View {
         }
     }
 }
+
+#if os(iOS)
+    /// The error's code, to copy or report: for whoever helps you, so the Simple view keeps it behind
+    /// Details, as on the web. The Advanced view shows it at once.
+    private struct FailureDetails: View {
+        let code: ErrorCode
+        @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.reportProblem) private var reportProblem
+        @State private var isOpen = false
+        @State private var copied = false
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                if !advanced { toggle }
+                if advanced || isOpen { line.transition(.opacity) }
+            }
+            // The rows' touch room, less what the card already leaves around them.
+            .padding(.vertical, -8)
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        }
+
+        private var toggle: some View {
+            Button {
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: 5) {
+                    Text("Details").scaledFont(size: StatusLook.note)
+                    Image(systemName: "chevron.down")
+                        .scaledFont(size: 9.5, weight: .semibold)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.secondaryInk)
+                .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.clickable(.plain))
+            .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+            .accessibilityHint(Text("The error's code, to copy or report"))
+        }
+
+        /// In one row, or one under another where the text is too large for that.
+        private var line: some View {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { parts.fixedSize() }
+                VStack(alignment: .leading, spacing: 0) { parts }
+            }
+            .scaledFont(size: 12)
+        }
+
+        @ViewBuilder private var parts: some View {
+            Text(verbatim: code.rawValue)
+                .monospaced()
+                .foregroundStyle(Theme.secondaryInk)
+                .textSelection(.enabled)
+                .accessibilityLabel(Text("Error code \(code.rawValue)"))
+            Button {
+                ReportPasteboard.copy(code.rawValue)
+                copied = true
+            } label: {
+                touchRow(copied ? Text("Copied") : Text("Copy"))
+            }
+            .buttonStyle(.clickable(.plain))
+            .accessibilityLabel(copied ? Text("Copied") : Text("Copy error code"))
+            if let reportProblem {
+                Button {
+                    reportProblem(code)
+                } label: {
+                    touchRow(Text("Report a Problem"))
+                }
+                .buttonStyle(.clickable(.plain))
+                .accessibilityHint(Text("Opens a report with this code to read before sending"))
+            }
+        }
+
+        private func touchRow(_ words: Text) -> some View {
+            words.foregroundStyle(Theme.ink).frame(minHeight: 44).contentShape(Rectangle())
+        }
+    }
+#endif
 
 /// A turn the gateway lost when it stopped partway through it. Hermes won't run it again, and
 /// the chat's queue waits behind it until it's let go.

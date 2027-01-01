@@ -133,6 +133,7 @@
         let field: QuoteField
         /// The field's text, so a change measures again.
         let text: String
+        let draft: Binding<String>
         let quotes: [QuotedMessage]
 
         func makeNSView(context: Context) -> AnchorView {
@@ -143,12 +144,15 @@
         }
 
         func updateNSView(_ view: AnchorView, context: Context) {
+            view.draft = draft
             view.quotes = quotes
             view.updateSoon()
         }
 
         final class AnchorView: NSView {
             weak var field: QuoteField?
+            var draft: Binding<String>?
+            private var beforeUndo: String?
             var quotes: [QuotedMessage] = []
             private var responder: NSKeyValueObservation?
             private weak var watched: NSTextView?
@@ -199,8 +203,15 @@
                 // By name: AppKit has observers of its own on a view.
                 center.removeObserver(self, name: NSTextView.didChangeSelectionNotification, object: nil)
                 center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
+                for name in Self.undoEvents { center.removeObserver(self, name: name, object: nil) }
+                beforeUndo = nil
                 watched = editor
                 guard let editor, let clip = editor.superview as? NSClipView else { return }
+                if let history = editor.undoManager {
+                    for name in Self.undoEvents {
+                        center.addObserver(self, selector: #selector(historyChanged), name: name, object: history)
+                    }
+                }
                 last = editor.selectedRange()
                 clip.postsBoundsChangedNotifications = true
                 center.addObserver(
@@ -208,6 +219,28 @@
                     object: editor)
                 center.addObserver(
                     self, selector: #selector(moved), name: NSView.boundsDidChangeNotification, object: clip)
+            }
+
+            private static let undoEvents: [Notification.Name] = [
+                .NSUndoManagerWillUndoChange, .NSUndoManagerWillRedoChange,
+                .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange,
+            ]
+
+            /// AppKit can undo a token in the editor without updating the SwiftUI binding.
+            /// Only notify the same editor for the draft it began with. Writing to
+            /// the binding directly creates a new edit and loses the redo step.
+            @objc private func historyChanged(_ note: Notification) {
+                let previous = beforeUndo
+                beforeUndo = nil
+                guard let editor, editor === watched, !editor.hasMarkedText(), let draft else { return }
+                if note.name == .NSUndoManagerWillUndoChange || note.name == .NSUndoManagerWillRedoChange {
+                    beforeUndo = editor.string
+                    return
+                }
+                guard let previous, previous != editor.string, draft.wrappedValue == previous,
+                    previous.contains(InlineQuotes.slot) || editor.string.contains(InlineQuotes.slot)
+                else { return }
+                editor.didChangeText()
             }
 
             @objc private func moved(_ notification: Notification) { measure() }
@@ -291,7 +324,8 @@
             _ field: QuoteField, text: Binding<String>, quotes: [QuotedMessage], focus: @escaping () -> Void
         ) -> some View {
             background(
-                QuoteFieldAnchor(field: field, text: text.wrappedValue, quotes: quotes).accessibilityHidden(true)
+                QuoteFieldAnchor(field: field, text: text.wrappedValue, draft: text, quotes: quotes)
+                    .accessibilityHidden(true)
             )
             .overlay(alignment: .topLeading) {
                 if !field.places.isEmpty { QuotePills(field: field, text: text, focus: focus) }

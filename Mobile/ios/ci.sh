@@ -105,7 +105,7 @@ watch() {
   sample "$pid" 2 -file "$out/$name-stuck.txt" > /dev/null 2>&1 || true
   return 1
 }
-for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu Model Conversation Session SessionLight AssistantLight; do
+for screen in Home Assistant HomeLight Bots Routines RoutineReply Drawer Composer ModelMenu Model Conversation Session SessionLight AssistantLight; do
   xcrun simctl terminate "$udid" "$bundle" || true
   case "$screen" in
     *Light) xcrun simctl ui "$udid" appearance light ;;
@@ -114,6 +114,7 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
   # A connected workspace may still be on Home. The chat itself must have its transcript.
   case "${screen%Light}" in
     Assistant|Conversation|Session) marker=ChatReady ;;
+    RoutineReply) marker=ReplyReady ;;
     *) marker=Ready ;;
   esac
   ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/$marker"

@@ -961,6 +961,9 @@ struct ContactsSplitView<Footer: View>: View {
                 switch screen {
                 case "Bots": showTab(.bots)
                 case "Routines": showTab(.routines)
+                case "RoutineReply":
+                    showTab(.routines)
+                    await model.demoInterruptedReply()
                 case "Drawer": showsDrawer = true
                 case "Session":
                     await model.sessions.refresh()

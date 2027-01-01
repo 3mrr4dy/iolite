@@ -12,7 +12,7 @@
     /// container's width follows the text view's own frame notice, which stays. So after a window
     /// resize, a narrower column and a zoom step, every message's words still wrap at the text
     /// view's width, as a fresh layout does, and what's drawn from the layout (a selection and
-    /// its Reply button, a link under the pointer, Find's marks) sits on the words.
+    /// its Add to chat button, a link under the pointer, Find's marks) sits on the words.
     @MainActor @Suite(.serialized, .hostedTimeLimit) struct MessageTextFrameTests {
         @MainActor @Observable final class State {
             var zoom: DynamicTypeSize = .large
@@ -177,15 +177,15 @@
             }
         }
 
-        /// The selection's Reply button sits just above its first line, as laid out now.
+        /// The selection's Add to chat button sits just above its first line, as laid out now.
         private func expectButtonOnSelection(
             _ text: SelectableTextView, _ when: String, sourceLocation: SourceLocation = #_sourceLocation
         ) async throws {
             let range = text.selectedRange()
             let expected = Self.freshRect(of: range, in: text)
-            try await wait("the Reply button over the selection") {
+            try await wait("Add to chat over the selection after \(when)") {
                 guard let button = text.button else { return false }
-                return abs(button.maxY - (expected.minY - 4)) < 0.5
+                return abs(button.maxY - (expected.minY - 5)) < 0.5
             }
             #expect(text.selectedRange() == range, sourceLocation: sourceLocation)
         }

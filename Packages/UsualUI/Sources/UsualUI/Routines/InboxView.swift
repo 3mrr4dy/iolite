@@ -148,6 +148,9 @@ struct InboxResultView: View {
                         .scaledFont(size: 12.5)
                         .foregroundStyle(Theme.secondaryInk)
                     content
+                    // Pending replies belong to the scrollable run. Keeping them in
+                    // the composer can push it offscreen when the keyboard opens.
+                    ForEach(chat.undelivered) { UndeliveredNote(chat: chat, item: $0) }
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -186,7 +189,6 @@ struct InboxResultView: View {
 
     private var replyBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(chat.undelivered) { UndeliveredNote(chat: chat, item: $0) }
             if let problem = chat.problem ?? chat.reloadProblem {
                 ProblemNote(problem)
                     .scaledFont(size: 12.5)
@@ -212,8 +214,9 @@ struct InboxResultView: View {
                         // On the middle of a one-line reply's box.
                         .padding(.bottom, 4)
                     #else
-                        .scaledFont(size: 22)
+                        .scaledFont(size: 24)
                         .buttonStyle(.clickable(.borderless))
+                        .frame(minWidth: 44, minHeight: 44)
                     #endif
                     .foregroundStyle(Theme.ink)
                     .disabled(!canSend)
@@ -268,20 +271,55 @@ private struct UndeliveredNote: View {
                 )
                 .foregroundStyle(Theme.secondaryInk)
             }
-            HStack(spacing: 14) {
-                Button("Put Back in Message") { chat.putBack(item.id) }
-                    .disabled(!chat.canWrite)
-                if item.failure == nil, isOnline {
-                    Button("Check Again") { Task { await chat.check() } }
-                        .disabled(!chat.canReply)
-                }
-                Button("Dismiss") { chat.dismiss(item.id) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { actions }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 4) { actions }
             }
             .buttonStyle(.clickable(.borderless))
         }
-        .scaledFont(size: 12.5)
+        .scaledFont(size: 13)
         .fixedSize(horizontal: false, vertical: true)
+        .cardSurface()
         .accessibilityElement(children: .contain)
+        #if os(iOS) && DEBUG && targetEnvironment(simulator)
+            .onChange(of: chat.draft, initial: true) { _, text in
+                guard ProcessInfo.processInfo.environment["USUALBOT_DEMO"] == "RoutineReply",
+                    !text.isEmpty, item.failure == nil, chat.phase == .ready
+                else { return }
+                let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ReplyReady")
+                try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: file, options: .atomic)
+            }
+        #endif
+    }
+
+    @ViewBuilder private var actions: some View {
+        if item.failure == nil, isOnline {
+            Button {
+                Task { await chat.check() }
+            } label: {
+                actionTitle("Check Again")
+            }
+            .disabled(!chat.canReply)
+        }
+        Button {
+            chat.putBack(item.id)
+        } label: {
+            actionTitle("Put Back in Message")
+        }
+        .disabled(!chat.canWrite)
+        Button {
+            chat.dismiss(item.id)
+        } label: {
+            actionTitle("Dismiss").foregroundStyle(Theme.secondaryInk)
+        }
+    }
+
+    @ViewBuilder private func actionTitle(_ title: LocalizedStringKey) -> some View {
+        #if os(iOS)
+            Text(title).frame(minHeight: 44).contentShape(Rectangle())
+        #else
+            Text(title)
+        #endif
     }
 }
 

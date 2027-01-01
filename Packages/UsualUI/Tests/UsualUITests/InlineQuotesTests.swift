@@ -113,7 +113,7 @@ import Testing
             }
         }
 
-        @Test func pickedWordsGoInAtTheCursorAndUndoTakesThemOut() async throws {
+        @Test(.focusTurn) func pickedWordsGoInAtTheCursorAndUndoTakesThemOut() async throws {
             let draft = Draft()
             let window = FocusWindow.make(width: 760, height: 300, style: [.borderless])
             let editor = try KeyWindow.focusField(in: window, showing: BoxHost(draft: draft))
@@ -130,9 +130,21 @@ import Testing
             #expect(draft.quotes.message(draft.text) == "Why “fits best” now?")
 
             let live = try #require(window.firstResponder as? NSTextView)
-            live.undoManager?.undo()
+            let history = try #require(live.undoManager)
+            try #require(history.canUndo)
+            history.undo()
             try await poll("undo", step: { window.contentView?.layoutSubtreeIfNeeded() }) { draft.quotes.isEmpty }
+            #expect(live.string == "Why now?")
             #expect(draft.text == "Why now?")
+
+            try #require(history.canRedo)
+            history.redo()
+            try await poll("redo", step: { window.contentView?.layoutSubtreeIfNeeded() }) {
+                draft.quotes.first?.isPlaced == true
+            }
+            #expect(draft.quotes.map(\.at) == [4])
+            #expect(draft.quotes.message(draft.text) == "Why “fits best” now?")
+            #expect(live.string == InlineQuotes.value(text: draft.text, quotes: draft.quotes))
         }
     }
 #endif

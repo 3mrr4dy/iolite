@@ -6,6 +6,7 @@
     @MainActor
     final class DemoInbox: InboxBackend {
         private var results: [InboxResult]
+        var interruptNextReply = false
         private var transcripts: [String: [HistoryMessage]]
 
         init(now: Date) {
@@ -60,6 +61,10 @@
         }
 
         func submit(_ text: String, sessionID: String) async throws -> String? {
+            if interruptNextReply {
+                interruptNextReply = false
+                throw GatewayError.timedOut
+            }
             // sleep-ok: a Bot takes a moment, so the reply shows as running first.
             try await Task.sleep(for: .milliseconds(1200))
             let answer = "Picking this up from the run. I'll look into it and tell you here."
@@ -73,6 +78,19 @@
     }
 
     extension AppModel {
+        /// Exercise an interrupted submission and continued typing using only local data.
+        public func demoInterruptedReply() async {
+            guard isDemo, let demo = inbox.backend as? DemoInbox,
+                let result = inbox.results.first(where: { $0.sessionID == "papers-1" })
+            else { return }
+            let chat = inbox.open(result)
+            await chat.load()
+            demo.interruptNextReply = true
+            chat.draft = "قارن وقت بناء الفهرس في الورقتين."
+            await chat.send()
+            chat.draft = "واشرح تأثير ده على البحث."
+        }
+
         /// The demo's Inbox, on either made-up gateway: the Home gateway's Bots have an empty one.
         func showDemoInbox(now: Date) {
             let demo = DemoInbox(now: now)

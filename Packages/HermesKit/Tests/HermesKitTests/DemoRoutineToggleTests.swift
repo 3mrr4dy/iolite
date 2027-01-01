@@ -5,6 +5,21 @@ import Testing
 
 @MainActor
 struct DemoRoutineToggleTests {
+    @Test func interruptedDemoReplyIsSeparateFromTheNewText() async throws {
+        let model = AppModel.demo()
+        await model.demoInterruptedReply()
+        let chat = try #require(model.inbox.chat)
+        #expect(chat.phase == .ready)
+        #expect(chat.undelivered.count == 1)
+        #expect(chat.undelivered.first?.failure == nil)
+        #expect(!chat.draft.isEmpty)
+        #expect(chat.draft != chat.undelivered.first?.text)
+        let pending = chat.undelivered
+        await chat.check()
+        #expect(chat.undelivered == pending)
+        #expect(chat.canReply)
+    }
+
     @Test func turningADemoRoutineOffAndOnKeepsItsNextRun() async throws {
         let now = date(year: 2026, month: 12, day: 25, hour: 4, minute: 30)
         let list = DemoRoutines.list(for: "ops", now: now)
