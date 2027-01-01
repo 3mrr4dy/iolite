@@ -104,7 +104,12 @@ for screen in Home Assistant HomeLight Bots Routines Drawer Composer ModelMenu M
     *Light) xcrun simctl ui "$udid" appearance light ;;
     *) xcrun simctl ui "$udid" appearance dark ;;
   esac
-  ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
+  # A connected workspace may still be on Home. The chat itself must have its transcript.
+  case "${screen%Light}" in
+    Assistant|Conversation|Session) marker=ChatReady ;;
+    *) marker=Ready ;;
+  esac
+  ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/$marker"
   rm -f "$ready"
   launched=$(SIMCTL_CHILD_USUALBOT_DEMO="${screen%Light}" xcrun simctl launch "$udid" "$bundle")
   pid=${launched##* }
@@ -130,7 +135,7 @@ for (( round = 1; round <= rounds; round++ )); do
     xcrun simctl terminate "$udid" "$bundle" || true
     xcrun simctl uninstall "$udid" "$bundle"
     xcrun simctl install "$udid" "$app"
-    ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/Ready"
+    ready="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp/ChatReady"
     launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
     watch "${launched##* }" "$screen-$round" "$ready" || stuck=1
   done

@@ -371,6 +371,13 @@ struct ThreadPane: View {
             .onChange(of: callSession?.isOver == true) { _, over in
                 if over { calling = false }
             }
+            #if os(iOS) && DEBUG && targetEnvironment(simulator)
+                .onChange(of: demoChatReady, initial: true) { _, ready in
+                    guard ready else { return }
+                    let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ChatReady")
+                    try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: file, options: .atomic)
+                }
+            #endif
             #if DEBUG
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
                 .onChange(of: thread?.phase == .ready, initial: true) { _, ready in
@@ -396,6 +403,19 @@ struct ThreadPane: View {
                 .renamesSession($renaming, model: screens)
             #endif
     }
+
+    #if os(iOS) && DEBUG && targetEnvironment(simulator)
+        /// The Home view can appear before the demo has even selected the session.
+        private var demoChatReady: Bool {
+            guard let thread, !thread.isNewSession, thread.phase == .ready else { return false }
+            switch ProcessInfo.processInfo.environment["USUALBOT_DEMO"] {
+            case "Session": guard thread.isWorkspaceSession else { return false }
+            case "Assistant", "Conversation": guard !thread.isWorkspaceSession else { return false }
+            default: return false
+            }
+            return !thread.state.items.isEmpty
+        }
+    #endif
 
     /// The call, for the message box to draw above its row (`CallTray`).
     private var callTray: CallTray? {

@@ -65,7 +65,9 @@
                             isPresented: Binding(get: { opened != nil }, set: { if !$0 { close() } })
                         ) {
                             if let id = opened ?? last {
-                                chat(id).environment(\.openDrawer, SessionRef.isSession(id) ? drawer : nil)
+                                PhoneChatDestination(chat(id))
+                                    .equatable()
+                                    .environment(\.openDrawer, SessionRef.isSession(id) ? drawer : nil)
                             }
                         }
                 }
@@ -184,6 +186,26 @@
                 case .routines: PhoneNewRoutineButton(model: model, adding: $adding)
                 }
             }
+        }
+    }
+
+    /// The navigation host can pass the same destination back many times while installing
+    /// its bars. Compare only copies of that exact value. Each real call to chat(id) gets
+    /// a fresh page, even for the same ID, so new actions, searches and model changes reach
+    /// the chat. This doesn't change the identity or local state of the views inside.
+    private struct PhoneChatDestination<Content: View>: View, Equatable {
+        @MainActor private final class Page {
+            let content: Content
+            init(_ content: Content) { self.content = content }
+        }
+
+        private let page: Page
+        init(_ content: Content) { page = Page(content) }
+
+        nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.page === rhs.page }
+
+        var body: some View {
+            page.content
         }
     }
 

@@ -45,6 +45,7 @@ def body(path, name, signature="var body: some View {"):
 body("RootView.swift", "RootView")
 body("RootView.swift", "ContactsSplitView")
 body("Phone/PhoneFrame.swift", "PhoneFrame")
+body("Phone/PhoneFrame.swift", "PhoneChatDestination")
 pane = "Thread/ThreadPane.swift"
 body(pane, "ThreadPane")
 body(pane, "NamePill")
