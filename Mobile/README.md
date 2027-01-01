@@ -25,6 +25,8 @@ When updating the earlier iPhone app in place, the app looks once for a matching
 
 Touch and hold the app icon for **New Session**, **Bots**, **Reload** or **Server Address**. Switching servers signs out of the active account and removes that account’s local drafts and cache.
 
+Where the gateway has the `whatsapp-desk` plugin on, the WhatsApp Bot (profile `whatsapp`) has **WhatsApp Status** in its chat's **…** menu and its profile. It shows counts and times only, and reads them on opening and on **Refresh**, never by itself: the plugin answers ten reads a minute for all devices together.
+
 #### One public server, without a VPN
 
 A build can name one server on the open internet: `IOLITE_PAIR_HOST=chat.example.com bash Mobile/ios/ci.sh device-local`, or `IOLITE_PAIR_HOST = chat.example.com` in `Signing.local.xcconfig`. It is a lowercase DNS name alone, compared exactly: no scheme, port, path, wildcard or IP address. It's empty by default, and only `device-local` reads it.

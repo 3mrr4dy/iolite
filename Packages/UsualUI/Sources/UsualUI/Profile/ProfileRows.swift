@@ -24,6 +24,8 @@ struct ProfileRows<Destination: View>: View {
     let allowed: AlwaysAllowList
     /// Phone access; nil, or a Mac, leaves its row out.
     var phone: PhoneAccess? = nil
+    /// The WhatsApp Bot's status; its row shows once the gateway says it has one.
+    var whatsApp: WhatsAppDesk? = nil
     /// The Mac opens a page in the panel.
     var open: (ProfilePanel.Tab) -> Void = { _ in }
     /// iPhone pushes the page.
@@ -111,9 +113,15 @@ struct ProfileRows<Destination: View>: View {
     }
 
     /// Phone only where this device answers a Bot's phone tools: the Mac would offer switches for
-    /// a phone it isn't.
+    /// a phone it isn't. WhatsApp Status only for the WhatsApp Bot.
     private var tabs: [ProfilePanel.Tab] {
-        ProfilePanel.Tab.allCases.filter { $0 != .phone || phone?.isAvailable == true }
+        ProfilePanel.Tab.allCases.filter { tab in
+            switch tab {
+            case .phone: phone?.isAvailable == true
+            case .whatsApp: whatsApp?.isAvailable == true
+            default: true
+            }
+        }
     }
 
     private func label(_ tab: ProfilePanel.Tab) -> some View {
@@ -138,6 +146,7 @@ struct ProfileRows<Destination: View>: View {
         /// Filled symbols on coloured squares, as in Settings.
         private func phoneIcon(_ tab: ProfilePanel.Tab) -> (symbol: String, color: Color) {
             switch tab {
+            case .whatsApp: ("message.fill", .mint)
             case .routines: ("clock.fill", .orange)
             case .skills: ("book.closed.fill", .blue)
             case .apps: ("square.grid.2x2.fill", .green)
@@ -151,6 +160,7 @@ struct ProfileRows<Destination: View>: View {
 
     private func icon(_ tab: ProfilePanel.Tab) -> String {
         switch tab {
+        case .whatsApp: "message"
         case .routines: "clock"
         case .skills: "book.closed"
         case .apps: "square.grid.2x2"
@@ -185,8 +195,8 @@ struct ProfileRows<Destination: View>: View {
             guard let phone else { return nil }
             let kinds = phone.choices(for: contact.details?.profile ?? contact.id).kinds.count
             return kinds == 0 ? String(localized: "Off") : String(localized: "\(kinds) on")
-        case .machine:
-            // What it's doing is already under its name.
+        case .whatsApp, .machine:
+            // WhatsApp's is read only when opened; what a Bot is doing is already under its name.
             return nil
         }
     }

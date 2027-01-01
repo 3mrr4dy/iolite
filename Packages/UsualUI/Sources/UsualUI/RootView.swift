@@ -210,11 +210,16 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     guard contact.kind == .agent else { return nil }
                     // A session's is its Bot's, with the session as its chat.
                     let bot = model.owner(of: contact)
+                    #if os(iOS)
+                        let whatsApp = model.whatsAppDesk(for: bot)
+                    #else
+                        let whatsApp: WhatsAppDesk? = nil
+                    #endif
                     return ProfilePanel(
                         contact: bot, routines: model.routines(for: bot), skills: model.skills(for: bot),
                         apps: model.apps(for: bot), connectors: model.connectors(for: bot),
                         vault: model.vault(for: bot), allowed: model.allowed(for: bot),
-                        phone: model.phone, askHermes: { model.askHermes($0) }, gateway: gateway,
+                        phone: model.phone, whatsApp: whatsApp, askHermes: { model.askHermes($0) }, gateway: gateway,
                         link: model.link,
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: contact.id == SessionRef.newID ? nil : model.thread(for: contact),

@@ -262,6 +262,8 @@ public final class AppModel {
     @ObservationIgnored var appLists: [Contact.ID: MCPServerList] = [:]
     @ObservationIgnored var connectorLists: [Contact.ID: ConnectorList] = [:]
     @ObservationIgnored var allowLists: [Contact.ID: AlwaysAllowList] = [:]
+    /// The WhatsApp Bot's status (`whatsAppDesk(for:)`).
+    @ObservationIgnored var whatsApp: WhatsAppDesk?
     /// Every Bot's gateway voice and dictation, for Settings › Voice.
     public let voice: AllBotsVoice
     /// Stills: Settings › Voice writes or confirms as soon as it opens.

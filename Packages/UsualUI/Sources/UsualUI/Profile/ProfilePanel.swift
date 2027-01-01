@@ -12,10 +12,11 @@ import SwiftUI
 /// iPhone a list whose rows push each page, as in Settings.
 struct ProfilePanel: View {
     enum Tab: Hashable, CaseIterable {
-        case routines, skills, apps, vault, allowed, phone, machine
+        case whatsApp, routines, skills, apps, vault, allowed, phone, machine
 
         var title: LocalizedStringKey {
             switch self {
+            case .whatsApp: "WhatsApp Status"
             case .routines: "Routines"
             case .skills: "Skills"
             case .apps: "Apps"
@@ -38,6 +39,8 @@ struct ProfilePanel: View {
     let allowed: AlwaysAllowList
     /// What it may use on this iPhone; its row shows only where there's a phone to answer with.
     var phone: PhoneAccess? = nil
+    /// The WhatsApp Bot's status; `nil` for every other Bot, and on the Mac.
+    var whatsApp: WhatsAppDesk? = nil
     /// Ask Hermes, for the Phone page on a gateway without Hermes Mobile.
     var askHermes: (String) -> Void = { _ in }
     let gateway: GatewayAddress
@@ -207,7 +210,7 @@ struct ProfilePanel: View {
         ChatAlertsSection(contact: contact)
         ProfileRows(
             contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,
-            phone: phone, open: { page = $0 }
+            phone: phone, whatsApp: whatsApp, open: { page = $0 }
         ) { tab in
             page(tab)
                 #if os(iOS)
@@ -225,11 +228,12 @@ struct ProfilePanel: View {
     /// The rows' counts; each page reloads its own when opened. Again once the link is up: the
     /// vault's goes over it, and a panel shown at launch or while reconnecting comes before it.
     private func loadCounts() async {
+        async let whatsAppCheck: Void? = whatsApp?.check()
         async let routinesLoad: Void = routines.refresh()
         async let skillsLoad: Void = skills.refresh()
         async let appsLoad: Void = apps.refresh()
         async let allowedLoad: Void = allowed.refresh()
-        _ = await (routinesLoad, skillsLoad, appsLoad, allowedLoad)
+        _ = await (routinesLoad, skillsLoad, appsLoad, allowedLoad, whatsAppCheck)
         // For Back Up, which shows only once the gateway says it can.
         await botEditing?.checkBackups()
         if isOnline { await vault.refresh() }
@@ -241,6 +245,8 @@ struct ProfilePanel: View {
 
     @ViewBuilder private func page(_ tab: Tab, top: AnyView? = nil) -> some View {
         switch tab {
+        case .whatsApp:
+            if let whatsApp { WhatsAppStatusView(desk: whatsApp, top: top) }
         case .routines:
             #if os(macOS)
                 RoutinesView(list: routines, agentName: contact.name, library: library, top: top, inPlace: $routinePage)

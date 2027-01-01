@@ -208,6 +208,7 @@ extension AppModel {
         appLists = [:]
         connectorLists = [:]
         allowLists = [:]
+        whatsApp = nil
         voice.clear()
         rosterHolds = RosterHolds()
         renamedAgents = [:]

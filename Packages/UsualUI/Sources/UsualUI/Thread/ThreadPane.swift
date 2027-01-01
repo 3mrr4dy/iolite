@@ -110,6 +110,7 @@ struct ThreadPane: View {
         @Environment(\.openDrawer) private var openDrawer
         @Environment(\.dismiss) private var dismiss
         @State private var renaming: SessionRow?
+        @State private var showsWhatsApp = false
         private var isSession: Bool { sessionTitle != nil }
     #endif
     #if os(macOS)
@@ -269,6 +270,10 @@ struct ThreadPane: View {
                         .environment(\.gatewayOnline, isOnline)
                     }
                 }
+                .sheet(isPresented: $showsWhatsApp) {
+                    if let whatsApp { WhatsAppStatusSheet(desk: whatsApp).environment(\.gatewayOnline, isOnline) }
+                }
+                .task(id: "\(contact.id) \(isOnline)") { await whatsApp?.check() }
             #endif
             .task(id: contact.id) { open() }
             // Gone (a room picked, the window closed) or covered (iPhone's pushed profile): a drop
@@ -664,6 +669,9 @@ struct ThreadPane: View {
                     PhoneSessionItems(row: row, model: screens, rename: { renaming = row }, leave: { dismiss() })
                 }
                 Section {
+                    if whatsApp?.isAvailable == true {
+                        Button("WhatsApp Status", systemImage: "message") { showsWhatsApp = true }
+                    }
                     if let browser, browser.isAvailable {
                         Button {
                             showsBrowser = true
@@ -691,6 +699,9 @@ struct ThreadPane: View {
                     ? Text("\(contact.name) is using its computer")
                     : isBrowsing ? Text("\(contact.name) is browsing") : Text(verbatim: ""))
         }
+
+        /// The WhatsApp Bot's status, in its own chat; `nil` in every other chat and in sessions.
+        private var whatsApp: WhatsAppDesk? { isSession ? nil : screens?.whatsAppDesk(for: contact) }
 
         private var isUsingComputer: Bool { screen?.hasScreen == true && thread?.state.isUsingComputer == true }
         private var isBrowsing: Bool { browser?.isAvailable == true && thread?.state.isUsingBrowser == true }
