@@ -1,0 +1,32 @@
+name: iolite first layout measurements
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: xcode-27
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Mobile/ios
+            Mobile/shared
+            Packages/HermesKit
+            Packages/UsualUI
+            scripts/phone-layout
+      - name: Prepare an isolated demo build
+        run: |
+          python3 scripts/phone-layout/prepare.py "$RUNNER_TEMP/measure"
+          echo "DEVELOPER_DIR=/Applications/Xcode_$(cat .xcode-version).app/Contents/Developer" >> "$GITHUB_ENV"
+      - name: Count first layout passes and measure process CPU
+        run: bash "$RUNNER_TEMP/measure/Mobile/ios/measure.sh" simulator
+      - name: Keep samples for slow opens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: opening-samples
+          if-no-files-found: ignore
+          retention-days: 3
+          path: ${{ runner.temp }}/measure/build/ios-simulator/*.txt
