@@ -150,6 +150,14 @@
   animation: ui-fade-out 120ms ease-out forwards;
 }
 
+/* WebKit can suspend the animation clock as soon as a window is covered.
+   Let Radix release focus and unmount closed layers without waiting for a frame. */
+:root:is([data-mac-occluded], [data-page-hidden])
+  :is(.ui-pop, .ui-dialog, .ui-backdrop, .ui-side-sheet, .ui-phone-sheet)[data-state='closed'] {
+  animation: none;
+  display: none;
+}
+
 /* On a phone a dialog is a sheet (sheets.css): the page dims and clears as it slides. */
 @media (max-width: 639.98px) {
   .ui-backdrop[data-state='open'] {

@@ -18,7 +18,13 @@ applyAppearance()
 const stopPreferences = watchChatPreferences()
 if (import.meta.hot) import.meta.hot.dispose(stopPreferences)
 if (desktop) installDesktop()
-else registerServiceWorker()
+else {
+  const visibility = () => document.documentElement.toggleAttribute('data-page-hidden', document.hidden)
+  visibility()
+  document.addEventListener('visibilitychange', visibility)
+  if (import.meta.hot) import.meta.hot.dispose(() => document.removeEventListener('visibilitychange', visibility))
+  registerServiceWorker()
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

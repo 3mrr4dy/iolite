@@ -257,8 +257,7 @@ import WebKit
         try await expect("q('[role=menuitem]')")
         try await Task.sleep(for: .milliseconds(260))
         try await js("q('[role=menuitem]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
-        try await expect("!q('[role=menu][data-state=open]')")
-        try await js("if(document.hidden) for (let a of document.getAnimations()) if(a.effect?.target?.closest('[role=menu][data-state=closed]') && Number.isFinite(a.effect.getComputedTiming().endTime)) a.finish()")
+        try await expect("!q('[role=menu]')")
         let view = NSApp.mainMenu!.item(withTitle: "View")!.submenu!
         let initial = w.pageZoom
         let originalWidth = try await w.evaluateJavaScript("innerWidth") as? Int ?? 0
@@ -282,14 +281,25 @@ import WebKit
         try await expect("q('[data-slot=tooltip-content]')?.textContent.includes('Reply')")
         try await js("action('Reply').dispatchEvent(new PointerEvent('pointerout',{bubbles:true,pointerType:'mouse'}))")
         try await expect("!q('[data-slot=tooltip-content]')")
+        // WebKit suspends CSS animations while the window is covered. Dismissing a
+        // reaction or a sheet must release the dialog without a foreground frame.
+        let hidden = CommandLine.arguments.contains("--check-close-hidden")
+        if hidden {
+            w.window?.orderOut(nil)
+            try await expect("document.hidden && document.documentElement.hasAttribute('data-mac-occluded')")
+        }
         try await js("action('React').click()")
         try await expect("q('[role=dialog][aria-label=Reactions] button')")
         try await js("q('[role=dialog][aria-label=Reactions] button').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
-        try await expect("!q('[aria-label=Reactions][data-state=open]')")
+        try await expect("!q('[role=dialog][aria-label=Reactions]')")
         try await js("document.body.dispatchEvent(new KeyboardEvent('keydown',{key:',',code:'Comma',ctrlKey:true,metaKey:true,bubbles:true,cancelable:true}))")
         try await expect("q('[role=tablist][aria-label=Settings]')")
         try await js("q('[role=tablist][aria-label=Settings]').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))")
         try await expect("!q('[role=dialog]')")
+        if hidden {
+            try await expect("document.hidden && editor().value.includes('الماك')")
+            return
+        }
         try await DraftIntakeChecks.verify(w)
         if CommandLine.arguments.contains("--check-header") {
             try await HeaderChecks.verify(w, sessions: false)

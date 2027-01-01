@@ -20,5 +20,6 @@ else
   "$app" --demo -DesktopQuickMessageHotKey NO -DesktopZoom 1
 fi
 if [ "${1:-}" = --login ]; then
+  "$app" --demo --check-close-hidden -DesktopQuickMessageHotKey NO -DesktopZoom 1
   "$app" --check-login -DesktopQuickMessageHotKey NO
 fi
