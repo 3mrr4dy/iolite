@@ -141,6 +141,8 @@ struct ConnectorAction: View {
     var body: some View {
         Group {
             switch list.connecting[connector.id] {
+            case .checking:
+                ProgressView().controlSize(.small).accessibilityLabel(Text("Checking \(connector.name)"))
             case .starting, .waiting:
                 Button("Stop") { Task { await list.cancelConnecting(connector) } }
                     .buttonStyle(.clickable(.bordered))
@@ -160,7 +162,7 @@ struct ConnectorAction: View {
             }
         }
         .onChange(of: connector.isConnected) { page.close() }
-        .onChange(of: list.connecting[connector.id] == nil) { page.close() }
+        .onChange(of: list.connecting[connector.id] == .waiting) { _, waits in if !waits { page.close() } }
     }
 
     private func connect(_ title: LocalizedStringKey) -> some View {
@@ -175,30 +177,44 @@ struct ConnectorAction: View {
 struct ConnectorStatus {
     let connector: ConnectorList.Connector
     let list: ConnectorList
+    /// Its sheet shows each sign-in beside its account.
+    var leavesOutSignIns = false
+
+    private var signIn: ConnectorList.Connecting? {
+        leavesOutSignIns ? nil : list.connecting[connector.id]
+    }
+
+    static func words(_ signIn: ConnectorList.Connecting) -> String {
+        switch signIn {
+        case .starting: String(localized: "Getting the sign-in page…")
+        case .waiting: String(localized: "Waiting for you to finish signing in…")
+        case .checking: String(localized: "Checking the account…")
+        case .failed(let reason): reason
+        }
+    }
 
     var isProblem: Bool {
-        switch list.connecting[connector.id] {
+        switch signIn {
         case .failed: true
-        case .starting, .waiting: false
+        case .starting, .waiting, .checking: false
         case nil: connector.needsSignIn || (connector.statusReason != nil && !connector.isConnected)
         }
     }
 
     var words: String? {
-        switch list.connecting[connector.id] {
-        case .starting: return String(localized: "Getting the sign-in page…")
-        case .waiting: return String(localized: "Waiting for you to finish signing in…")
-        case .failed(let reason): return reason
-        case nil: break
-        }
+        if let signIn { return Self.words(signIn) }
         let count = connector.accounts.count
+        let working = connector.accounts.count(where: \.isActive)
         guard connector.isYours else { return connector.statusReason ?? connector.summary }
         guard connector.needsSignIn else {
-            return count > 1
-                ? String(localized: "Connected · \(count) accounts") : String(localized: "Connected")
+            return working > 1
+                ? String(localized: "Connected · \(working) accounts") : String(localized: "Connected")
         }
         if count > 1, !connector.lapsedAccounts.isEmpty {
-            return String(localized: "\(connector.lapsedAccounts.count) of \(count) accounts need signing in again")
+            let lapsed = connector.lapsedAccounts.count
+            return lapsed == 1
+                ? String(localized: "1 of \(count) accounts needs signing in again")
+                : String(localized: "\(lapsed) of \(count) accounts need signing in again")
         }
         return connector.statusReason ?? String(localized: "Needs signing in again")
     }

@@ -23,7 +23,8 @@ public enum ConnectedApp: Identifiable, Equatable, Sendable {
     var words: String {
         switch self {
         case .account(let connector):
-            ([connector.name, connector.summary ?? ""] + connector.accounts.compactMap(\.title))
+            ([connector.name, connector.summary ?? ""]
+                + connector.accounts.flatMap { [$0.alias, $0.label].compactMap(\.self) })
                 .joined(separator: " ")
         case .server(let server): "\(server.name) \(server.location) \(server.plugin ?? "")"
         }
@@ -155,7 +156,12 @@ public final class BotConnections: Identifiable {
 
     public var attentionCount: Int { connected.count { needsAttention($0) } }
     public var serversOn: Int { apps.servers.count(where: \.enabled) }
-    public var accountsConnected: Int { connectors.connectors.count(where: \.isConnected) }
+    public var accountsConnected: Int {
+        // A connected app whose accounts Hermes doesn't list has at least the one.
+        connectors.connectors.reduce(0) { sum, app in
+            sum + (app.accounts.isEmpty ? (app.isConnected ? 1 : 0) : app.accounts.count(where: \.isActive))
+        }
+    }
 
     /// Names for catalog entries that are the same service as an account.
     public var connectorNames: [String: String] {

@@ -127,6 +127,13 @@ public final class MCPServerList {
         guard draft.isComplete, allowingUnencrypted || !draft.hasSecret || !isUnencrypted, let auth = auth()
         else { return false }
         clearMessages()
+        // As it is on the gateway now: it refuses a name that's taken, but not one whose token it
+        // would save over another's.
+        await refresh()
+        if let clash = nameProblem(draft.name) {
+            problem = clash
+            return false
+        }
         var body = draft.body
         body.profile = profile
         do {
@@ -136,7 +143,7 @@ public final class MCPServerList {
             return true
         } catch {
             problem = String(
-                localized: "Couldn't add “\(body.name)”: \(Self.describe(error, removing: [draft.token]))")
+                localized: "Couldn't add “\(body.name)”: \(Self.describe(error, removing: draft.secrets))")
             return false
         }
     }
@@ -210,6 +217,12 @@ public final class MCPServerList {
         _ entry: MCPCatalogEntry, values: [String: String], allowingUnencrypted: Bool = false
     ) async -> Bool {
         let env = values.filter { !$0.value.isEmpty }
+        // Its own name again is fine: that replaces its settings, and the form says so.
+        if !servers.contains(where: { $0.name == entry.name }), let clash = nameProblem(entry.name) {
+            clearMessages()
+            problem = clash
+            return false
+        }
         guard allowingUnencrypted || env.isEmpty || !isUnencrypted, let auth = auth() else { return false }
         clearMessages()
         struct Install: Encodable, Sendable {

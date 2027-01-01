@@ -2,7 +2,7 @@ import HermesKit
 import SwiftUI
 
 /// One app: where it runs, its switch, its tools from a connection test (each with a switch where
-/// Hermes takes them), sign-in when it uses the provider's page, and removing it.
+/// Hermes takes them), sign-in when it uses the provider's page, its other accounts, and removing it.
 struct AppDetailSheet: View {
     let list: MCPServerList
     let agentName: String
@@ -10,6 +10,9 @@ struct AppDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var isRemoving = false
+    @State private var isAdding = false
+    /// Another of its accounts, shown in its place.
+    @State private var shown: MCPServer.ID?
     private let opened: MCPServer
 
     init(list: MCPServerList, server: MCPServer, agentName: String) {
@@ -19,7 +22,7 @@ struct AppDetailSheet: View {
     }
 
     /// The server as the list has it now, so the switch and status stay current.
-    private var server: MCPServer { list.servers.first { $0.id == opened.id } ?? opened }
+    private var server: MCPServer { list.servers.first { $0.id == shown ?? opened.id } ?? opened }
 
     var body: some View {
         SheetForm(title: Text(server.name), action: SheetAction(title: "Done") { dismiss() }) {
@@ -33,6 +36,8 @@ struct AppDetailSheet: View {
                 if server.usesSignIn && !server.isFromPlugin {
                     Section("Sign-in") { signIn }
                 }
+                AppAccountsSection(
+                    list: list, server: server, agentName: agentName, open: { shown = $0 }, add: { isAdding = true })
                 Section {
                     tools
                     Button("Test Connection") { Task { await list.test(server) } }
@@ -57,7 +62,10 @@ struct AppDetailSheet: View {
         #if os(macOS)
             .sheetFrame(width: 440, height: 520)
         #endif
-        .task {
+        .sheet(isPresented: $isAdding) {
+            AppAddSheet(list: list, start: .another(server)) { shown = $0 }
+        }
+        .task(id: server.id) {
             // Show its tools straight away, unless it's off or already tested.
             async let switches: Void = list.checkToolSwitches()
             if server.enabled, list.checks[server.id] == nil { await list.test(server) }
@@ -70,7 +78,11 @@ struct AppDetailSheet: View {
                 Task { if await list.remove(server) { dismiss() } }
             }
         } message: {
-            Text("\(agentName) loses its tools. Its keys and sign-in stay on the gateway.")
+            Text(
+                """
+                \(agentName) loses its tools. Its keys and sign-in stay on the gateway, and adding an app \
+                called “\(server.name)” again uses them.
+                """)
         }
     }
 

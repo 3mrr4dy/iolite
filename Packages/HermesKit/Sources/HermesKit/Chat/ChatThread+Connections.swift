@@ -226,6 +226,30 @@ extension ConnectionRequest {
 /// Plain words for what the connector methods refuse with.
 @MainActor
 enum ConnectorErrors {
+    /// What a call about one account was refused with; the rest as for any connector.
+    static func describeAccount(_ error: any Error) -> String {
+        guard let refusal = error as? CanonicalRefusal else { return describe(error) }
+        return account(refusal.reason) ?? describe(refusal.gatewayError)
+    }
+
+    static func account(_ reason: String) -> String? {
+        switch reason {
+        case "ALIAS_TAKEN": String(localized: "Another account already has that name. Choose a different one.")
+        case "CONNECTION_NOT_FOUND":
+            String(localized: "Hermes no longer has that account. Refresh the accounts.")
+        case "LINK_STILL_VALID":
+            String(
+                localized:
+                    "A sign-in page for this account is still open. Finish there, or wait a few minutes and try again.")
+        case "ORG_REQUIRED":
+            String(localized: "Choose an organization in your Nous Portal first, then try again.")
+        case "INVALID_PARAMS":
+            String(
+                localized: "This version of Hermes can’t do that for a single account. Nothing was changed.")
+        default: nil
+        }
+    }
+
     static func describe(_ error: any Error) -> String {
         guard case GatewayError.rpc(let code, _) = error else { return AppModel.describe(error) }
         switch code {

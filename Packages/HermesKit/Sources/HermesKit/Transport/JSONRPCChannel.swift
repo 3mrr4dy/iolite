@@ -74,6 +74,8 @@ public actor JSONRPCChannel {
     /// Canonical calls still waiting, with the session they're about: their replies carry fences
     /// that frames right behind them may need.
     private var callContexts: [Int: (method: String, sessionID: String?, profile: String?)] = [:]
+    /// Calls whose refusal keeps the gateway's reason on either protocol (`callKeepingReason`).
+    private var reasonedCalls: Set<Int> = []
     /// Calls that carried a secret. Kept after they finish: a late reply may still quote it.
     private var sensitiveCalls: Set<Int> = []
     private var pending: [Int: CheckedContinuation<JSONValue, any Error>] = [:]
@@ -137,14 +139,26 @@ public actor JSONRPCChannel {
         return try await send(method, params: params, timeout: timeout, sensitive: sensitive)
     }
 
+    /// For a method whose refusals differ only in the gateway's reason: one with a reason throws
+    /// `CanonicalRefusal`, whichever protocol it speaks. Not for methods about a session.
+    func callKeepingReason(_ method: String, params: JSONValue, timeout: Duration = .seconds(30)) async throws
+        -> JSONValue
+    {
+        try await send(
+            method, params: dialect == .canonical ? canonical.routed(method, params) : params, timeout: timeout,
+            keepsReason: true)
+    }
+
     /// Sends `method` as it is, with no translation.
     func send(
-        _ method: String, params: JSONValue = [:], timeout: Duration = .seconds(30), sensitive: Bool = false
+        _ method: String, params: JSONValue = [:], timeout: Duration = .seconds(30), sensitive: Bool = false,
+        keepsReason: Bool = false
     ) async throws -> JSONValue {
         if let closedError { throw closedError }
         let id = nextID
         nextID += 1
         if sensitive { sensitiveCalls.insert(id) }
+        if keepsReason { reasonedCalls.insert(id) }
         if dialect == .canonical {
             callContexts[id] = (method, params["session_id"]?.stringValue, params["profile"]?.stringValue)
         }
@@ -314,9 +328,9 @@ public actor JSONRPCChannel {
             if let error = frame["error"] {
                 let code = error["code"]?.intValue ?? 0
                 let message = error["message"]?.stringValue ?? String(localized: "The gateway refused the request.")
-                if let context, let reason = error["data"]?["reason"]?.stringValue {
+                if let reason = error["data"]?["reason"]?.stringValue, context != nil || reasonedCalls.contains(id) {
                     // A refusal over a stale fence carries the fresh ones.
-                    if let session = context.sessionID, let data = error["data"] {
+                    if let session = context?.sessionID, let data = error["data"] {
                         canonical.absorbFences(data, session: session)
                     }
                     let refusal = CanonicalRefusal(
@@ -369,6 +383,7 @@ public actor JSONRPCChannel {
     /// `bytes`: the answer's frame, for the call's line.
     private func resolve(id: Int, with result: Result<JSONValue, any Error>, bytes: Int? = nil) {
         callContexts[id] = nil  // A call that timed out gets no reply to take it.
+        reasonedCalls.remove(id)
         timeouts.removeValue(forKey: id)?.cancel()
         guard let continuation = pending.removeValue(forKey: id) else { return }
         if let timing = timings.removeValue(forKey: id) {

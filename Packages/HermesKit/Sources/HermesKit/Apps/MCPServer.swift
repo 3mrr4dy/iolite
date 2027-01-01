@@ -257,6 +257,8 @@ public struct MCPServerDraft: Sendable, Equatable {
     public var arguments = ""
     public var auth = Auth.none
     public var token = ""
+    /// Values a program needs, such as its keys, by name.
+    public var env: [String: String] = [:]
 
     public init() {}
 
@@ -268,12 +270,20 @@ public struct MCPServerDraft: Sendable, Equatable {
             else { return false }
             return auth != .token || !trimmed(token).isEmpty
         case .program:
-            return !trimmed(command).isEmpty
+            return !trimmed(command).isEmpty && env.values.allSatisfy { !$0.isEmpty }
         }
     }
 
-    /// It carries a token, which mustn't cross the network unencrypted without your say-so.
-    public var hasSecret: Bool { kind == .web && auth == .token && !trimmed(token).isEmpty }
+    /// It carries a token or key, which mustn't cross the network unencrypted without your say-so.
+    public var hasSecret: Bool { !secrets.isEmpty }
+
+    /// The token or keys an add sends, to keep out of any error it shows.
+    var secrets: [String] {
+        switch kind {
+        case .web: auth == .token ? [trimmed(token)].filter { !$0.isEmpty } : []
+        case .program: env.values.filter { !$0.isEmpty }
+        }
+    }
 
     /// What the gateway's add route takes. The token only ever goes there.
     var body: Body {
@@ -286,7 +296,7 @@ public struct MCPServerDraft: Sendable, Equatable {
         case .program:
             Body(
                 name: trimmed(name), url: nil, command: trimmed(command), args: Self.split(arguments), auth: "none",
-                bearerToken: nil)
+                bearerToken: nil, env: env.isEmpty ? nil : env)
         }
     }
 
@@ -297,6 +307,7 @@ public struct MCPServerDraft: Sendable, Equatable {
         let args: [String]
         let auth: String
         let bearerToken: String?
+        var env: [String: String]?
         var profile: String?
     }
 

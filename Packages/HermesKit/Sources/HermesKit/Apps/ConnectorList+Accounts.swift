@@ -9,8 +9,17 @@ public struct ConnectorAccount: Identifiable, Equatable, Sendable {
     /// The name you gave it.
     public internal(set) var alias: String?
     public let status: String
+    /// Its sign-in works.
     public let isActive: Bool
+    /// The one Hermes uses when a Bot names none: the newest that works.
+    public internal(set) var isNewest = false
+    /// The vendor's words when it stopped working.
+    public internal(set) var statusReason: String?
 
+    /// Its first sign-in was never finished.
+    public var isUnfinished: Bool { status == "pending" }
+    /// It worked once and needs signing in again.
+    public var hasLapsed: Bool { !isActive && !isUnfinished }
     public var title: String? { alias ?? label }
 
     /// Each app's accounts, by its slug. Retired ones are left out.
@@ -33,15 +42,19 @@ public struct ConnectorAccount: Identifiable, Equatable, Sendable {
             accounts[slug, default: []].append(
                 ConnectorAccount(
                     id: id, label: words("label"), alias: words("alias"), status: status,
-                    isActive: status == "active" && active != false))
+                    // Hermes's `active` marks only the newest working account, so `status` says
+                    // which ones work.
+                    isActive: status == "active", isNewest: status == "active" && active == true,
+                    statusReason: status == "active" ? nil : row["status_reason"]?.stringValue?.nonBlank))
         }
         return accounts
     }
 
     #if DEBUG
-        static func demo(_ slug: String) -> ConnectorAccount {
+        static func demo(_ id: String, alias: String? = nil) -> ConnectorAccount {
             ConnectorAccount(
-                id: "demo-\(slug)", label: "you@example.com", alias: nil, status: "active", isActive: true)
+                id: "demo-\(id)", label: "\(alias ?? "you")@example.com", alias: alias, status: "active",
+                isActive: true, isNewest: true)
         }
     #endif
 }
@@ -112,6 +125,13 @@ extension ConnectorList {
     @discardableResult
     public func rename(_ account: ConnectorAccount, of connector: Connector, to name: String) async -> Bool {
         guard let alias = name.nonBlank else { return false }
+        let others = connectors.first { $0.id == connector.id }?.accounts.filter { $0.id != account.id } ?? []
+        if let refused = AccountAlias.problem(alias, others: others) {
+            clearMessages()
+            messageID = connector.id
+            problem = refused
+            return false
+        }
         return await change(
             account, of: connector, method: "connectors.accounts.rename", adding: ["alias": .string(alias)],
             isConfirmed: { $0["connection_id"]?.stringValue == account.id && $0["alias"]?.stringValue == alias },
@@ -151,6 +171,8 @@ extension ConnectorList {
             isConfirmed: { $0["status"]?.stringValue == "removed" || $0["ok"]?.boolValue == true }, notice: notice
         ) { accounts in
             accounts.removeAll { $0.id == account.id }
+            // Its sign-in went with it.
+            signIns.removeAll { $0.app == connector.id && $0.target == .again(account.id) }
         }
     }
 
@@ -175,7 +197,8 @@ extension ConnectorList {
             do {
                 let params = extra.merging(
                     ["profile": .string(profile), "connection_id": .string(account.id)]) { _, own in own }
-                let answer = try await channel.call(method, params: .object(params), timeout: .seconds(45))
+                let answer = try await channel.callKeepingReason(
+                    method, params: .object(params), timeout: .seconds(45))
                 let slug = answer["connector"]?.stringValue?.lowercased()
                 let id = answer["connection_id"]?.stringValue
                 guard self.channel() === channel, answer["ok"]?.boolValue != false,
@@ -201,6 +224,10 @@ extension ConnectorList {
 
     /// Only a refusal is certain: after anything else the change may have gone through.
     private static func describeChange(_ error: any Error) -> String {
+        if let refusal = error as? CanonicalRefusal {
+            if let words = ConnectorErrors.account(refusal.reason) { return words }
+            return describeChange(refusal.gatewayError)
+        }
         if case GatewayError.rpc(let code, _) = error, [4002, 4030, 4031, 4032].contains(code) {
             return ConnectorErrors.describe(error)
         }

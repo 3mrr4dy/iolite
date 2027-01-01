@@ -52,6 +52,10 @@ public struct ConnectionRequest: Identifiable, Equatable, Sendable {
         public internal(set) var connectURL: URL?
         /// An MCP install that still needs credentials typed in.
         public internal(set) var needsCredentials = false
+        /// The account it's for, when the app has several. The first has none.
+        public let alias: String?
+        /// The account the sign-in made or renewed.
+        let connectionID: String?
         /// The name to show.
         public let title: String
 
@@ -67,7 +71,11 @@ public struct ConnectionRequest: Identifiable, Equatable, Sendable {
                 ["https", "http"].contains(url.scheme?.lowercased() ?? "") ? url : nil
             }
             if case .array(let fields) = value["required_env"] { needsCredentials = !fields.isEmpty }
-            title = value["display"]?.stringValue?.nonBlank ?? Self.title(for: name)
+            let alias = value["alias"]?.stringValue?.nonBlank
+            self.alias = alias
+            connectionID = value["connection_id"]?.stringValue?.nonBlank
+            let app = value["display"]?.stringValue?.nonBlank ?? Self.title(for: name)
+            title = alias.map { "\(app) (\($0))" } ?? app
         }
 
         init(name: String, kind: Kind, action: String, state: State, connectURL: URL? = nil, detail: String? = nil) {
@@ -77,6 +85,8 @@ public struct ConnectionRequest: Identifiable, Equatable, Sendable {
             self.state = state
             self.connectURL = connectURL
             self.detail = detail
+            alias = nil
+            connectionID = nil
             title = Self.title(for: name)
         }
 

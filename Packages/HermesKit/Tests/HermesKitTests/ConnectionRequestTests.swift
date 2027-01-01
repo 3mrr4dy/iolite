@@ -48,6 +48,15 @@ struct ConnectionRequestTests {
         #expect(!request.isSettled)
     }
 
+    @Test func anAccountWithANameShowsIt() throws {
+        let request = try #require(
+            ConnectionRequest(
+                payload(targets: [target("gmail"), target("gmail", extra: ["alias": "work", "connection_id": "c2"])]),
+                sessionID: "live-1"))
+        #expect(request.targets.map(\.title) == ["Gmail", "Gmail (work)"])
+        #expect(request.targets.map(\.connectionID) == [nil, "c2"])
+    }
+
     @Test func offersWhatEachAppNeeds() throws {
         let request = try #require(
             ConnectionRequest(

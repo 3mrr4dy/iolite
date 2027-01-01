@@ -34,7 +34,15 @@
 
         static let connectors = [
             ConnectorList.Connector(
-                slug: "github", name: "GitHub", summary: "Issues, pull requests and code", isConnected: true),
+                slug: "github", name: "GitHub", summary: "Issues, pull requests and code", isConnected: true,
+                accounts: [
+                    ConnectorAccount(
+                        id: "demo-github", label: "you@example.com", alias: "personal", status: "active",
+                        isActive: true),
+                    ConnectorAccount(
+                        id: "demo-github-work", label: "work@example.com", alias: "work", status: "active",
+                        isActive: true, isNewest: true),
+                ]),
             ConnectorList.Connector(
                 slug: "google_drive", name: "Google Drive", summary: "Docs, sheets and files", isConnected: false),
             ConnectorList.Connector(slug: "gmail", name: "Gmail", summary: "Read and send email", isConnected: false),
@@ -117,10 +125,15 @@
                 if state.servers[name] != nil { return (409, ["detail": .string("Server '\(name)' already exists")]) }
                 state.servers[name] = Self.server(
                     name, url: body["url"]?.stringValue, command: body["command"]?.stringValue,
-                    args: body["args"] ?? [],
+                    args: body["args"] ?? [], env: Self.masked(body["env"]),
                     auth: body["auth"]?.stringValue == "none" ? nil : body["auth"]?.stringValue)
                 return (200, ["ok": true])
             }
+        }
+
+        private static func masked(_ env: JSONValue?) -> [String: String] {
+            guard case .object(let values) = env else { return [:] }
+            return values.mapValues { _ in "***" }
         }
 
         private func install(_ body: JSONValue) -> (Int, JSONValue) {

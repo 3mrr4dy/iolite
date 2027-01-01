@@ -11,11 +11,14 @@ struct AppAddSheet: View {
     enum Start: Identifiable {
         case entry(MCPCatalogEntry)
         case custom
+        /// Another account of a server you have.
+        case another(MCPServer)
 
         var id: String {
             switch self {
             case .entry(let entry): "entry:\(entry.id)"
             case .custom: "custom"
+            case .another(let server): "another:\(server.id)"
             }
         }
     }
@@ -23,7 +26,9 @@ struct AppAddSheet: View {
     let list: MCPServerList
     /// Connected accounts' names by slug, which name catalog entries better than their IDs.
     let connectorNames: [String: String]
-    /// Called with a new app's name when it wants signing in next.
+    /// The server this adds another account of.
+    private let original: MCPServer?
+    /// Called with a new app's name when it wants signing in next, or is another account.
     let wantsSignIn: (MCPServer.ID) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -42,11 +47,17 @@ struct AppAddSheet: View {
         self.list = list
         self.connectorNames = connectorNames
         self.wantsSignIn = wantsSignIn
+        if case .another(let server) = start {
+            original = server
+            _draft = State(initialValue: MCPServerDraft(anotherAccountOf: server) ?? MCPServerDraft())
+        } else {
+            original = nil
+        }
         switch start {
         case .entry(let picked):
             _source = State(initialValue: .catalog)
             _entry = State(initialValue: picked)
-        case .custom:
+        case .custom, .another:
             _source = State(initialValue: .custom)
             _entry = State(initialValue: nil)
         case nil:
@@ -57,7 +68,7 @@ struct AppAddSheet: View {
 
     var body: some View {
         SheetForm(
-            title: Text("New App"),
+            title: Text(original == nil ? "New App" : "Another Account"),
             back: shown == .catalog && entry != nil
                 ? SheetBack(label: Text("Back to the catalog")) { pick(nil) } : nil,
             cancel: close,
@@ -67,7 +78,7 @@ struct AppAddSheet: View {
         ) {
             Form {
                 // Shown once Hermes says it has a catalog, so 1.0 never flashes a tab it lacks.
-                if list.catalogPhase != .loading && !list.catalogRemoved {
+                if original == nil, list.catalogPhase != .loading, !list.catalogRemoved {
                     Section {
                         SegmentedPicker("Add from", selection: $source, options: [.catalog, .custom]) {
                             $0 == .catalog ? Text("Catalog") : Text("Custom")
@@ -190,16 +201,31 @@ struct AppAddSheet: View {
 
     @ViewBuilder private var custom: some View {
         Section {
-            VaultTextField(title: "Name, like docs", text: $draft.name, isLiteral: true).formRowField()
-            FormRowLabel("Kind") {
-                SegmentedPicker("Kind", selection: $draft.kind, options: [.web, .program]) {
-                    $0 == .web ? Text("Web address") : Text("Program")
+            if let original {
+                VaultTextField(title: "Name, like \(original.name)-work", text: $draft.name, isLiteral: true)
+                    .formRowField()
+            } else {
+                VaultTextField(title: "Name, like docs", text: $draft.name, isLiteral: true).formRowField()
+            }
+            if let nameProblem { note(nameProblem, color: Theme.danger) }
+            if original == nil {
+                FormRowLabel("Kind") {
+                    SegmentedPicker("Kind", selection: $draft.kind, options: [.web, .program]) {
+                        $0 == .web ? Text("Web address") : Text("Program")
+                    }
                 }
             }
             switch draft.kind {
             case .web:
                 VaultTextField(title: "Address, like https://example.com/mcp", text: $draft.url, isLiteral: true)
                     .formRowField()
+                if original?.addressHoldsKey == true, draft.url == original?.url {
+                    note(
+                        String(
+                            localized:
+                                "This address may hold the first account’s key. Put the new account’s in its place."),
+                        color: Theme.danger)
+                }
             case .program:
                 VaultTextField(title: "Command, like npx", text: $draft.command, isLiteral: true)
                     .formRowField()
@@ -207,8 +233,31 @@ struct AppAddSheet: View {
                     .formRowField()
             }
         } footer: {
-            if draft.kind == .program {
-                Text("It runs on the gateway with Hermes's permissions. Add only one you trust.")
+            VStack(alignment: .leading, spacing: 6) {
+                if let original {
+                    Text("Its name tells it apart from \(original.name), for you and for the Bot.")
+                    if original.toolFilter != nil {
+                        Text("All its tools start switched on, unlike those of \(original.name).")
+                    }
+                }
+                if draft.kind == .program {
+                    Text("It runs on the gateway with Hermes's permissions. Add only one you trust.")
+                }
+            }
+        }
+        if draft.kind == .program, !draft.env.isEmpty {
+            Section {
+                ForEach(draft.env.keys.sorted(), id: \.self) { name in
+                    VaultSecureField(
+                        title: LocalizedStringKey(name),
+                        text: Binding(get: { draft.env[name] ?? "" }, set: { draft.env[name] = $0 })
+                    )
+                    .formRowField()
+                }
+            } header: {
+                Text("Keys")
+            } footer: {
+                Text("Type the new account’s own. They’re saved on the gateway, not this device.")
             }
         }
         if draft.kind == .web {
@@ -235,7 +284,17 @@ struct AppAddSheet: View {
         }
     }
 
+    private func note(_ words: String, color: Color) -> some View {
+        Text(words)
+            .scaledFont(size: 12.5)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     // MARK: - Adding
+
+    /// Once it's added the list has the name, while the sheet is still closing.
+    private var nameProblem: String? { isAdding ? nil : list.nameProblem(draft.name) }
 
     /// A token or key would go out with this add.
     private var sendsSecret: Bool {
@@ -249,7 +308,7 @@ struct AppAddSheet: View {
         guard !isAdding, !list.isUnencrypted || !sendsSecret || allowsUnencrypted else { return false }
         switch shown {
         case .custom:
-            return draft.isComplete
+            return draft.isComplete && nameProblem == nil
         case .catalog:
             guard let entry else { return false }
             return entry.requiredEnv.allSatisfy { !$0.required || !(values[$0.name] ?? "").isEmpty }
@@ -271,8 +330,8 @@ struct AppAddSheet: View {
             switch shown {
             case .custom:
                 added = await list.add(draft, allowingUnencrypted: allowsUnencrypted)
-                if draft.kind == .web, draft.auth == .signIn {
-                    signInNext = draft.name.trimmingCharacters(in: .whitespaces)
+                if original != nil || (draft.kind == .web && draft.auth == .signIn) {
+                    signInNext = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
             case .catalog:
                 guard let entry else {

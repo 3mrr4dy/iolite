@@ -169,7 +169,7 @@ struct ConnectorListTests {
         #expect(gmail.category == "mail")
         #expect(gmail.accounts.map(\.title) == ["me@example.com", nil])
         #expect(gmail.lapsedAccounts.map(\.id) == ["acc-2"])
-        // Signing in again with two accounts would add a third.
+        // With two accounts, which one to sign in to is chosen in the app's sheet.
         #expect(gmail.needsSignIn && !gmail.canReconnect)
         // Known only from its account.
         let linear = try #require(list.connectors.first { $0.slug == "linear" })
@@ -206,12 +206,12 @@ struct ConnectorListTests {
         let (list, gateway) = try await loadedWithTwo()
         let gmail = try #require(list.connectors.first { $0.slug == "gmail" })
         #expect(await list.rename(gmail.accounts[0], of: gmail, to: "  ") == false)
-        let renaming = Task { await list.rename(gmail.accounts[0], of: gmail, to: "Work") }
+        let renaming = Task { await list.rename(gmail.accounts[0], of: gmail, to: "work") }
         let params = try await gateway.answer(
-            3, method: "connectors.accounts.rename", result: ["connection_id": "acc-1", "alias": "Work"])
-        #expect(params == ["profile": "scout", "connection_id": "acc-1", "alias": "Work"])
+            3, method: "connectors.accounts.rename", result: ["connection_id": "acc-1", "alias": "work"])
+        #expect(params == ["profile": "scout", "connection_id": "acc-1", "alias": "work"])
         #expect(await renaming.value)
-        #expect(list.connectors.first { $0.slug == "gmail" }?.accounts.first?.title == "Work")
+        #expect(list.connectors.first { $0.slug == "gmail" }?.accounts.first?.title == "work")
     }
 
     @Test func stoppingBeforeHermesAnswersSkipsItThereToo() async throws {
