@@ -8,6 +8,7 @@
  * A browser that refuses storage (some private windows) just starts empty each time.
  */
 import { type IDBPDatabase, openDB } from 'idb'
+import { local } from '@/lib/storage'
 import type { CachedRoom, CachedThread } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import type { StoredPicture } from '@/model/roster/botPictures'
@@ -74,7 +75,7 @@ export class OfflineCache {
   keepOnly(gatewayIds: string[]): Promise<void> {
     const kept = new Set(gatewayIds)
     return this.queue(async (database) => {
-      for (const key of await database.getAllKeys(store)) if (!kept.has(String(key))) await database.delete(store, key)
+      for (const key of await database.getAllKeys(store)) if (!kept.has(String(key)) && !local.isStale()) await database.delete(store, key)
     })
   }
 
@@ -86,7 +87,8 @@ export class OfflineCache {
   private queue(write: (database: IDBPDatabase) => Promise<void>): Promise<void> {
     const run = this.writes.then(async () => {
       const database = await this.open()
-      if (!database) return
+      // Somebody else's by now, in another tab. Looked at right before the write, which their wipe then follows.
+      if (!database || local.isStale()) return
       try {
         await write(database)
       } catch (error) {

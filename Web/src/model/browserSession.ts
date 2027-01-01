@@ -12,7 +12,7 @@
 import { ApiFailure } from '@/api'
 import { desktop } from '@/desktop'
 import { phoneOrigin, publicOrigin, tailnetOrigin } from '@/lib/phoneOrigin'
-import { local } from '@/lib/storage'
+import { local, ownerKey } from '@/lib/storage'
 import { pausesKey } from '@/model/bots/pauses'
 import { GatewayStore } from '@/model/gateway/store'
 import { pushRegistrations } from '@/model/notifications/platform'
@@ -20,15 +20,19 @@ import { browserShelf, stateCache } from '@/model/notifications/shelf'
 import { type OfflineCache, offlineCache } from '@/model/offline/OfflineCache'
 import { shareCache } from '@/model/share/shared'
 
-/** Whether the session ended: yes, no, or the server couldn't say. */
-export type SessionNews = 'ended' | 'kept' | 'unsure'
+/** Whether the session ended: yes, no, or the server couldn't say. `changed`: somebody else is signed in here now. */
+export type SessionNews = 'ended' | 'kept' | 'unsure' | 'changed'
+
+/** Who's signed in, next to who this page is for. `out`: the session ran out, and nobody signed out. */
+export type SessionCheck = 'same' | 'out' | 'changed' | 'unknown'
 
 /** Why a sign-out didn't finish, in words. */
 export class SignOutFailure extends Error {
   constructor(
     message: string,
     /** The session may have ended, so nothing of it may show until the server says. */
-    readonly unsure: boolean
+    readonly unsure: boolean,
+    readonly changed = false
   ) {
     super(message)
   }
@@ -39,12 +43,16 @@ export interface BrowserSession {
   end(): Promise<void>
   /** Has this browser's other tabs do the same: leave, show nothing, or go back to the app. */
   tellOtherTabs(news: SessionNews): void
-  /** What another tab found. Returns how to stop listening. */
+  /** Asks the server who's signed in here now. */
+  check(): Promise<SessionCheck>
+  /** What another tab found, or that what's kept here isn't this page's any more. Returns how to stop listening. */
   onNews(heard: (news: SessionNews) => void): () => void
   /** Deletes what this browser kept, for these gateways and any it remembers. */
   forget(gatewayIds: Iterable<string>, cache: OfflineCache): Promise<void>
   /** Leaves for the sign-in page, for good. */
   leave(): void
+  /** Opens the app anew, for whoever is signed in: where you were, or its first page for somebody else. */
+  reopen(where: 'here' | 'start'): void
 }
 
 /** Set from asking to sign out until what this browser kept is gone (`SigningOut`), so a page closed in between still finishes (`finishSignOut`). */
@@ -97,11 +105,11 @@ export const knownGatewaysKey = 'knownGateways'
 const ask = (path: string, init: RequestInit = {}) =>
   fetch(path, { credentials: 'same-origin', cache: 'no-store', redirect: 'manual', ...init, signal: AbortSignal.timeout(15_000) }).catch(() => null)
 
-/** Who this browser is signed in as. `unknown` when the server can't be asked. */
-async function signedIn(): Promise<{ kind: 'in'; who: string | null } | { kind: 'out' } | { kind: 'unknown' }> {
+/** Who this browser is signed in as. `unknown` when the server can't be asked, `absent` when it has no such sign-in. */
+async function signedIn(): Promise<{ kind: 'in'; who: string | null } | { kind: 'out' } | { kind: 'unknown'; absent?: boolean }> {
   const answer = await ask('/api/auth/me')
   if (answer?.status === 401) return { kind: 'out' }
-  if (answer?.status !== 200) return { kind: 'unknown' }
+  if (answer?.status !== 200) return { kind: 'unknown', absent: answer?.status === 404 }
   const user = (await answer.json().catch(() => null)) as Record<string, unknown> | null
   // Another server's page, or a proxy's, isn't an answer.
   if (!user || typeof user !== 'object') return { kind: 'unknown' }
@@ -111,12 +119,17 @@ async function signedIn(): Promise<{ kind: 'in'; who: string | null } | { kind: 
 
 const unsureWords = 'Couldn’t confirm that you’re signed out here. Check your connection and try again.'
 
+const somebodyElse = () => new SignOutFailure('Somebody else is signed in here now.', false, true)
+
 async function end() {
+  if (local.isStale()) throw somebodyElse()
   const trying = local.get(signingOutKey) !== null
   const before = await signedIn()
   if (before.kind === 'unknown') {
     throw trying ? new SignOutFailure(unsureWords, true) : new SignOutFailure('Couldn’t reach the server to sign out. You’re still signed in here. Try again.', false)
   }
+  // It would sign them out, not you.
+  if (before.kind === 'in' && owner && before.who !== owner.who) throw somebodyElse()
   // Before the request: it can end the session and the answer still be lost.
   if (before.kind === 'in' || !trying) local.setJSON(signingOutKey, { who: before.kind === 'in' ? before.who : null, ended: false } satisfies SigningOut)
   const answer = await ask('/auth/logout', { method: 'POST' })
@@ -132,10 +145,156 @@ async function end() {
 }
 
 /**
+ * Whose things this browser keeps: one person's at a time. Sessions run out, and the next one to sign
+ * in at the same address can be somebody else, whose gateways are the same shared ones. `epoch` is
+ * new each time what's kept starts over, so a tab from before can tell (`local.isStale`).
+ */
+interface Owner {
+  /** `provider` and `user_id`, or `null` when the server doesn't say. */
+  who: string | null
+  epoch: string
+}
+
+/** Who this page is for, once known. */
+let owner: Owner | null = null
+/** When the page's opening asked who's signed in, until the first socket makes use of it. */
+let askedAt = 0
+const freshMs = 10_000
+/** The session ran out: what's kept stays for the same person, and isn't shown before they sign in. */
+export const expiredKey = 'sessionExpired'
+
+const ownerIn = (raw: string | null): Owner | null => {
+  try {
+    return raw === null ? null : (JSON.parse(raw) as Owner)
+  } catch {
+    return { who: null, epoch: '' }
+  }
+}
+
+function belong(raw: string) {
+  owner = ownerIn(raw)
+  local.bind(raw)
+}
+
+/** One tab at a time, where the browser can: two opened together would each delete what the other starts. */
+async function oneTab<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  if (!locks) return run()
+  let started = false
+  try {
+    return (await locks.request('usualbot-owner', { signal: AbortSignal.timeout(forgetLimitMs + 2_000) }, () => {
+      started = true
+      return run()
+    })) as T
+  } catch (error) {
+    if (started) throw error
+    return run()
+  }
+}
+
+/** Deletes what's kept before this page shows anything, or shows nothing. */
+async function startOver() {
+  const done = await forgetBrowserData([])
+  owner = null
+  local.bind(null)
+  if (!done) throw new ApiFailure(500, 'storage', 'Couldn’t delete what was kept here for the last sign-in. Close iolite’s other tabs, then try again.')
+}
+
+/** Makes this page `who`'s, once what somebody else left is gone. What nobody is named for is from before this was kept, and stays. */
+async function own(who: string | null) {
+  let raw = local.get(ownerKey)
+  const before = ownerIn(raw)
+  if (before && (before.who !== who || !before.epoch)) {
+    // A page closed in the middle goes on with it next time.
+    local.setJSON(signingOutKey, { who: null, ended: true } satisfies SigningOut)
+    await startOver()
+    raw = null
+  }
+  if (raw === null) local.set(ownerKey, (raw = JSON.stringify({ who, epoch: crypto.randomUUID() } satisfies Owner)))
+  local.set(expiredKey, null)
+  // A browser that refuses storage keeps nothing to guard.
+  if (local.get(ownerKey) === raw) belong(raw)
+}
+
+async function settleOwner(tries = 3): Promise<'same' | 'out' | 'unknown' | 'absent'> {
+  const before = local.get(ownerKey)
+  const now = await signedIn()
+  const moved = () => tries > 1 && local.get(ownerKey) !== before
+  if (moved()) return settleOwner(tries - 1)
+  if (now.kind === 'out') {
+    local.set(expiredKey, '1')
+    return 'out'
+  }
+  if (now.kind === 'unknown') {
+    if (before !== null) belong(before)
+    return now.absent && before === null ? 'absent' : 'unknown'
+  }
+  const settled = await oneTab(async () => {
+    if (moved()) return false
+    await own(now.who)
+    return true
+  })
+  if (!settled) return settleOwner(tries - 1)
+  askedAt = Date.now()
+  return 'same'
+}
+
+/**
+ * What the server says to a page opening (`read`), once what's kept here belongs to whoever is signed
+ * in. A server that can't be reached shows the offline copy to the last one signed in, unless their
+ * session was known to have run out; nothing is sent before they're asked for (`check`).
+ */
+export async function readSignedIn<T>(read: () => Promise<T>): Promise<T> {
+  if (!atSignInAddress()) return read()
+  // Together, so opening takes no longer.
+  const reading = read().then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error })
+  )
+  const who = await settleOwner()
+  const answer = await reading
+  const signIn = new ApiFailure(401, 'sign_in', 'Sign in to iolite to continue.')
+  if (who === 'out') throw signIn
+  if (who === 'unknown' && local.get(expiredKey) !== null) throw new ApiFailure(503, 'signed_out', 'Your sign-in here ended. Connect to the iolite server to sign in again.')
+  if ('error' in answer) {
+    // Only the question above renews a session that was about to run out (the proxy's own check can't).
+    if (who === 'same' && answer.error instanceof ApiFailure && answer.error.status === 401) return read()
+    throw answer.error
+  }
+  if (who === 'unknown') throw new ApiFailure(0, 'offline', 'Can’t check who’s signed in. Check your connection.')
+  return answer.value
+}
+
+async function check(): Promise<SessionCheck> {
+  if (local.isStale()) return 'changed'
+  const fresh = owner !== null && Date.now() - askedAt < freshMs
+  askedAt = 0
+  if (fresh) return 'same'
+  const now = await signedIn()
+  if (local.isStale()) return 'changed'
+  if (now.kind === 'unknown') return now.absent && owner === null ? 'same' : 'unknown'
+  if (now.kind === 'out') {
+    local.set(expiredKey, '1')
+    return 'out'
+  }
+  if (owner && owner.who !== now.who) return 'changed'
+  // Opened offline, before this browser kept whose it was.
+  if (!owner) await oneTab(async () => (local.get(ownerKey) === null ? own(now.who) : undefined))
+  if (!owner) return local.get(ownerKey) === null ? 'same' : 'changed'
+  local.set(expiredKey, null)
+  return 'same'
+}
+
+/**
  * Deletes everything private this browser kept. Only the theme stays, and the routines paused from
  * here that no gateway has a copy of: without that list nothing would know to turn them back on.
+ * Other tabs can't write from the start. Returns whether everything went.
  */
-export async function forgetBrowserData(gatewayIds: Iterable<string>, cache: OfflineCache = offlineCache) {
+export async function forgetBrowserData(gatewayIds: Iterable<string>, cache: OfflineCache = offlineCache): Promise<boolean> {
+  if (local.isStale()) return false
+  const gone = JSON.stringify({ gone: crypto.randomUUID() })
+  local.set(ownerKey, gone)
+  if (local.get(ownerKey) === gone) local.bind(gone)
   const known = local.getJSON<unknown>(knownGatewaysKey, [])
   const ids = [...new Set([...gatewayIds, ...(Array.isArray(known) ? known.filter((id): id is string => typeof id === 'string') : [])])]
   const settle = (work: Array<Promise<unknown>>) => Promise.allSettled(work)
@@ -152,7 +311,10 @@ export async function forgetBrowserData(gatewayIds: Iterable<string>, cache: Off
     return true
   })().catch(() => false)
   const done = await Promise.race([work, new Promise<false>((resolve) => setTimeout(() => resolve(false), forgetLimitMs))])
+  // Another tab took it over, and finishes.
+  if (local.isStale()) return false
   local.clear(['appearance', ...ids.map(pausesKey), ...(done ? [] : [signingOutKey, knownGatewaysKey])])
+  return done
 }
 
 /**
@@ -162,13 +324,19 @@ export async function forgetBrowserData(gatewayIds: Iterable<string>, cache: Off
  */
 export async function finishSignOut() {
   if (!atSignInAddress() || local.get(signingOutKey) === null) return
+  await oneTab(finish)
+}
+
+async function finish() {
+  // Another tab may have done it meanwhile.
+  if (local.get(signingOutKey) === null) return
   const left = local.getJSON<Partial<SigningOut> | null>(signingOutKey, null)
   if (left?.ended !== true) {
     const now = await signedIn()
     if (now.kind === 'unknown') throw new ApiFailure(0, 'offline', unsureWords)
     if (now.kind === 'in' && now.who !== null && now.who === left?.who) return local.set(signingOutKey, null)
   }
-  await forgetBrowserData([])
+  await startOver()
 }
 
 /**
@@ -186,6 +354,7 @@ function leave() {
 
 const session: BrowserSession = {
   end,
+  check,
   tellOtherTabs(news) {
     if (typeof BroadcastChannel === 'undefined') return
     const channel = new BroadcastChannel(channelName)
@@ -193,16 +362,37 @@ const session: BrowserSession = {
     channel.close()
   },
   onNews(heard) {
-    if (typeof BroadcastChannel === 'undefined') return () => undefined
-    const channel = new BroadcastChannel(channelName)
-    channel.onmessage = ({ data }) => (data === 'ended' || data === 'kept' || data === 'unsure') && heard(data)
-    return () => channel.close()
+    // A tab that slept through a message finds out here, as it's shown again.
+    const look = () => {
+      const stale = local.isStale()
+      if (stale) heard('changed')
+      return stale
+    }
+    window.addEventListener('storage', look)
+    window.addEventListener('pageshow', look)
+    document.addEventListener('visibilitychange', look)
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(channelName)
+    if (channel) {
+      // Late news is about a sign-in this page isn't of.
+      channel.onmessage = ({ data }) => !look() && (data === 'ended' || data === 'kept' || data === 'unsure') && heard(data)
+    }
+    return () => {
+      window.removeEventListener('storage', look)
+      window.removeEventListener('pageshow', look)
+      document.removeEventListener('visibilitychange', look)
+      channel?.close()
+    }
   },
   async forget(gatewayIds, cache) {
     await forgetBrowserData(gatewayIds, cache)
     local.seal()
   },
-  leave
+  leave,
+  reopen(where) {
+    window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true })
+    if (where === 'here') window.location.reload()
+    else window.location.replace('/')
+  }
 }
 
 /** This browser's own session, where the server is behind a Hermes sign-in; `null` everywhere else. */

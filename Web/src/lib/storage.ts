@@ -4,6 +4,9 @@
  */
 const PREFIX = 'usualbot.'
 let sealed = false
+/** Whose things are kept here (`model/browserSession.ts`), exactly as this page found it; `null` while the page belongs to nobody in particular. */
+let belongsTo: string | null = null
+export const ownerKey = 'owner'
 
 export const local = {
   get(key: string): string | null {
@@ -14,6 +17,7 @@ export const local = {
     }
   },
   set(key: string, value: string | null) {
+    if (local.isStale()) return
     try {
       if (value === null) window.localStorage.removeItem(PREFIX + key)
       else if (!sealed) window.localStorage.setItem(PREFIX + key, value)
@@ -35,6 +39,7 @@ export const local = {
   },
   /** Removes everything but `kept`. */
   clear(kept: readonly string[]) {
+    if (local.isStale()) return
     try {
       const storage = window.localStorage
       const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index))
@@ -42,6 +47,18 @@ export const local = {
     } catch {
       // Storage refused: nothing was kept.
     }
+  },
+  /** From now on this page writes only while what's kept is still `owner`'s. */
+  bind(owner: string | null) {
+    belongsTo = owner
+  },
+  /**
+   * What's kept here was deleted or became somebody else's since this page opened, in another tab.
+   * Nothing this page still has may be written or deleted. Read from storage each time: a tab that
+   * was asleep hears of it late.
+   */
+  isStale(): boolean {
+    return belongsTo !== null && local.get(ownerKey) !== belongsTo
   },
   /** Writes nothing more for as long as this page lives: it signed out, and a timer still running can't bring anything back. */
   seal() {

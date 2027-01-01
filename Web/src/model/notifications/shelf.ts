@@ -9,6 +9,7 @@
  * `data.gateway` and `data.chat`, so the page can find a chat's and close them once it's read.
  */
 
+import { local } from '@/lib/storage'
 import type { NotificationAction, NotificationAsk } from '@/model/notifications/answers'
 
 /** What a shown notification carries in `data` (sw.js sets it from the push, the page for its own). */
@@ -100,6 +101,7 @@ export const browserShelf: NotificationShelf = {
   async remember(state) {
     if (typeof caches === 'undefined' || !hasWorkers()) return
     const cache = await caches.open(stateCache).catch(() => null)
+    if (local.isStale()) return
     await cache?.put(stateURL, new Response(JSON.stringify(state), { headers: { 'content-type': 'application/json' } })).catch(() => undefined)
   }
 }

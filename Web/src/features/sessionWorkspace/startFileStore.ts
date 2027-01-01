@@ -5,6 +5,7 @@
  * down by name before its bytes, so one that couldn't be kept can still be named after the reload.
  */
 import { type IDBPDatabase, openDB } from 'idb'
+import { local } from '@/lib/storage'
 import type { Attachment } from '@/model/chat/attachment'
 
 export interface FileOwner {
@@ -67,7 +68,8 @@ export class StartFileStore {
   private queue<T>(refused: T, run: (database: IDBPDatabase) => Promise<T>): Promise<T> {
     const done = this.work.then(async () => {
       const database = await this.open()
-      if (!database) return refused
+      // Somebody else's by now, in another tab (`local.isStale`).
+      if (!database || local.isStale()) return refused
       try {
         return await run(database)
       } catch (error) {
@@ -89,6 +91,7 @@ export class StartFileStore {
       await Promise.all([named.objectStore('files').put(record, key), named.objectStore('bytes').delete(key), named.done])
       if (file.data.size > StartFileStore.maxBytes) return false
       const bytes = await file.data.arrayBuffer()
+      if (local.isStale()) return false
       const whole = database.transaction(['files', 'bytes'], 'readwrite')
       const files = whole.objectStore('files')
       const kept = ((await files.getAll()) as FileRecord[]).filter((item) => item.size !== null)

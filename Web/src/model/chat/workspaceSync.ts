@@ -1,5 +1,6 @@
 /** Per-browser opt-in to sharing a session's explicit labels. The session list always comes from Hermes. */
 import { labelOf, maxLabelBatch, type LabelRequest, type WorkspaceLabel } from '@shared/sessionLabels'
+import { serverFetch } from '@/api'
 import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
@@ -121,7 +122,7 @@ export class WorkspaceSync {
       do {
         const changes = seed.length ? seed.splice(0, maxLabelBatch) : [...this.pending.values()].slice(0, maxLabelBatch)
         const body: LabelRequest = { provider: this.provider, userId: this.userId, initial: this.importing, changes }
-        const response = await fetch('/api/gateways/' + encodeURIComponent(this.gateway.id) + '/session-labels', {
+        const response = await serverFetch('/api/gateways/' + encodeURIComponent(this.gateway.id) + '/session-labels', {
           method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000)
         })
         if (!response.ok) throw new Error()

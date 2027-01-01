@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo, GatewaySummary } from '@shared/api'
 import { Screen } from '@/App'
 import { SignOutDialog, signOutNoteFor } from '@/features/sidebar/GatewayStatusButton'
+import { local } from '@/lib/storage'
 import { AppModel, type AppApi } from '@/model/AppModel'
 import { atPublicAddress, browserSession, type BrowserSession, finishSignOut, forgetBrowserData, gatewaysFixedHere, type SessionNews, signingOutKey, SignOutFailure } from '@/model/browserSession'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -25,6 +26,7 @@ let databases = 0
 beforeEach(() => window.localStorage.clear())
 afterEach(async () => {
   for (const step of undo.splice(0)) step()
+  local.bind(null)
   await new Promise((resolve) => setTimeout(resolve))
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
@@ -42,6 +44,8 @@ function setUp(session: Partial<BrowserSession> | null = {}, options: { gateways
   let hear = (_news: SessionNews) => undefined as void
   const fake: BrowserSession = {
     end: async () => void calls.push('end'),
+    check: async () => 'same',
+    reopen: (where) => void calls.push('reopen ' + where),
     tellOtherTabs: (news) => void calls.push('tell ' + news),
     onNews: (heard) => {
       hear = heard

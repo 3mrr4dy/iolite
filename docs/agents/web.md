@@ -58,8 +58,9 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   copy of chats (IndexedDB), notification and mute choices.
 - **Signing out** signs the deployment out and takes the gateway off the list, as Sign Out on the Mac
   does. A sign-in that ended (the relay closes with 4401) keeps the gateway listed, signed out, so
-  signing in again is one step. Each browser deletes what it kept for a gateway that isn't signed
-  in any more, also when another browser signed it out. A refused socket ticket (`gateway answered
+  signing in again is one step. Each browser deletes what it kept for a gateway taken off the list,
+  also when another browser signed it out. One whose sign-in ended keeps its drafts and chats, unseen,
+  for the same account, and loses them when nobody knows whose they are. A refused socket ticket (`gateway answered
   401` on the upgrade) is retried, not taken for a sign-in that ended.
 - **Signing out behind a Hermes sign-in** (`model/browserSession.ts`): in a build that names its
   address (`VITE_USUALBOT_PHONE_ORIGIN`), a page at that address or on `https://….ts.net` ends only
@@ -70,6 +71,15 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   offers Try Again, and nothing is deleted. A page opened meanwhile asks first (`finishSignOut`), and
   keeps the data only for the same `provider` and `user_id`. Any other local address, and builds that
   name no address, keep the gateway's Sign Out.
+- **One person at a time behind that sign-in:** the gateways and their accounts are shared, so only
+  `GET /api/auth/me` tells two people in one browser apart. What's kept belongs to an `owner` record
+  (`provider`, `user_id` and a random epoch), settled before anything shows (`readSignedIn`) and
+  looked at before each socket opens (`AppModel.admit`). Somebody else's is deleted first, and if it
+  can't be, the app doesn't open. A session that ran out (401) hides everything and keeps it for the
+  same person; a server that can't be reached shows the offline copy and sends nothing. A tab whose
+  owner was replaced can't write, delete or send (`local.isStale`): new storage outside `local` has to
+  ask it right before writing, and requests to our server go through `serverFetch`. `/api/auth/me` is
+  asked by the page itself because the proxy's own check can't pass on a renewed cookie.
 - **Leaving for the sign-in page:** a browser goes to `/login`. The Mac app's window refuses any page
   but the app's own, so there the page loads `/` anew. Its `/api/app` answers 401, and the page posts
   `expired`, which has the app open `/login` in a sheet of its own.
@@ -145,7 +155,7 @@ way:
   message before it. `session.steer` has no submission ID, so a lost one is found by its words or stays
   as "not confirmed".
 - **A gateway signed in as somebody else** in another browser is wiped here before it opens
-  (`AppModel.forgetOtherAccounts`), when the gateway says who you are.
+  (`AppModel.forgetOtherAccounts`), when the gateway says who you are, or stopped saying.
 - **A message with files names its images** in `prompt.submit`'s `attachments` rather than relying on
   the staged ones: a lost answer left them staged, and the next message took them. If the connection
   goes once they're up, the message waits in the outbox with them. If the answer is lost, it's kept

@@ -445,3 +445,5 @@ export function forgetOnWipe(makeHTTP: (gatewayId: string) => GatewayHTTP = gate
 }
 
 forgetOnWipe()
+// The gateway can't be asked any more. Signing in again signs this browser up again.
+GatewayStore.onLock((gatewayId) => pagePlatform().unsubscribe(gatewayId))

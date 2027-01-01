@@ -75,6 +75,8 @@ export interface Link extends RPC {
 export interface LinkOptions {
   socketFactory?: (url: string) => WebSocket
   url?: string
+  /** Asked before each socket opens: `wait` counts as a server that can't be reached, and `stop` opens none. */
+  admit?: () => Promise<'go' | 'wait' | 'stop'>
 }
 
 /**
@@ -302,8 +304,24 @@ export class GatewayLink extends Observable implements Link {
     }
   }
 
+  private admitting = false
+
+  /** What waits here goes out as whoever this browser is signed in as, so that's looked at first. */
+  private async admitted(): Promise<boolean> {
+    if (!this.options.admit) return true
+    if (this.admitting) return false
+    this.admitting = true
+    const answer = await this.options.admit().catch(() => 'wait' as const)
+    this.admitting = false
+    if (this.stopped || answer === 'stop') return false
+    if (answer === 'go') return true
+    this.lastClose = { code: 1006, reason: '' }
+    this.onState('closed')
+    return false
+  }
+
   private async open() {
-    if (this.stopped) return
+    if (this.stopped || !(await this.admitted())) return
     try {
       this.lastClose = null
       await this.client.connect(this.options.url ?? socketURL(`/api/gateways/${this.gatewayId}/ws`))

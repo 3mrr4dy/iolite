@@ -99,7 +99,7 @@ export class ThreadRecovery {
 
   /** Looks for them in the chat as the gateway has it. Only finding one says anything: a missing one may still be on its way. */
   reconcileDeliveries(this: ChatThread, opened: Opened) {
-    const stored = new Set(opened.history.flatMap((message) => message.submissionId ?? []))
+    const stored = new Set(opened.history.flatMap((message) => (message.role === 'user' && message.submissionId ? [message.submissionId] : [])))
     // Queued by a try that went unheard, or taken back by one: in the chat already.
     if (stored.size > 0) this.queue = this.queue.filter((item) => !stored.has(item.id))
     if (this.deliveries.length === 0) return
@@ -110,8 +110,9 @@ export class ThreadRecovery {
     const said = this.state.items.flatMap((item) => (item.content.kind === 'user' ? [item.content.text] : []))
     this.deliveries = this.deliveries.filter((item) => {
       if (known.has(item.id)) return false
-      // A gateway that keeps no IDs: as many of the same words as there were with this one.
-      return opened.historyOmitted || item.copies == null || said.filter((text) => sameWords(item.text, text)).length < item.copies
+      // Another device can send the same words. Only legacy histories without submission IDs
+      // need the copy count. A different ID on a matching prompt is never our receipt.
+      return stored.size > 0 || opened.historyOmitted || item.copies == null || said.filter((text) => sameWords(item.text, text)).length < item.copies
     })
   }
 

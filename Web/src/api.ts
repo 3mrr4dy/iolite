@@ -1,4 +1,5 @@
 import { desktopAction, takeOpeningResponse } from '@/desktop'
+import { local } from '@/lib/storage'
 import type {
   AccountInfo,
   AddCloudMachineRequest,
@@ -22,11 +23,20 @@ export class ApiFailure extends Error {
   }
 }
 
+/**
+ * Our server takes a request as whoever this browser is signed in as. Once that's somebody else, in
+ * another tab, nothing this page still holds may go out (`local.isStale`).
+ */
+export function serverFetch(path: string, init?: RequestInit): Promise<Response> {
+  if (local.isStale()) return Promise.reject(new TypeError('This page is no longer signed in.'))
+  return fetch(path, init)
+}
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
     const opening = path === '/api/app' && !init.method && takeOpeningResponse()
-    response = (opening && await opening) || await fetch(path, {
+    response = (opening && await opening) || await serverFetch(path, {
       ...init,
       headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers }
     })
@@ -71,7 +81,7 @@ export const api = {
 
 /** The gateway's own HTTP API through our server, which adds the sign-in. `path` starts with /api/. */
 export function gatewayFetch(gatewayId: string, path: string, init?: RequestInit): Promise<Response> {
-  return fetch(`/api/gateways/${gatewayId}/http${path}`, init)
+  return serverFetch(`/api/gateways/${gatewayId}/http${path}`, init)
 }
 
 export async function gatewayJSON<T>(gatewayId: string, path: string, init: RequestInit = {}): Promise<T> {

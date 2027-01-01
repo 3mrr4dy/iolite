@@ -4,7 +4,7 @@
  * only chats a browser saw retired: Hermes itself leaves no mark on one.
  */
 import { type IndexedSession, maxIndexedPerRequest, type SessionIndexRequest } from '@shared/sessionIndex'
-import { ApiFailure } from '@/api'
+import { ApiFailure, serverFetch } from '@/api'
 import { field, num, rows, str } from '@/gateway/json'
 
 /** What the server takes as an ID (`server/sessionIndex.ts`). One entry it can't take refuses the whole save. */
@@ -42,7 +42,7 @@ function indexPath(gatewayId: string): string {
 async function send(path: string, init: RequestInit = {}): Promise<IndexedSession[]> {
   let response: Response
   try {
-    response = await fetch(path, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+    response = await serverFetch(path, { ...init, signal: AbortSignal.timeout(timeoutMs) })
   } catch {
     throw new ApiFailure(0, 'offline', 'Can’t reach the iolite server. Check your connection.')
   }

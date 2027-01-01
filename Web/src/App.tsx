@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { desktop, desktopAction, desktopDemo, watchDesktopConnection } from '@/desktop'
-import { ApiFailure } from '@/api'
+import { api, ApiFailure } from '@/api'
 import { IoStone } from '@/components/avatar/IoStone'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,7 +17,7 @@ import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { Shell } from '@/features/shell/Shell'
 import { gatewayName, SignOutDialog } from '@/features/sidebar/GatewayStatusButton'
 import { AppModel } from '@/model/AppModel'
-import { finishSignOut } from '@/model/browserSession'
+import { finishSignOut, readSignedIn } from '@/model/browserSession'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
@@ -50,7 +50,7 @@ export function App() {
     // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
     const source = desktopDemo
       ? Promise.resolve({ demo: true, gateways: [], allowedGateways: [], build: { build: 0, commit: 'demo', version: 'demo' } })
-      : finishSignOut().then(() => loadAppInfo())
+      : finishSignOut().then(() => loadAppInfo(() => readSignedIn(api.app)))
     // Only the demo needs its made-up gateways' code.
     const opening = source.then(async (info) => ({ info, demo: info.demo ? await import('@/demo') : null }))
     opening.then(
@@ -180,11 +180,11 @@ export function Screen({ app }: { app: AppModel }) {
   useModel(app)
   const setups = useModel(gatewaySetups(app))
   const reload = () => void app.reload()
-  if (app.signingOut === 'done') {
+  if (app.signingOut === 'done' || app.signingOut === 'changed') {
     return (
       <div role="status" className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center text-secondary-ink">
         <IoStone className="size-14" state="ready" />
-        Signing out…
+        {app.signingOut === 'done' ? 'Signing out…' : 'Opening iolite…'}
       </div>
     )
   }
@@ -194,6 +194,13 @@ export function Screen({ app }: { app: AppModel }) {
         <Button disabled={app.askingAgain} onClick={() => void app.signOut()}>
           {app.askingAgain ? 'Trying…' : 'Try Again'}
         </Button>
+      </PlainScreen>
+    )
+  }
+  if (app.signingOut === 'expired') {
+    return (
+      <PlainScreen state="disconnected" text="Your sign-in here ended. What you were writing is kept for when you sign in again.">
+        <Button onClick={() => app.signInAgain()}>Sign In</Button>
       </PlainScreen>
     )
   }

@@ -8,6 +8,7 @@
  * replaces this browser's; text changed in both places is a conflict, and both stay until you choose.
  */
 import { type DraftChange, type DraftRecord, type DraftSyncRequest, type DraftSyncResponse, draftBytes, isDraftKey, maxDraftBatch, maxDraftBytes } from '@shared/sessionDrafts'
+import { serverFetch } from '@/api'
 import { local } from '@/lib/storage'
 import { sessionContact, workspaceOf } from '@/model/chat/workspace'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -369,7 +370,7 @@ export class DraftSync extends Observable {
   }
 
   private async call(method: 'POST' | 'DELETE', body: object): Promise<unknown> {
-    const response = await fetch('/api/gateways/' + encodeURIComponent(this.gateway.id) + '/session-drafts', {
+    const response = await serverFetch('/api/gateways/' + encodeURIComponent(this.gateway.id) + '/session-drafts', {
       method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),

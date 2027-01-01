@@ -63,7 +63,18 @@ export class GatewayStore {
     if (!GatewayStore.wipeHooks.includes(hook)) GatewayStore.wipeHooks.push(hook)
   }
 
-  /** Deletes what this browser keeps for a gateway: signed out here or elsewhere, or its sign-in ended. */
+  private static lockHooks: Array<(gatewayId: string) => Promise<void> | void> = []
+
+  /** What has to stop when a gateway's sign-in ends and what's kept stays: its notifications would show here to anyone. */
+  static onLock(hook: (gatewayId: string) => Promise<void> | void) {
+    GatewayStore.lockHooks.push(hook)
+  }
+
+  static async lock(gatewayId: string) {
+    await Promise.all(GatewayStore.lockHooks.map((hook) => Promise.resolve().then(() => hook(gatewayId)).catch(() => undefined)))
+  }
+
+  /** Deletes what this browser keeps for a gateway: signed out here or elsewhere, or signed in as somebody else. */
   static async wipe(gatewayId: string, cache: OfflineCache) {
     for (const key of [draftsKey(gatewayId), GatewayStore.foldedKey(gatewayId), GatewayStore.lastChatKey(gatewayId)]) local.set(key, null)
     await Promise.all(GatewayStore.wipeHooks.map((hook) => Promise.resolve().then(() => hook(gatewayId)).catch(() => undefined)))

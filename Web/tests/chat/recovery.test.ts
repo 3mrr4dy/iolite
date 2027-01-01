@@ -58,6 +58,20 @@ describe('a message with no answer', () => {
     expect(submits(listed.gateway)).toBe(1)
   })
 
+  it('doesn’t confirm a different device’s submission just because its words match', async () => {
+    const opened = await unanswered('Hi')
+    const other = { role: 'user', text: 'Hi', display_metadata: { submission_id: 'other-device' } }
+    await reload(opened, chat([...answered, other, { role: 'assistant', text: 'Again' }]))
+    expect(opened.thread.undelivered).toMatchObject([{ id: opened.id, text: 'Hi' }])
+    expect(submits(opened.gateway)).toBe(1)
+  })
+
+  it('doesn’t erase an unconfirmed message using an assistant’s metadata', async () => {
+    const opened = await unanswered()
+    await reload(opened, chat([...answered, { role: 'assistant', text: 'Update', display_metadata: { submission_id: opened.id } }]))
+    expect(opened.thread.undelivered).toMatchObject([{ id: opened.id }])
+  })
+
   it('isn’t taken for an earlier message with the same words', async () => {
     const opened = await unanswered('Hi')
     await reload(opened, chat(answered))

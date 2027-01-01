@@ -10,6 +10,7 @@
 import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
+import { GatewayLink } from '@/gateway/link'
 import { local } from '@/lib/storage'
 import { type BrowserSession, browserSession, gatewaysFixedHere, knownGatewaysKey, type SessionNews, SignOutFailure } from '@/model/browserSession'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -86,9 +87,11 @@ export class AppModel extends Observable {
   /**
    * Signing out of this browser: `asking` the server, then `done` while what was kept here goes and
    * the page leaves. `unsure` while the server can't say whether it ended: nothing is deleted, and
-   * nothing shows, until Try Again finds out.
+   * nothing shows, until Try Again finds out. `expired` when the session ran out by itself: nothing
+   * shows, and everything is kept for the same person. `changed` when somebody else signed in here:
+   * the page opens anew for them.
    */
-  signingOut: 'asking' | 'unsure' | 'done' | null = null
+  signingOut: 'asking' | 'unsure' | 'expired' | 'changed' | 'done' | null = null
   /** Try Again is asking, while `unsure`. */
   askingAgain = false
   /**
@@ -123,7 +126,7 @@ export class AppModel extends Observable {
     this.session = info.demo ? null : options.session === undefined ? browserSession() : options.session
     this.gatewaysFixed = !info.demo && (options.gatewaysFixed ?? gatewaysFixedHere())
     this.demoGateways = info.demo ? this.gateways : null
-    this.makeGateway = options.makeGateway ?? ((summary) => new GatewayModel({ summary, cache: this.cache }))
+    this.makeGateway = options.makeGateway ?? ((summary) => new GatewayModel({ summary, cache: this.cache, makeLink: (id, gateway) => new GatewayLink(id, gateway, { admit: this.session ? () => this.admit() : undefined }) }))
   }
 
   /** Reads what the server knows, for a real deployment. The demo is made by `createDemoApp`. */
@@ -134,6 +137,7 @@ export class AppModel extends Observable {
   /** Forgets what this browser kept for gateways signed out elsewhere, then opens the one in use last time. */
   start() {
     this.unwireSession = this.session?.onNews((news) => this.heard(news)) ?? null
+    if (this.session) document.addEventListener('visibilitychange', this.shown)
     this.forgetOtherAccounts()
     void this.forgetSignedOut()
     const signedIn = this.signedIn
@@ -147,6 +151,7 @@ export class AppModel extends Observable {
   stop() {
     this.unwireSession?.()
     this.unwireSession = null
+    if (this.session) document.removeEventListener('visibilitychange', this.shown)
     this.leave()
   }
 
@@ -303,7 +308,7 @@ export class AppModel extends Observable {
    * you as you were; one that may have worked shows nothing, and can be tried again.
    */
   private async signOutBrowser(session: BrowserSession) {
-    if (this.askingAgain || this.signingOut === 'asking' || this.signingOut === 'done') return
+    if (this.askingAgain || (this.signingOut !== null && this.signingOut !== 'unsure')) return
     if (this.signingOut === 'unsure') this.askingAgain = true
     else this.signingOut = 'asking'
     this.changed()
@@ -312,35 +317,79 @@ export class AppModel extends Observable {
     try {
       await session.end()
     } catch (error) {
-      news = error instanceof SignOutFailure && !error.unsure ? 'kept' : 'unsure'
+      news = !(error instanceof SignOutFailure) || error.unsure ? 'unsure' : error.changed ? 'changed' : 'kept'
       problem = error instanceof Error ? error.message : describeError(error)
     }
     this.askingAgain = false
     // Another tab may have left meanwhile, and this one with it.
     if (this.isLeaving) return
-    session.tellOtherTabs(news)
+    if (news !== 'changed') session.tellOtherTabs(news)
     if (news === 'ended') return this.leaveBrowser()
     if (news === 'kept') this.problem = problem
     this.heard(news)
   }
 
   private get isLeaving(): boolean {
-    return this.signingOut === 'done'
+    return this.signingOut === 'done' || this.signingOut === 'changed'
   }
 
   /** What signing out came to, here or in another tab. */
   private heard(news: SessionNews) {
     if (this.isLeaving) return
     if (news === 'ended') return void this.leaveBrowser().catch(() => undefined)
-    if (news === 'unsure') this.hide()
+    if (news === 'changed') return this.reopenForOther()
+    if (news === 'unsure') this.hide('unsure')
     else this.showAgain()
     this.changed()
   }
 
+  /**
+   * Before a socket opens: what waits to be sent goes only as the person who wrote it. A session
+   * that ran out hides the app and keeps everything; somebody else's opens it anew.
+   */
+  private async admit(): Promise<'go' | 'wait' | 'stop'> {
+    const session = this.session
+    if (!session) return 'go'
+    const found = await session.check()
+    if (this.signingOut !== null && this.signingOut !== 'asking') return 'stop'
+    if (found === 'same') return 'go'
+    if (found === 'unknown') return 'wait'
+    if (found === 'changed') this.reopenForOther()
+    else {
+      this.hide('expired')
+      this.changed()
+    }
+    return 'stop'
+  }
+
+  private lastLook = 0
+  /** You may be back after the session ran out, or somebody else is: an open socket wouldn't tell. */
+  private shown = () => {
+    if (document.visibilityState !== 'visible' || this.signingOut !== null || Date.now() - this.lastLook < 60_000) return
+    this.lastLook = Date.now()
+    void this.admit()
+  }
+
+  /** Nothing of this page is theirs. What it still holds is saved only if it's still its owner's (`local.isStale`). */
+  private reopenForOther() {
+    if (this.isLeaving) return
+    this.signingOut = 'changed'
+    for (const { id } of this.gateways) this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
+    this.leave()
+    this.changed()
+    this.session?.reopen('start')
+  }
+
+  /** From the page that says the session ran out. */
+  signInAgain() {
+    this.session?.reopen('here')
+  }
+
   /** The session may have ended: closes the gateway in use, which keeps its offline copy and drafts as when you switch. */
-  private hide() {
-    if (this.signingOut === 'unsure') return
-    this.signingOut = 'unsure'
+  private hide(why: 'unsure' | 'expired') {
+    const wasHidden = this.signingOut === 'unsure' || this.signingOut === 'expired'
+    this.signingOut = why
+    if (wasHidden) return
     this.hidden = this.active?.id ?? null
     for (const { id } of this.gateways) this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
     this.leave()
@@ -348,7 +397,7 @@ export class AppModel extends Observable {
 
   /** You're still signed in: the gateway that was in use comes back from its offline copy. */
   private showAgain() {
-    const wasHidden = this.signingOut === 'unsure'
+    const wasHidden = this.signingOut === 'unsure' || this.signingOut === 'expired'
     this.signingOut = null
     if (!wasHidden || this.connect !== null) return
     const next = this.signedIn.find((gateway) => gateway.id === this.hidden) ?? this.signedIn[0]
@@ -395,7 +444,7 @@ export class AppModel extends Observable {
 
   private activate(summary: GatewaySummary) {
     // A link, a notification or a reload can't bring the app back.
-    if (this.signingOut === 'unsure' || this.signingOut === 'done') return
+    if (this.signingOut !== null && this.signingOut !== 'asking') return
     this.connect = null
     this.returnGatewayId = null
     if (this.active?.id === summary.id) return this.changed()
@@ -443,25 +492,36 @@ export class AppModel extends Observable {
   }
 
   /**
-   * The gateway wants you to sign in again: what this browser kept for it goes, and the connect
-   * screen asks, with Cancel going to the other gateway if there is one. Our server keeps the
-   * gateway, signed out, so signing in again is one step.
+   * The gateway wants you to sign in again: the connect screen asks, with Cancel going to the other
+   * gateway if there is one. Our server keeps the gateway, signed out, so signing in again is one
+   * step. What this browser kept for it stays for the same account (`forgetOtherAccounts`), and goes
+   * when the gateway never said whose it is, or was taken off the list: somebody signed out.
    */
   private async signInEnded(id: string, problem: string) {
     const other = this.signedIn.find((gateway) => gateway.id !== id)
+    const keeps = this.gateways.some((gateway) => gateway.id === id) && this.knownAccount(id) !== null
     this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
-    if (this.active?.id === id) {
+    if (keeps) {
+      if (this.active?.id === id) this.leave()
+      void GatewayStore.lock(id)
+    } else if (this.active?.id === id) {
       const model = this.active
       this.leave()
       await model.forget()
     } else {
       await GatewayStore.wipe(id, this.cache)
     }
-    this.forgetAccount(id)
+    if (!keeps) this.forgetAccount(id)
     this.gateways = this.gateways.map((gateway) => (gateway.id === id ? { ...gateway, signedIn: false } : gateway))
     this.returnGatewayId = other?.id ?? null
     this.connect = { gatewayId: id, problem }
     this.changed()
+  }
+
+  /** Who the gateway was last signed in as, when it said. */
+  private knownAccount(id: string): string | null {
+    const account = local.getJSON<Record<string, unknown> | null>(accountsKey, null)?.[id]
+    return typeof account === 'string' ? account : null
   }
 
   /** Signed out here, with nothing of the account left: whoever signs in next has nothing to clear. */
@@ -473,16 +533,19 @@ export class AppModel extends Observable {
   /**
    * Deletes what this browser kept for a gateway that's signed in as somebody else by now, which
    * another browser of this deployment can do: their drafts, files and chats aren't this account's.
+   * Nor can they be told to be, when it named the last account and doesn't name this one.
    */
   private forgetOtherAccounts() {
     if (this.isDemo) return
     const known = local.getJSON<Record<string, unknown> | null>(accountsKey, null) ?? {}
     const accounts: Record<string, unknown> = {}
+    // One whose sign-in ended is still somebody's.
+    for (const { id, signedIn } of this.gateways) if (!signedIn && typeof known[id] === 'string') accounts[id] = known[id]
     for (const gateway of this.signedIn) {
       const { id } = gateway
       const account = accountOf(gateway)
       accounts[id] = known[id] ?? account
-      if (account === null || accounts[id] === account || this.clearing.has(id)) continue
+      if (accounts[id] === account || this.clearing.has(id)) continue
       this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
       const open = this.active?.id === id ? this.active : null
       if (open) this.leave()
@@ -497,10 +560,11 @@ export class AppModel extends Observable {
     local.setJSON(accountsKey, Object.keys(accounts).length ? accounts : undefined)
   }
 
-  /** Deletes what this browser kept for gateways no longer signed in, here or in another browser. */
+  /** Deletes what this browser kept for gateways signed out of, here or in another browser. */
   private async forgetSignedOut() {
     if (this.isDemo) return
-    const signedIn = this.signedIn.map((gateway) => gateway.id)
+    // One that's listed with its sign-in ended keeps its things while it's known whose they are.
+    const signedIn = this.gateways.filter((gateway) => gateway.signedIn || this.knownAccount(gateway.id) !== null).map((gateway) => gateway.id)
     const known = local.getJSON<unknown>(knownGatewaysKey, [])
     for (const id of Array.isArray(known) ? known : []) {
       if (typeof id === 'string' && !signedIn.includes(id)) await GatewayStore.wipe(id, this.cache)
