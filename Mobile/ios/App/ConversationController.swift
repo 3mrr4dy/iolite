@@ -98,7 +98,8 @@ final class PhoneState {
         connected = true
         #if DEBUG && targetEnvironment(simulator)
             // ci.sh takes its screenshots once this is there.
-            FileManager.default.createFile(atPath: NSTemporaryDirectory() + "Ready", contents: nil)
+            let ready = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("Ready")
+            try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: ready, options: .atomic)
         #endif
         if let queued { shortcut(queued) }
     }

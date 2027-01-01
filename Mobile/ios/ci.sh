@@ -89,21 +89,12 @@ kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
 test -s "$out/First-launch.png"
 stuck=0
-# One watcher per launch. Suspending the app for a heap dump distorted both
-# the timing and the timeout, and a background watcher could outlive its app.
+# The host records the process's peak, plus a stack during a spike instead of only after a hang.
+xcrun --sdk macosx clang -Wall -Wextra -Werror Mobile/ios/Tests/launch-watch.c -o "$work/watch"
 watch() {
-  local pid=$1 name=$2 ready=$3 began=$SECONDS peak=0 size
+  local pid=$1 name=$2 ready=$3
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  while (( SECONDS - began < 90 )) && kill -0 "$pid" 2>/dev/null; do
-    size=$(($(ps -o rss= -p "$pid" || echo 0) / 1024))
-    if (( size > peak )); then peak=$size; fi
-    if [[ -e "$ready" ]]; then
-      echo "$name ready in $((SECONDS - began))s, peak RSS ${peak} MiB"
-      return 0
-    fi
-    sleep 0.4
-  done
-  echo "$name failed to open, peak RSS ${peak} MiB" >&2
+  "$work/watch" "$pid" "$name" "$ready" "$out/$name-opening.txt" && return 0
   sample "$pid" 2 -file "$out/$name-stuck.txt" > /dev/null 2>&1 || true
   return 1
 }

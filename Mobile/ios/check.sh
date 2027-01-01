@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 out=$(mktemp -d)
+bash Tests/check-launch-watch.sh
 trap 'rm -rf "$out"' EXIT
 swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift App/PhoneSignIn.swift \
     Tests/pairing.swift Tests/signout.swift Tests/main.swift -o "$out/rules"
