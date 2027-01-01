@@ -1,10 +1,11 @@
 """Pack tracked server inputs and an optional clean public Mac build. Never recurse over the checkout."""
 import argparse
 import hashlib
-import os
 import plistlib
 import re
 import stat
+import tarfile
+import io
 import subprocess
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -35,6 +36,10 @@ for item in tracked('ls-tree','-r','-z','HEAD','--',*parts).split(b'\0'):
         raise ValueError('Unexpected local configuration')
     files[name]=(oid.decode(),0o755 if mode==b'100755' else 0o644)
 
+with tarfile.open(fileobj=io.BytesIO(tracked('archive','--format=tar','HEAD','--',*parts))) as export:
+    contents={f.name:export.extractfile(f).read() for f in export if f.isfile()}
+if contents.keys()!=files.keys():raise ValueError('Incomplete archive')
+
 def put(z,name,mode,contents):
     from zipfile import ZipInfo
     entry=ZipInfo('iolite/'+name, (2027,1,1,0,0,0))
@@ -46,7 +51,7 @@ def make(name,app=None):
     path=args.output/name
     with ZipFile(path,'w') as z:
         for dest,(oid,mode) in files.items():
-            data=tracked('cat-file','blob',oid)
+            data=contents[dest]
             put(z,dest,mode,data)
             if dest=='Server/README.md':put(z,'START-HERE.md',0o644,data)
         if app:

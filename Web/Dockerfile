@@ -34,7 +34,7 @@ COPY --from=build /repo/Web/package.json /repo/Web/version.json ./
 COPY --from=build /repo/Web/node_modules node_modules
 COPY --from=build /repo/Web/dist dist
 COPY --from=build /repo/Web/dist-server dist-server
-RUN mkdir -p /data && chown node:node /data
+RUN chmod 0644 /app/package.json /app/version.json && chmod -R a+rX /app/dist /app/dist-server && mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
 EXPOSE 8080
