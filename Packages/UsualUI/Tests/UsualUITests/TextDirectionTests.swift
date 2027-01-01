@@ -59,7 +59,7 @@
             ("12. שלום", .rightToLeft), ("123 🙂", .natural), ("", .natural),
             ("\u{2066}docs.example.com\u{2069} مرحبا", .rightToLeft),
             // As the web's (`bidi.test.ts`).
-            ("🟢 ١٢٣!", .natural), ("Harkbook سجّل التجديد بنجاح", .rightToLeft), ("API الجديد شغال", .rightToLeft),
+            ("🟢 ١٢٣!", .natural), ("Service سجّل التجديد بنجاح", .rightToLeft), ("API الجديد شغال", .rightToLeft),
             ("@coder راجع ~/file.ts", .rightToLeft), ("/retry", .leftToRight), ("~/project/file.ts", .leftToRight),
             ("https://example.com مرحبا", .rightToLeft), ("Done. تم تعديل الملف", .rightToLeft),
             ("Build finished — بالعربي", .leftToRight),

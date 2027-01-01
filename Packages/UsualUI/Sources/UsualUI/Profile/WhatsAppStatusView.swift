@@ -232,7 +232,7 @@ extension WhatsAppStatus {
     var setupNote: String? {
         var reasons: [String] = []
         if reception?.sender == .off {
-            reasons.append(String(localized: "Harkbook has no active default WuAPI sender."))
+            reasons.append(String(localized: "There’s no active default WhatsApp sender."))
         }
         if reception?.owner == .off { reasons.append(String(localized: "Replies to you are turned off.")) }
         if !hasAssistant { reasons.append(String(localized: "The reply model isn't set up.")) }

@@ -77,6 +77,9 @@ jobs:
           export IOLITE_PAIR_HOST=iolite.example.com
           gradle -p Mobile/android --no-daemon --max-workers 2 :app:assembleRelease
           node Mobile/android/scripts/verify-apk.mjs Mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Keep the public APK separate from host-specific installations
+        if: env.IOLITE_PAIR_HOST == ''
+        run: echo "ORG_GRADLE_PROJECT_applicationId=app.iolite.mobile" >> "$GITHUB_ENV"
       - name: Compile, lint and run JVM tests
         working-directory: Mobile/android
         run: gradle --no-daemon --max-workers 2 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease

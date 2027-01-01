@@ -15,6 +15,19 @@ public class SetupCodeTest {
     private static final String SECRET = "AZaz09_-AZaz09_-AZaz09_-AZaz09_-AZaz09_-AZa";
 
     @Test
+    public void genericScansNeedAnExactHttpsNameAndCode() {
+        String code = "/#iolite-pair=" + SECRET;
+        String origin = "https://chat.example.org";
+        assertEquals(origin, SetupCode.forScan(origin + code, NONE).address.origin);
+        assertNull(SetupCode.forScan(origin, NONE));
+        assertNull(SetupCode.forScan(origin + code, PUBLIC));
+        for (String bad : new String[]{"http://chat.example.org", "https://example.local", "https://example.internal",
+                "https://127.0.0.1", "https://name@chat.example.org", origin + ":443", origin + "/path"}) {
+            assertNull(SetupCode.forScan(bad + code, NONE));
+        }
+    }
+
+    @Test
     public void splitsTheSignInCodeFromTheAddress() {
         for (String host : new String[] {NONE, PUBLIC}) {
             SetupCode code = SetupCode.parse(ORIGIN + "/#iolite-pair=" + SECRET, host);

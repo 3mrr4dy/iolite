@@ -32,7 +32,7 @@ struct WhatsAppStatusTests {
     @Test func saysWhatStopsRepliesEvenWithTheWorkerReady() throws {
         #expect(status().setupNote == nil)
         for (stopped, reason) in [
-            (status(sender: .off), "Harkbook has no active default WuAPI sender."),
+            (status(sender: .off), "There’s no active default WhatsApp sender."),
             (status(owner: .off), "Replies to you are turned off."),
             (status(hasAssistant: false), "The reply model isn't set up."),
             (status(hasAssistant: false, isOldPlugin: true), "The reply model isn't set up."),

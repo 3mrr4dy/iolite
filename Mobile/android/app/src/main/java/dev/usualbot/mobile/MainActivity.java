@@ -638,7 +638,7 @@ public final class MainActivity extends Activity {
             @Override
             public void read(String text) {
                 scanning = false;
-                if (!isDestroyed()) scanned(SetupCode.parse(text, BuildConfig.PAIR_HOST));
+                if (!isDestroyed()) scanned(SetupCode.forScan(text, BuildConfig.PAIR_HOST));
             }
 
             @Override
@@ -657,6 +657,13 @@ public final class MainActivity extends Activity {
     private void scanned(SetupCode code) {
         if (code == null) {
             scanProblem(R.string.code_wrong, null);
+        } else if (server == null && !code.address.tailnet && BuildConfig.PAIR_HOST.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.owner_title)
+                    .setMessage(getString(R.string.owner_about, code.address.origin))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.owner_yes, (dialog, which) -> accept(code))
+                    .show();
         } else if (server == null || code.address.origin.equals(server.origin)) {
             accept(code);
         } else {

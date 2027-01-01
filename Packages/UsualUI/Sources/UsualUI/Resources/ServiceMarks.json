@@ -1,11 +1,4 @@
 {
-  "harkbook": {
-    "also": [
-      "harkbookwrite"
-    ],
-    "words": "هارك بوك هاركبوك تجديدات مواقع نطاقات renewals domains",
-    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"72\" height=\"72\" viewBox=\"0 0 24 24\" fill=\"none\"><rect x=\"3\" y=\"2\" width=\"18\" height=\"20\" rx=\"4\" fill=\"#2563EB\"></rect><path d=\"M7 2v20\" stroke=\"#fff\" opacity=\".38\"></path><path d=\"M11 7v10m6-10v10m-6-5h6\" stroke=\"white\" stroke-width=\"2.4\" stroke-linecap=\"round\"></path></svg>"
-  },
   "filesystem": {
     "also": [],
     "words": "ملفات مجلدات files folders",

@@ -3,7 +3,7 @@ import { textDirection } from '@/lib/bidi'
 
 it.each([
   ['🟢 ١٢٣!', 'auto'],
-  ['Harkbook سجّل التجديد بنجاح', 'rtl'],
+  ['Service سجّل التجديد بنجاح', 'rtl'],
   ['API الجديد شغال', 'rtl'],
   ['@coder راجع ~/file.ts', 'rtl'],
   ['/retry', 'ltr'],

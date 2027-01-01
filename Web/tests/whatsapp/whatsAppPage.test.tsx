@@ -85,7 +85,7 @@ it('shows every check, and waiting of any age apart from the last day', async ()
 })
 
 it.each([
-  ['the sender', { reception: { sender: 'off', owner: 'on' } }, 'Harkbook has no active default WuAPI sender.'],
+  ['the sender', { reception: { sender: 'off', owner: 'on' } }, 'There’s no active default WhatsApp sender.'],
   ['the owner', { reception: { sender: 'on', owner: 'off' } }, 'Replies to you are turned off.'],
   ['the model', { ...newer, configured: { assistant: false, owner_bridge: true } }, 'The reply model isn’t set up.'],
   ['the model, on an older plugin', { configured: { assistant: false, owner_bridge: true } }, 'The reply model isn’t set up.']
@@ -97,7 +97,7 @@ it.each([
 
 it('doesn’t credit a worker that isn’t ready', async () => {
   await show(answer({ reception: { sender: 'off', owner: 'off' }, bridge: 'unreachable' }))
-  expect(text()).toContain('Harkbook has no active default WuAPI sender. Replies to you are turned off.')
+  expect(text()).toContain('There’s no active default WhatsApp sender. Replies to you are turned off.')
   expect(text()).not.toContain('worker itself is ready')
 })
 

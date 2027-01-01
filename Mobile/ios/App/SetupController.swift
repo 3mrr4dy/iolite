@@ -238,6 +238,15 @@ final class SetupController: UIViewController, UITextFieldDelegate {
 
     /// Asks before leaving another server, while the code is still unspent.
     private func pair(_ code: PairingCode) {
+        if current == nil, !code.server.isTailnet, ServerAddress.pairHost == nil {
+            let alert = UIAlertController(title: "Connect to this server?",
+                message: code.server.origin + "\n\nContinue only if you trust the operator of this server.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Connect", style: .default) { [weak self] _ in self?.spend(code) })
+            present(alert, animated: true)
+            return
+        }
         guard let current, code.server != current else { return spend(code) }
         confirmChange(to: code.server) { [weak self] in self?.spend(code) }
     }
@@ -519,7 +528,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         ) {
             guard scanner.delegate != nil else { return }
             for case .barcode(let barcode) in addedItems {
-                guard let text = barcode.payloadStringValue, let scanned = ScannedCode(text) else {
+                guard let text = barcode.payloadStringValue, let scanned = ScannedCode.forScan(text) else {
                     scanner.navigationItem.prompt = "Use the code from Connect Phone by QR."
                     continue
                 }

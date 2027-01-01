@@ -11,6 +11,12 @@ for invalid in ["http://bot.example.ts.net", "bot.example.ts.net", "https://exam
 print("Verified private QR origins and rejected unrelated codes.")
 checkPairingCodes()
 checkPublicCodes()
+let publicScan = "https://chat.example.org/#iolite-pair=" + String(repeating: "q", count: 43)
+precondition(ScannedCode.forScan(publicScan, pairHost: nil) != nil)
+precondition(ScannedCode.forScan(publicScan, pairHost: "elsewhere.example.org") == nil)
+for bad in ["127.0.0.1", "chat.internal", "chat.local", "chat.example.org:443", "a@chat.example.org"] {
+    precondition(ScannedCode.forScan(publicScan.replacingOccurrences(of: "chat.example.org", with: bad), pairHost: nil) == nil)
+}
 await checkPairing()
 await checkPairing(pairHost: "chat.example.com")
 await checkRenewals()

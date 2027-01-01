@@ -33,10 +33,10 @@
         @Test func theAppCatalogWorksOfflineInBothLanguages() {
             #expect(ServiceMarks.key("mcp-server-github") == "github")
             #expect(ServiceMarks.key("Google Drive") == "googledrive")
-            #expect(ServiceMarks.key("Harkbook Write") == "harkbook")
+            #expect(ServiceMarks.key("gdrive") == "googledrive")
             #expect(ServiceMarks.key("unknown_service") == nil)
-            #expect(ServiceMarks.keywords("Harkbook").contains("تجديدات"))
-            #expect(ServiceMarks.image("Harkbook", dark: true) != nil)
+            #expect(ServiceMarks.keywords("Filesystem").contains("ملفات"))
+            #expect(ServiceMarks.image("Filesystem", dark: true) != nil)
         }
 
         @Test func theMacCannotSendThroughAnOldOrUnknownDestination() throws {

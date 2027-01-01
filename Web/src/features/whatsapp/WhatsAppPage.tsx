@@ -90,7 +90,7 @@ function Setup({ status, refresh }: { status: DeskStatus; refresh: ReactNode }) 
 /** What stops replies, or else what isn't known. Nothing when every check is on. */
 function setupNote({ worker, configured, reception }: DeskStatus): string | null {
   const reasons = [
-    reception?.sender === 'off' && 'Harkbook has no active default WuAPI sender.',
+    reception?.sender === 'off' && 'There’s no active default WhatsApp sender.',
     reception?.owner === 'off' && 'Replies to you are turned off.',
     !configured.assistant && 'The reply model isn’t set up.'
   ].filter((reason) => reason !== false)

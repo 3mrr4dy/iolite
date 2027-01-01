@@ -36,15 +36,6 @@ const lettered = (color: string, letter: ReactNode) => (
 )
 
 export const serviceMarks: Record<string, ServiceMark> = {
-  harkbook: {
-    also: ['harkbookwrite'],
-    words: 'هارك بوك هاركبوك تجديدات مواقع نطاقات renewals domains',
-    draw: <>
-      <rect x="3" y="2" width="18" height="20" rx="4" fill="#2563EB" />
-      <path d="M7 2v20" stroke="#fff" opacity=".38" />
-      <path d="M11 7v10m6-10v10m-6-5h6" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
-    </>
-  },
   filesystem: {
     words: 'ملفات مجلدات files folders',
     draw: <>

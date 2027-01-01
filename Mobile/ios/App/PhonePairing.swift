@@ -6,6 +6,18 @@ enum ScannedCode: Equatable {
     case address(ServerAddress)
     case pairing(PairingCode)
 
+    /// Unpinned builds can propose a public server. SetupController must display
+    /// this origin and obtain confirmation before redeeming its one-use code.
+    static func forScan(_ text: String, pairHost: String? = ServerAddress.pairHost) -> Self? {
+        if let known = Self(text, pairHost: pairHost) { return known }
+        guard pairHost == nil, text.utf8.count <= 400, text.hasPrefix("https://"),
+            let end = text.range(of: "/#iolite-pair=")?.lowerBound,
+            let host = ServerAddress.pairHost(String(text[..<end].dropFirst(8))),
+            !host.hasSuffix(".local"), !host.hasSuffix(".internal")
+        else { return nil }
+        return Self(text, pairHost: host)
+    }
+
     /// `nil` for anything else a camera can read.
     init?(_ text: String, pairHost: String? = ServerAddress.pairHost) {
         if let address = ServerAddress.scanned(text) {

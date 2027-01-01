@@ -27,6 +27,18 @@ final class SetupCode {
      * taken for Tailscale names and for {@code pairHost}, the one public server this app was built for,
      * if any. That one has no other way in, so a code with only its address is no use.
      */
+    // Only the scanner can propose a new public host. MainActivity shows its exact origin
+    // before exchange. A host-specific build never falls back to trusting a different name.
+    static SetupCode forScan(String text, String pairHost) {
+        SetupCode known = parse(text, pairHost);
+        if (known != null || !pairHost.isEmpty() || text == null || text.length() > 400) return known;
+        Matcher pair = PAIR.matcher(text);
+        if (!pair.matches()) return null;
+        String name = pair.group(1).substring(8);
+        if (!name.matches(".+[.][a-z][a-z0-9-]*") || name.endsWith(".local") || name.endsWith(".internal")) return null;
+        return parse(text, name);
+    }
+
     static SetupCode parse(String text, String pairHost) {
         if (text == null || text.length() > 400) return null;
         Matcher pair = PAIR.matcher(text);
