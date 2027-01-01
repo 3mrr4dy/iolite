@@ -64,7 +64,8 @@ private struct WhatsAppStatusSections: View {
 
     var body: some View {
         if let reading = desk.reading {
-            worker(reading)
+            setup(reading)
+            confirmations(reading.status.confirmations, checkedAt: reading.status.checkedAt)
             queue(reading.status.queue, checkedAt: reading.status.checkedAt)
             outcomes(reading.status.outcomes)
         } else {
@@ -85,11 +86,16 @@ private struct WhatsAppStatusSections: View {
         }
     }
 
-    private func worker(_ reading: WhatsAppDesk.Reading) -> some View {
+    private func setup(_ reading: WhatsAppDesk.Reading) -> some View {
         let status = reading.status
         return Section {
+            if let note = status.setupNote { Text(note).foregroundStyle(Theme.ink) }
+            if let reception = status.reception {
+                row("WhatsApp sender", Self.name(of: reception.sender))
+                row("Replies to you", Self.name(of: reception.owner))
+            }
+            row("Reply model", status.hasAssistant ? String(localized: "Set up") : String(localized: "Not set up"))
             row("Reply worker", Self.name(of: status.worker))
-            if !status.hasAssistant { row("Reply model", String(localized: "Not set up")) }
             // Without its bridge the worker already says Not set up.
             if !status.hasOwnerBridge, status.worker != .notConfigured {
                 row("Private chat", String(localized: "Not set up"))
@@ -103,16 +109,45 @@ private struct WhatsAppStatusSections: View {
                         .disabled(!isOnline)
                 }
             }
+            .delayedLinkNote(linkStatus.note(), into: $linkNote)
         } footer: {
             VStack(alignment: .leading, spacing: 0) {
                 TimelineView(.periodic(from: reading.at, by: 60)) { _ in
-                    if reading.isOld(at: .now) {
-                        Text("These numbers are old. Refresh for new ones.")
+                    if let note = reading.ageNote(at: .now, isOffline: linkNote != nil) {
+                        Text(note)
                             .foregroundStyle(Theme.needsYouInk)
                             .padding(.bottom, 6)
                     }
                 }
-                Text("The worker writes the replies. Ready doesn't mean WhatsApp itself is online.")
+                Text(
+                    "On means it's set up. Ready covers only the worker that writes the replies. Neither shows whether WhatsApp or the linked number is online."
+                )
+            }
+        }
+    }
+
+    private func confirmations(_ confirmations: WhatsAppStatus.Confirmations, checkedAt: Date) -> some View {
+        Section {
+            switch confirmations {
+            case .notReported:
+                Text("This plugin version doesn't count these. Update the plugin to see them.")
+                    .foregroundStyle(Theme.secondaryInk)
+            case .unreadable: unread
+            case .read(let unconfirmed):
+                counts(unconfirmed.shownCounts, none: "Nothing waiting for confirmation")
+                if unconfirmed.total > 0 {
+                    row(
+                        "Oldest",
+                        unconfirmed.oldest.map { Self.age(of: $0, at: checkedAt) } ?? String(localized: "Unknown"))
+                }
+            }
+        } header: {
+            ProfileSectionHeader("Waiting for Confirmation, Any Age")
+        } footer: {
+            if case .read(let unconfirmed) = confirmations, unconfirmed.total > 0 {
+                Text(
+                    "These replies may already have gone out. Don't resend. Check the chat in WhatsApp."
+                )
             }
         }
     }
@@ -142,29 +177,29 @@ private struct WhatsAppStatusSections: View {
         let rows = outcomes?.shownCounts ?? []
         Section {
             if let outcomes {
-                counts(rows, none: "No private replies")
+                counts(rows, none: "No status changes")
                 if let last = outcomes.lastChange { row("Last change", Self.time(last)) }
             } else {
                 unread
             }
         } header: {
-            ProfileSectionHeader("Updated in the Last 24 Hours")
+            ProfileSectionHeader("Status Changed in the Last 24 Hours")
         } footer: {
             if let outcomes, !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     if outcomes.unknown > 0 {
-                        Text("Unknown may have gone out. Don't resend; check the chat in WhatsApp.")
+                        Text("Unknown may have gone out. Don't resend. Check the chat in WhatsApp.")
                             .foregroundStyle(Theme.ink)
                     }
                     if outcomes.sent > 0 { Text("Sent includes reactions, and doesn't confirm delivery.") }
-                    Text("A reply can be here and in the queue, so don't add the two.")
+                    Text("A reply can be in more than one of these lists, so don't add them up.")
                 }
             }
         }
     }
 
     private var unread: some View {
-        Text("Couldn't be read this time.").foregroundStyle(Theme.secondaryInk)
+        Text("Couldn't be read this time. Refresh to try again.").foregroundStyle(Theme.secondaryInk)
     }
 
     @ViewBuilder private func counts(_ rows: [WhatsAppCount], none: LocalizedStringKey) -> some View {
@@ -189,6 +224,47 @@ struct WhatsAppCount: Identifiable, Equatable {
     /// Only what's there: a row of 0s says nothing.
     fileprivate static func shown(_ rows: [(String, Int)]) -> [Self] {
         rows.filter { $0.1 > 0 }.map { Self(name: $0.0, count: $0.1) }
+    }
+}
+
+extension WhatsAppStatus {
+    /// What stops replies, or else what isn't known. Nothing when every check is on.
+    var setupNote: String? {
+        var reasons: [String] = []
+        if reception?.sender == .off {
+            reasons.append(String(localized: "Harkbook has no active default WuAPI sender."))
+        }
+        if reception?.owner == .off { reasons.append(String(localized: "Replies to you are turned off.")) }
+        if !hasAssistant { reasons.append(String(localized: "The reply model isn't set up.")) }
+        if !reasons.isEmpty {
+            reasons.insert(String(localized: "The assistant can't reply to you."), at: 0)
+            if worker == .ready { reasons.append(String(localized: "The worker itself is ready.")) }
+            return reasons.joined(separator: " ")
+        }
+        guard let reception else {
+            return String(
+                localized:
+                    "This plugin version doesn't say whether the sender and replies to you are on. Update the plugin to see them."
+            )
+        }
+        guard reception.sender == .unreadable || reception.owner == .unreadable else { return nil }
+        return String(localized: "Some of this couldn't be read, so replies may be off. Refresh to check again.")
+    }
+}
+
+extension WhatsAppDesk.Reading {
+    /// Why this may no longer be so. Offline comes first, as Refresh can't help yet.
+    func ageNote(at now: Date, isOffline: Bool) -> String? {
+        if isOffline { return String(localized: "The gateway is offline. This is from the last check.") }
+        return isOld(at: now) ? String(localized: "These numbers are old. Refresh for new ones.") : nil
+    }
+}
+
+extension WhatsAppStatus.Unconfirmed {
+    var shownCounts: [WhatsAppCount] {
+        WhatsAppCount.shown([
+            (String(localized: "Not confirmed"), total), (String(localized: "Without a time"), undated),
+        ])
     }
 }
 
@@ -219,6 +295,14 @@ extension WhatsAppStatusSections {
         case .unreachable: String(localized: "Not responding")
         case .unexpected: String(localized: "Unexpected answer")
         case .notConfigured: String(localized: "Not set up")
+        }
+    }
+
+    fileprivate static func name(of setting: WhatsAppStatus.Switch) -> String {
+        switch setting {
+        case .on: String(localized: "On")
+        case .off: String(localized: "Off")
+        case .unreadable: String(localized: "Couldn't be read")
         }
     }
 

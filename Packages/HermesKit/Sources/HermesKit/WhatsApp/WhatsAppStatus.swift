@@ -25,6 +25,35 @@ public struct WhatsAppStatus: Equatable, Sendable {
         public let oldestReceived: Date?
     }
 
+    /// One setting as the plugin found it. On is set up, and says nothing about WhatsApp being online.
+    public enum Switch: String, Decodable, Sendable {
+        case on, off, unreadable
+    }
+
+    /// What replies need besides the worker and its model.
+    public struct Reception: Equatable, Decodable, Sendable {
+        /// A default, active WhatsApp sender.
+        public let sender: Switch
+        /// The owner's own permission to get private replies.
+        public let owner: Switch
+    }
+
+    /// Every reply still waiting for the provider to confirm it, however old. Neither the queue nor
+    /// the last day's outcomes.
+    public struct Unconfirmed: Equatable, Sendable {
+        public let total: Int
+        /// How many of those have no time. With any, the oldest isn't known.
+        public let undated: Int
+        public let oldest: Date?
+    }
+
+    public enum Confirmations: Equatable, Sendable {
+        /// The plugin is too old to say.
+        case notReported
+        case unreadable
+        case read(Unconfirmed)
+    }
+
     /// The plugin's own "no", which it may send with a 200 or an error status.
     enum Refusal: String {
         case busy, unavailable
@@ -38,6 +67,9 @@ public struct WhatsAppStatus: Equatable, Sendable {
     /// `nil` when the plugin couldn't read it, which isn't the same as nothing there.
     public let outcomes: Outcomes?
     public let queue: Queue?
+    /// `nil` from a plugin too old to say, which isn't the same as on.
+    public let reception: Reception?
+    public let confirmations: Confirmations
 }
 
 extension WhatsAppStatus {
@@ -63,7 +95,7 @@ extension WhatsAppStatus {
 
 extension WhatsAppStatus: Decodable {
     private enum Keys: String, CodingKey {
-        case ok, version, configured, bridge, outcomes, queue
+        case ok, version, configured, bridge, outcomes, queue, reception, unconfirmed
         case checkedAt = "checked_at"
         case windowHours = "window_hours"
     }
@@ -87,6 +119,16 @@ extension WhatsAppStatus: Decodable {
         // Null is "couldn't read it"; a part left out altogether isn't the agreed answer.
         outcomes = try answer.decode(Outcomes?.self, forKey: .outcomes)
         queue = try answer.decode(Queue?.self, forKey: .queue)
+        // These two came later: left out is an older plugin.
+        reception = answer.contains(.reception) ? try answer.decode(Reception.self, forKey: .reception) : nil
+        confirmations =
+            if !answer.contains(.unconfirmed) {
+                .notReported
+            } else if let unconfirmed = try answer.decode(Unconfirmed?.self, forKey: .unconfirmed) {
+                .read(unconfirmed)
+            } else {
+                .unreadable
+            }
     }
 }
 
@@ -126,6 +168,23 @@ extension WhatsAppStatus.Queue: Decodable {
         fenced = try row.count(.fenced)
         oldestReceived = try row.timeOrNone(.oldestReceived)
         guard total == waiting + running + retryWait + leaseExpired, fenced <= total else { throw Unreadable() }
+    }
+}
+
+extension WhatsAppStatus.Unconfirmed: Decodable {
+    private enum Keys: String, CodingKey {
+        case total, undated
+        case oldest = "oldest_at"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: Keys.self)
+        total = try row.count(.total)
+        undated = try row.count(.undated)
+        oldest = try row.timeOrNone(.oldest)
+        // One without a time could be the oldest, so a time beside it would be a guess.
+        let isDated = total > 0 && undated == 0
+        guard undated <= total, isDated == (oldest != nil) else { throw Unreadable() }
     }
 }
 

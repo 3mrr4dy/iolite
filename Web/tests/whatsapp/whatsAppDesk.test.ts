@@ -4,7 +4,7 @@ import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { parseDeskStatus } from '@/model/whatsapp/deskStatus'
 import { deskWords, type DeskConnection, WhatsAppDesk, whatsAppDesk } from '@/model/whatsapp/WhatsAppDesk'
-import { answer, plugins } from './fixtures'
+import { answer, newer, plugins } from './fixtures'
 
 function setUp(reply: (path: string) => unknown) {
   const http = vi.fn(async (path: string) => reply(path))
@@ -20,7 +20,31 @@ it('reads the agreed answer, keeping what couldn’t be read apart from nothing'
   expect(parseDeskStatus(answer({ queue: null, outcomes: null }))).toMatchObject({ queue: null, outcomes: null, worker: 'ready' })
 })
 
+it('keeps an older plugin’s silence apart from on, off and couldn’t be read', () => {
+  const old = parseDeskStatus(answer())!
+  expect(old.reception).toBeUndefined()
+  expect(old.unconfirmed).toBeUndefined()
+  expect(parseDeskStatus(answer(newer))).toMatchObject({
+    reception: { sender: 'on', owner: 'on' },
+    unconfirmed: { total: 6, undated: 0, oldest: Date.UTC(2026, 11, 26, 10) }
+  })
+  const partly = parseDeskStatus(answer({ reception: { sender: 'unreadable', owner: 'off' }, unconfirmed: null }))
+  expect(partly).toMatchObject({ reception: { sender: 'unreadable', owner: 'off' }, unconfirmed: null })
+  for (const unconfirmed of [{ total: 0, undated: 0, oldest_at: null }, { total: 6, undated: 1, oldest_at: null }])
+    expect(parseDeskStatus(answer({ unconfirmed }))?.unconfirmed?.oldest).toBeNull()
+})
+
 it.each([
+  ['an unknown setting', { reception: { sender: 'yes', owner: 'on' } }],
+  ['a setting left out', { reception: { sender: 'on' } }],
+  ['no settings at all', { reception: null }],
+  ['more undated than there are', { unconfirmed: { total: 1, undated: 2, oldest_at: null } }],
+  ['an oldest time beside an undated one', { unconfirmed: { ...newer.unconfirmed, undated: 1 } }],
+  ['an oldest time for none', { unconfirmed: { ...newer.unconfirmed, total: 0 } }],
+  ['dated ones without the oldest time', { unconfirmed: { ...newer.unconfirmed, oldest_at: null } }],
+  ['an oldest time left out', { unconfirmed: { total: 6, undated: 1 } }],
+  ['an oldest time that isn’t UTC', { unconfirmed: { ...newer.unconfirmed, oldest_at: '2026-12-26T10:00:00+02:00' } }],
+  ['a fraction of a reply', { unconfirmed: { ...newer.unconfirmed, total: 1.5 } }],
   ['another version', { version: 2 }],
   ['another window', { window_hours: 1 }],
   ['an unknown worker state', { bridge: 'online' }],

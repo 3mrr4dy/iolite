@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useRef } from 'react'
 import { type ProfilePageProps, registerProfilePage } from '@/features/profile/extensions'
 import { dateAndTime, ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileRow, ProfileSection, relativeTime, SectionAction } from '@/features/profile/ProfileParts'
 import { useModel } from '@/model/observable'
-import type { DeskOutcomes, DeskQueue, DeskStatus, WorkerState } from '@/model/whatsapp/deskStatus'
+import type { DeskOutcomes, DeskQueue, DeskStatus, DeskSwitch, WorkerState } from '@/model/whatsapp/deskStatus'
 import { type WhatsAppDesk, whatsAppDesk } from '@/model/whatsapp/WhatsAppDesk'
 
 const workerWords: Record<WorkerState, string> = {
@@ -17,6 +17,8 @@ const workerWords: Record<WorkerState, string> = {
   unexpected: 'Unexpected answer',
   not_configured: 'Not set up'
 }
+
+const switchWords: Record<DeskSwitch, string> = { on: 'On', off: 'Off', unreadable: 'Couldn’t be read' }
 
 export function WhatsAppStatus({ desk, online }: { desk: WhatsAppDesk; online: boolean }) {
   useModel(desk)
@@ -57,28 +59,76 @@ export function WhatsAppStatus({ desk, online }: { desk: WhatsAppDesk; online: b
   }
   return (
     <ProfileForm>
-      <Worker status={status} refresh={refresh} />
+      <Setup status={status} refresh={refresh} />
+      <Unconfirmed unconfirmed={status.unconfirmed} now={status.checkedAt} />
       <Queue queue={status.queue} now={status.checkedAt} />
       <Outcomes outcomes={status.outcomes} />
     </ProfileForm>
   )
 }
 
-function Worker({ status, refresh }: { status: DeskStatus; refresh: ReactNode }) {
-  const { worker, configured } = status
+function Setup({ status, refresh }: { status: DeskStatus; refresh: ReactNode }) {
+  const { worker, configured, reception } = status
+  const note = setupNote(status)
   return (
     <ProfileSection
       title={`Checked ${dateAndTime(status.checkedAt)}`}
       action={refresh}
-      footer="The worker writes the replies. Ready doesn’t mean WhatsApp itself is online."
+      footer="On means it’s set up. Ready covers only the worker that writes the replies. Neither shows whether WhatsApp or the linked number is online."
     >
+      {note && <ProfileNote tone="ink">{note}</ProfileNote>}
+      {reception && <Line label="WhatsApp sender" value={switchWords[reception.sender]} />}
+      {reception && <Line label="Replies to you" value={switchWords[reception.owner]} />}
+      <Line label="Reply model" value={configured.assistant ? 'Set up' : 'Not set up'} />
       <Line label="Reply worker" value={workerWords[worker]} />
-      {!configured.assistant && <Line label="Reply model" value="Not set up" />}
       {/* Without its bridge the worker already says Not set up. */}
       {!configured.ownerBridge && worker !== 'not_configured' && <Line label="Private chat" value="Not set up" />}
     </ProfileSection>
   )
 }
+
+/** What stops replies, or else what isn't known. Nothing when every check is on. */
+function setupNote({ worker, configured, reception }: DeskStatus): string | null {
+  const reasons = [
+    reception?.sender === 'off' && 'Harkbook has no active default WuAPI sender.',
+    reception?.owner === 'off' && 'Replies to you are turned off.',
+    !configured.assistant && 'The reply model isn’t set up.'
+  ].filter((reason) => reason !== false)
+  if (reasons.length > 0) return ['The assistant can’t reply to you.', ...reasons, worker === 'ready' && 'The worker itself is ready.'].filter(Boolean).join(' ')
+  if (!reception) return 'This plugin version doesn’t say whether the sender and replies to you are on. Update the plugin to see them.'
+  if (reception.sender === 'unreadable' || reception.owner === 'unreadable') return 'Some of this couldn’t be read, so replies may be off. Refresh to check again.'
+  return null
+}
+
+function Unconfirmed({ unconfirmed, now }: { unconfirmed: DeskStatus['unconfirmed']; now: number }) {
+  const title = 'Waiting for confirmation, any age'
+  if (unconfirmed === undefined) {
+    return (
+      <ProfileSection title={title}>
+        <ProfileNote>This plugin version doesn’t count these. Update the plugin to see them.</ProfileNote>
+      </ProfileSection>
+    )
+  }
+  if (!unconfirmed) return <Unread title={title} />
+  const { total, undated, oldest } = unconfirmed
+  if (total === 0) {
+    return (
+      <ProfileSection title={title}>
+        <ProfileNote>Nothing waiting for confirmation</ProfileNote>
+      </ProfileSection>
+    )
+  }
+  return (
+    <ProfileSection title={title} footer="These replies may already have gone out. Don’t resend. Check the chat in WhatsApp.">
+      <Line label="Not confirmed" value={total.toLocaleString()} />
+      {undated > 0 && <Line label="Without a time" value={undated.toLocaleString()} />}
+      <Line label="Oldest" value={oldest === null ? 'Unknown' : age(oldest, now)} />
+    </ProfileSection>
+  )
+}
+
+/** As it was when the gateway checked, by its clock, so never in the future. */
+const age = (time: number, checked: number) => relativeTime(Math.min(time, checked), checked)
 
 function Queue({ queue, now }: { queue: DeskQueue | null; now: number }) {
   if (!queue) return <Unread title="In the queue now" />
@@ -91,7 +141,7 @@ function Queue({ queue, now }: { queue: DeskQueue | null; now: number }) {
   return (
     <ProfileSection title="In the queue now" footer={queue.fenced > 0 && startedWords(queue.fenced, queue.total)}>
       {rows.length === 0 ? <ProfileNote>Nothing waiting</ProfileNote> : rows.map(([label, value]) => <Line key={label} label={label} value={value.toLocaleString()} />)}
-      {queue.oldestReceived !== null && <Line label="Oldest received" value={relativeTime(queue.oldestReceived, now)} />}
+      {queue.oldestReceived !== null && <Line label="Oldest received" value={age(queue.oldestReceived, now)} />}
     </ProfileSection>
   )
 }
@@ -102,7 +152,7 @@ function startedWords(started: number, total: number): string {
 }
 
 function Outcomes({ outcomes }: { outcomes: DeskOutcomes | null }) {
-  const title = 'Updated in the last 24 hours'
+  const title = 'Status changed in the last 24 hours'
   if (!outcomes) return <Unread title={title} />
   const rows = some([
     ['Sent', outcomes.sent],
@@ -117,14 +167,14 @@ function Outcomes({ outcomes }: { outcomes: DeskOutcomes | null }) {
       footer={
         rows.length > 0 && (
           <div className="flex flex-col gap-1">
-            {outcomes.unknown > 0 && <p className="text-ink">Unknown may have gone out. Don’t resend; check the chat in WhatsApp.</p>}
+            {outcomes.unknown > 0 && <p className="text-ink">Unknown may have gone out. Don’t resend. Check the chat in WhatsApp.</p>}
             {outcomes.sent > 0 && <p>Sent includes reactions, and doesn’t confirm delivery.</p>}
-            <p>A reply can be here and in the queue, so don’t add the two.</p>
+            <p>A reply can be in more than one of these lists, so don’t add them up.</p>
           </div>
         )
       }
     >
-      {rows.length === 0 ? <ProfileNote>No private replies</ProfileNote> : rows.map(([label, value]) => <Line key={label} label={label} value={value.toLocaleString()} />)}
+      {rows.length === 0 ? <ProfileNote>No status changes</ProfileNote> : rows.map(([label, value]) => <Line key={label} label={label} value={value.toLocaleString()} />)}
       {outcomes.lastChange !== null && <Line label="Last change" value={dateAndTime(outcomes.lastChange)} />}
     </ProfileSection>
   )
@@ -135,7 +185,7 @@ const some = (rows: Array<[string, number]>) => rows.filter(([, value]) => value
 function Unread({ title }: { title: string }) {
   return (
     <ProfileSection title={title}>
-      <ProfileNote>Couldn’t be read this time.</ProfileNote>
+      <ProfileNote>Couldn’t be read this time. Refresh to try again.</ProfileNote>
     </ProfileSection>
   )
 }

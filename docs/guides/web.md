@@ -115,16 +115,21 @@ Open **Apps → Activity** from either sidebar to see work in progress, decision
 waiting for you, and upcoming routines. **History** shows earlier runs. A failed
 routine might have finished some steps. Check the transcript before running it again.
 
-A Bot whose Hermes profile is `whatsapp`, on a gateway with the `whatsapp-desk` plugin,
-also has **WhatsApp Status**: a button beside the chat's other tools, in its **…** menu, and
-a row on its profile. It shows counts only, never messages, and it can't send anything.
+For a Bot with the `whatsapp` profile and the `whatsapp-desk` plugin, open
+**WhatsApp Status** beside the chat tools, in the **…** menu or on the profile.
+It shows counts and settings. It has no message text or send controls.
 
-- **Reply worker** says whether the part that writes replies answers. **Ready** doesn't
-  mean WhatsApp itself is online.
-- **In the queue now** is what's waiting at that moment. **Updated in the last 24 hours**
-  is what changed in the last day. A reply can be in both, so don't add them together.
-- **Sent** includes reactions and doesn't confirm delivery. **Unknown** may have gone
-  out: check the chat in WhatsApp, and don't resend.
+- Check **WhatsApp sender**, **Replies to you** and **Reply model** if you
+  aren't getting replies. A ready **Reply worker** only means the worker
+  responded. These checks can't prove the linked phone is online.
+- **Waiting for confirmation, any age** includes older replies the provider
+  hasn't confirmed. The oldest time is unknown if any pending reply has no
+  reliable timestamp. Check the chat in WhatsApp before considering another send.
+- **In the queue now** shows work awaiting processing. **Status changed in
+  the last 24 hours** counts recent state changes. A reply may appear in
+  more than one section. Avoid adding the counts together.
+- **Sent** includes reactions and doesn't confirm delivery. **Unknown** means
+  a reply may already have gone out.
 
 It reads when you open it and when you choose **Refresh**. If it says it was read
 several times just now, wait a minute.

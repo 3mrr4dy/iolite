@@ -30,6 +30,25 @@ export interface DeskQueue {
   oldestReceived: number | null
 }
 
+/** One setting as the plugin found it. On is set up, and says nothing about WhatsApp being online. */
+export type DeskSwitch = 'on' | 'off' | 'unreadable'
+
+/** What replies need besides the worker and its model. */
+export interface DeskReception {
+  /** A default, active WhatsApp sender. */
+  sender: DeskSwitch
+  /** The owner's own permission to get private replies. */
+  owner: DeskSwitch
+}
+
+/** Every reply still waiting for the provider to confirm it, however old. Neither the queue nor the last day's outcomes. */
+export interface DeskUnconfirmed {
+  total: number
+  /** How many of those have no time. With any, the oldest isn't known. */
+  undated: number
+  oldest: number | null
+}
+
 export interface DeskStatus {
   checkedAt: number
   worker: WorkerState
@@ -37,6 +56,10 @@ export interface DeskStatus {
   /** `null` when the plugin couldn't read it, which isn't the same as nothing there. */
   outcomes: DeskOutcomes | null
   queue: DeskQueue | null
+  /** `undefined` from a plugin too old to say, which isn't the same as on. */
+  reception: DeskReception | undefined
+  /** `undefined` from a plugin too old to say, `null` when it couldn't be read. */
+  unconfirmed: DeskUnconfirmed | null | undefined
 }
 
 export type DeskRefusal = 'busy' | 'unavailable' | 'profile_only'
@@ -107,6 +130,29 @@ function queue(value: unknown): DeskQueue | null {
   return read
 }
 
+const switches: readonly unknown[] = ['on', 'off', 'unreadable'] satisfies DeskSwitch[]
+
+function oneSwitch(value: unknown): DeskSwitch {
+  if (!switches.includes(value)) throw new Unreadable()
+  return value as DeskSwitch
+}
+
+function reception(value: unknown): DeskReception | undefined {
+  if (value === undefined) return undefined
+  const from = fields(value)
+  return { sender: oneSwitch(from.sender), owner: oneSwitch(from.owner) }
+}
+
+function unconfirmed(value: unknown): DeskUnconfirmed | null | undefined {
+  if (value === undefined || value === null) return value
+  const from = fields(value)
+  const read: DeskUnconfirmed = { total: count(from.total), undated: count(from.undated), oldest: timeOrNone(from.oldest_at) }
+  // One without a time could be the oldest, so a time beside it would be a guess.
+  const isDated = read.total > 0 && read.undated === 0
+  if (read.undated > read.total || isDated !== (read.oldest !== null)) throw new Unreadable()
+  return read
+}
+
 const workerStates: readonly unknown[] = ['ready', 'unreachable', 'unexpected', 'not_configured'] satisfies WorkerState[]
 const refusals: readonly unknown[] = ['busy', 'unavailable', 'profile_only'] satisfies DeskRefusal[]
 
@@ -127,7 +173,9 @@ export function parseDeskStatus(answer: unknown): DeskStatus | null {
       worker: from.bridge as WorkerState,
       configured: { assistant: flag(configured.assistant), ownerBridge: flag(configured.owner_bridge) },
       outcomes: outcomes(from.outcomes),
-      queue: queue(from.queue)
+      queue: queue(from.queue),
+      reception: reception(from.reception),
+      unconfirmed: unconfirmed(from.unconfirmed)
     }
   } catch (error) {
     if (error instanceof Unreadable) return null

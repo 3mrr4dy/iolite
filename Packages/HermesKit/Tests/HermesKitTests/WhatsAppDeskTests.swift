@@ -53,6 +53,53 @@ struct WhatsAppDeskTests {
         #expect(status.outcomes != nil)
     }
 
+    /// The same answer with what a newer plugin adds.
+    private func newer(
+        reception: String = #"{"sender":"on","owner":"on"}"#,
+        unconfirmed: String = #"{"total":6,"undated":0,"oldest_at":"2026-12-26T10:00:00Z"}"#
+    ) -> String {
+        Self.answer.dropLast() + #","reception":\#(reception),"unconfirmed":\#(unconfirmed)}"#
+    }
+
+    @Test func keepsAnOlderPluginsSilenceApartFromOnAndUnreadable() throws {
+        let old = try #require(read(Self.answer))
+        #expect(old.reception == nil)
+        #expect(old.confirmations == .notReported)
+        let new = try #require(read(newer()))
+        #expect(new.reception == .init(sender: .on, owner: .on))
+        let oldest = new.checkedAt.addingTimeInterval(-5 * 86_400)
+        #expect(new.confirmations == .read(.init(total: 6, undated: 0, oldest: oldest)))
+        let partly = try #require(
+            read(newer(reception: #"{"sender":"unreadable","owner":"off"}"#, unconfirmed: "null")))
+        #expect(partly.reception == .init(sender: .unreadable, owner: .off))
+        #expect(partly.confirmations == .unreadable)
+    }
+
+    @Test(arguments: [(0, 0), (6, 1), (6, 6)])
+    func hasNoOldestTimeForNoneOrWithOneUndated(_ total: Int, _ undated: Int) throws {
+        let status = try #require(
+            read(newer(unconfirmed: #"{"total":\#(total),"undated":\#(undated),"oldest_at":null}"#)))
+        #expect(status.confirmations == .read(.init(total: total, undated: undated, oldest: nil)))
+    }
+
+    @Test(arguments: [
+        #"{"total":1,"undated":2,"oldest_at":null}"#,
+        #"{"total":6,"undated":1,"oldest_at":"2026-12-26T10:00:00Z"}"#,
+        #"{"total":0,"undated":0,"oldest_at":"2026-12-26T10:00:00Z"}"#,
+        #"{"total":6,"undated":0,"oldest_at":null}"#,
+        #"{"total":6,"undated":1}"#,
+        #"{"total":6,"undated":0,"oldest_at":"yesterday"}"#,
+        #"{"total":-1,"undated":0,"oldest_at":null}"#,
+    ])
+    func refusesConfirmationsThatContradictThemselves(_ unconfirmed: String) {
+        #expect(read(newer(unconfirmed: unconfirmed)) == nil)
+    }
+
+    @Test(arguments: ["null", #"{"sender":"on"}"#, #"{"sender":"yes","owner":"on"}"#, #"{"sender":true,"owner":"on"}"#])
+    func refusesSettingsItDoesNotKnow(_ reception: String) {
+        #expect(read(newer(reception: reception)) == nil)
+    }
+
     @Test(arguments: [
         (#""version":1"#, #""version":2"#),
         (#""window_hours":24"#, #""window_hours":1"#),
