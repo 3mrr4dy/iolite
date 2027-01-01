@@ -481,6 +481,8 @@ final class MacTasks {
 
     /// An app picks its own name. Some hold invisible marks, and none may break out of the card's quotes.
     static func displayName(_ name: String?, bundle: String) -> String {
+        if bundle == Bundle.main.bundleIdentifier, let product = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String,
+           product == "iolite" { return product }
         let hidden: Set<Unicode.GeneralCategory> = [.control, .format, .surrogate, .lineSeparator, .paragraphSeparator]
         let scalars = (name ?? "").unicodeScalars.filter { !hidden.contains($0.properties.generalCategory) && !"“”".unicodeScalars.contains($0) }
         let plain = String(String.UnicodeScalarView(scalars.prefix(80))).trimmingCharacters(in: .whitespaces)

@@ -12,7 +12,7 @@ import { ConnectPhoneSection } from '@/features/connectPhone/ConnectPhone'
 import { findSettings } from '@/features/settings/settingsIndex'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
 import { dropPairingFragment } from '@/lib/pairingFragment'
-import { phoneWebApp } from '@/lib/phoneOrigin'
+import { phoneOrigin, phoneWebApp, publicOrigin } from '@/lib/phoneOrigin'
 import type { AppModel } from '@/model/AppModel'
 import { AppProvider } from '@/model/react'
 
@@ -85,7 +85,7 @@ function scan(source: string): string | undefined {
 it('prefers the build’s address, takes a tailnet page’s own, and trusts nothing else', () => {
   expect(phoneWebApp({ origin: 'http://localhost:9186' })).toBe(address)
   expect(phoneWebApp({ origin: 'https://other.example.ts.net' })).toBe(address)
-  for (const unset of ['', 'https://bot.example.com', `${address}/?token=1`]) {
+  for (const unset of ['', 'http://bot.example.com', `${address}/?token=1`]) {
     vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', unset)
     expect(phoneWebApp({ origin: 'https://other.example.ts.net' })).toBe('https://other.example.ts.net')
     for (const origin of ['http://localhost:9186', 'http://other.example.ts.net', 'https://other.example.ts.net:8443', 'https://bot.example.com', 'null']) expect(phoneWebApp({ origin }), origin).toBeNull()
@@ -236,7 +236,7 @@ it('says so when the browser refuses to copy', async () => {
 
 it('explains what to do when an older server has no address to trust', async () => {
   older()
-  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', 'https://bot.example.com')
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', '')
   await openFromSettings()
   await vi.waitFor(() => expect(dialog()!.textContent).toContain('.ts.net'))
   expect(dialog()!.querySelector('img')).toBeNull()
@@ -265,4 +265,106 @@ it('opens from the sidebar’s gateway menu', async () => {
   await openGatewayMenu()
   await act(async () => named('[role=menuitem]', 'Connect Phone by QR')!.click())
   expect(dialog()?.textContent).toContain('Connect your phone')
+})
+
+const pinned = 'https://iolite.example.org'
+const typed = 'ABCD2345WXYZ'
+/** A build with a public address, and a server that makes both kinds of code. */
+const openPublic = async () => {
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', pinned)
+  answers[base] = () => Response.json({ code: asked.mock.lastCall![1].body === '{"kind":"browser"}' ? typed : code, expires_in: 120, origin: pinned })
+  await openFromSettings()
+}
+const toComputer = () => act(async () => named('button', 'Sign In on Another Computer')!.click())
+const shown = () => dialog()!.querySelector('[data-secret]')?.textContent
+
+it('takes a public address only from the build, and only a clean one', () => {
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', pinned)
+  expect([publicOrigin(), phoneOrigin(), phoneWebApp({ origin: 'https://other.example.ts.net' })]).toEqual([pinned, pinned, pinned])
+  const bad = [
+    '', 'http://iolite.example.org', pinned + '/', pinned + '/x', pinned + '?a', pinned + '#a', pinned + ':443', pinned + '.', pinned + '\n', ' ' + pinned, 'https://me:pw@iolite.example.org',
+    'https://Iolite.example.org', 'https://*.example.org', 'https://iolite', 'https://localhost', 'https://iolite.localhost', 'https://iolite.local', 'https://100.101.102.103', 'https://[::1]',
+    'https://ts.net', 'https://-a.example.org', 'https://a..example.org', 'https://' + 'a'.repeat(64) + '.example.org'
+  ]
+  for (const value of bad) {
+    vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', value)
+    expect(phoneOrigin(), value).toBeNull()
+  }
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', address)
+  expect([publicOrigin(), phoneOrigin()]).toEqual([null, address])
+})
+
+it('offers no computer code in a private build or the demo', async () => {
+  await openFromSettings()
+  await drawn()
+  expect(named('button', 'Another Computer')).toBeUndefined()
+  expect(dialog()!.textContent).toContain('Tailscale')
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', pinned)
+  await show(<ConnectPhoneSection key="demo" demo />)
+  await act(async () => named('button', 'Connect Phone by QR')!.click())
+  expect(dialog()!.textContent).toContain('This is the demo')
+  expect(named('button', 'Another Computer')).toBeUndefined()
+})
+
+it('opens with the QR code at a public address too, and says nothing of Tailscale', async () => {
+  await openPublic()
+  expect(scan((await drawn()).src)).toBe(`${pinned}/#iolite-pair=${code}`)
+  expect(dialog()!.textContent).not.toContain('Tailscale')
+  expect(callsTo(base)).toEqual(['{}'])
+})
+
+it('swaps the QR code for one to type and back, taking each back first', async () => {
+  await openPublic()
+  await drawn()
+  await toComputer()
+  await vi.waitFor(() => expect(shown()).toBe('ABCD 2345 WXYZ'))
+  expect(dialog()!.querySelector('img')).toBeNull()
+  expect(dialog()!.textContent).toContain('iolite.example.org')
+  expect(document.getElementById(dialog()!.getAttribute('aria-labelledby')!)?.textContent).toBe('Sign in on another computer')
+  await act(async () => named('button', 'Back to QR Code')!.click())
+  await drawn()
+  expect(asked.mock.calls.filter(([to]) => to !== base + '/status').map(([to, init]) => [to, init.body])).toEqual([
+    [base, '{}'],
+    [base + '/cancel', JSON.stringify({ code })],
+    [base, '{"kind":"browser"}'],
+    [base + '/cancel', JSON.stringify({ code: typed })],
+    [base, '{}']
+  ])
+})
+
+it('only shows the typed code: no link, copy, storage, log or spoken status', async () => {
+  const said = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name))
+  await openPublic()
+  await toComputer()
+  await vi.waitFor(() => expect(shown()).toBeDefined())
+  expect(dialog()!.querySelector('a')).toBeNull()
+  expect(named('button', 'Copy')).toBeUndefined()
+  expect(dialog()!.querySelector('[role=status]')!.textContent).toBe('The code is ready. Waiting for your other computer.')
+  const kept = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.location.href, copied.mock.calls, said.flatMap((spy) => spy.mock.calls.map(String))])
+  for (const form of [typed, 'ABCD 2345']) expect(kept).not.toContain(form)
+  await act(async () => document.querySelector<HTMLElement>('[data-slot=dialog-close]')!.click())
+  expect(callsTo(base + '/cancel').at(-1)).toBe(JSON.stringify({ code: typed }))
+  expect(document.documentElement.outerHTML).not.toContain('ABCD 2345')
+  // The next opening is the phone's again.
+  await act(async () => named('button', 'Connect Phone by QR')!.click())
+  await drawn()
+  expect(callsTo(base).at(-1)).toBe('{}')
+})
+
+it('says when the other computer is signed in', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] })
+  await openPublic()
+  await toComputer()
+  answers[base + '/status'] = () => Response.json({ status: 'paired' })
+  await act(async () => void (await vi.advanceTimersByTimeAsync(2100)))
+  expect(dialog()!.textContent).toContain('That computer is signed in')
+})
+
+it('offers no bare address or other sign-in when a public server is older', async () => {
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', pinned)
+  older()
+  await openFromSettings()
+  await vi.waitFor(() => expect(dialog()!.textContent).toContain('Update your server'))
+  expect(dialog()!.querySelector('img, a')).toBeNull()
+  expect(dialog()!.textContent).not.toMatch(/Tailscale|ts\.net|password/i)
 })

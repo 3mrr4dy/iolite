@@ -14,7 +14,7 @@ vi.mock('@/features/sessionWorkspace/useSessionMessageSearch', () => ({
 vi.mock('@/features/sessionWorkspace/SessionMessageResults', () => ({ SessionMessageResults: () => <p>Search messages</p> }))
 import { continueElsewhere, isLoopback, pastedSession } from '@/features/sessionWorkspace/handOff'
 import { sessionMenu, SessionSidebar, type WorkspaceRow } from '@/features/sessionWorkspace/SessionSidebar'
-import { phoneOrigin } from '@/lib/phoneOrigin'
+import { tailnetOrigin } from '@/lib/phoneOrigin'
 
 const id = '@work:alpha'
 const secure = { origin: 'https://bot.example.com', hostname: 'bot.example.com' }
@@ -78,13 +78,19 @@ it('links to the build’s phone address from localhost, and only from there', a
   expect(pastedSession(writeText.mock.calls[0][0] as string)).toBe(id)
 })
 
+it('links to a public address the build names', async () => {
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', 'https://iolite.example.org')
+  await continueElsewhere('g1', id, false, mac)
+  expect(writeText).toHaveBeenCalledWith('https://iolite.example.org/g/g1/sessions/%40work%3Aalpha')
+})
+
 it('keeps the code when the build’s phone address isn’t a clean tailnet origin', async () => {
   const bad = [
     undefined, '', 'http://bot.example.ts.net', 'https://bot.example.ts.net/', 'https://bot.example.ts.net/x', 'https://bot.example.ts.net?a', 'https://bot.example.ts.net#a',
     'https://bot.example.ts.net:443', 'https://me:pw@bot.example.ts.net', 'https://Bot.example.ts.net', 'HTTPS://bot.example.ts.net', ' https://bot.example.ts.net', 'https://bot.example.ts.net\n',
     'https://ts.net', 'https://.ts.net', 'https://bot..ts.net', 'https://bot.example.ts.net.', 'https://evilts.net', 'https://bot.ts.net.example.com', 'https://bot.example.com\\.ts.net', 'https://localhost', 'https://100.101.102.103'
   ]
-  for (const value of bad) expect(phoneOrigin(value ?? null), String(value)).toBeNull()
+  for (const value of bad) expect(tailnetOrigin(value), String(value)).toBeNull()
   vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', 'https://bot.example.ts.net/')
   await continueElsewhere('g1', id, false, mac)
   expect(writeText).toHaveBeenCalledWith('usual-session:%40work%3Aalpha')

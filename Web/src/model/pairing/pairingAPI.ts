@@ -1,11 +1,14 @@
 /**
- * The three calls that let a phone sign in by scanning, all to the page's own origin: the sign-in
+ * The three calls that let a phone sign in by scanning, or a computer by typing a code, all to the page's own origin: the sign-in
  * being shared is the one to this iolite server, not a gateway's, so they don't go through
  * `gatewayFetch`. A code is as good as a password while it lasts. It's only ever in a request's
  * body, and no error here carries a request's or an answer's words.
  */
 
-/** Why there's no code. `older`: this server can't pair by scan yet. */
+/** Who the code is for: a phone that scans it, or a browser on another computer where it's typed. */
+export type PairingKind = 'phone' | 'browser'
+
+/** Why there's no code. `older`: this server can't make that kind yet. */
 export type PairingProblem = 'older' | 'signIn' | 'refused' | 'busy' | 'offline' | 'address' | 'server'
 
 export class PairingFailure extends Error {
@@ -16,7 +19,7 @@ export class PairingFailure extends Error {
 
 export interface PairingAPI {
   /** The server's answer as it came: `PhonePairing` decides whether to trust it. */
-  issue(): Promise<unknown>
+  issue(kind: PairingKind): Promise<unknown>
   status(code: string, signal: AbortSignal): Promise<unknown>
   cancel(code: string): Promise<void>
 }
@@ -62,7 +65,7 @@ async function read(response: Response): Promise<unknown> {
 }
 
 export const pairingAPI: PairingAPI = {
-  issue: async () => read(await post(path, {}, { signal: AbortSignal.timeout(patience) })),
+  issue: async (kind) => read(await post(path, kind === 'browser' ? { kind } : {}, { signal: AbortSignal.timeout(patience) })),
   status: async (code, signal) => read(await post(path + '/status', { code }, { signal })),
   // `keepalive`: closing the page is one way to close the dialog.
   cancel: async (code) => void (await post(path + '/cancel', { code }, { keepalive: true }))

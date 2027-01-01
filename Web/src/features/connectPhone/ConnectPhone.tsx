@@ -6,8 +6,16 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PairingCode } from '@/features/connectPhone/PairingCode'
 import { SettingsSection } from '@/features/settings/parts'
+import type { PairingKind } from '@/model/pairing/pairingAPI'
 
 export function ConnectPhoneDialog({ demo = false, open, onOpenChange }: { demo?: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [codeFor, setCodeFor] = useState<PairingKind>('phone')
+  const [wasOpen, setWasOpen] = useState(open)
+  // Every opening starts with the phone's code. A computer's is only ever asked for by its button.
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setCodeFor('phone')
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-5 bg-floating shadow-float sm:max-w-[640px]">
@@ -15,12 +23,12 @@ export function ConnectPhoneDialog({ demo = false, open, onOpenChange }: { demo?
           <div className="flex items-center gap-3">
             <IoStone className="size-10 shrink-0" />
             <div className="flex min-w-0 flex-col gap-0.5">
-              <DialogTitle>Connect your phone</DialogTitle>
-              <DialogDescription>Scan once to use iolite on your phone.</DialogDescription>
+              <DialogTitle>{codeFor === 'browser' ? 'Sign in on another computer' : 'Connect your phone'}</DialogTitle>
+              <DialogDescription>{codeFor === 'browser' ? 'Type a one-time code in its browser.' : 'Scan once to use iolite on your phone.'}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
-        <PairingCode demo={demo} open={open} onDone={() => onOpenChange(false)} />
+        <PairingCode demo={demo} open={open} codeFor={codeFor} onCodeFor={setCodeFor} onDone={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   )

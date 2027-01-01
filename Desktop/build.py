@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
     app = work/(name+'.app')
     resources = app/'Contents/Resources'
     resources.mkdir(parents=True)
-    binary = app/'Contents/MacOS/UsualBot'
+    binary = app/'Contents/MacOS'/('UsualBot' if qa else 'iolite')
     binary.parent.mkdir()
     flags = ['-D', 'DESKTOP_CHECKS', source/'Tests/HeaderChecks.swift', source/'Tests/SettingsChecks.swift', source/'Tests/DraftIntakeChecks.swift'] if qa else []
     run('taskpolicy', '-c', 'utility', 'swiftc', '-swift-version', '5', '-O', '-j', '1',
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
                    if line.startswith('MARKETING_VERSION'))
     version = os.environ.get('USUALBOT_VERSION') or version
     info = dict(CFBundleIdentifier=identifier, CFBundleName=name, CFBundleDisplayName=name,
-        CFBundleExecutable='UsualBot', CFBundlePackageType='APPL', CFBundleIconFile='AppIcon',
+        CFBundleExecutable=binary.name, CFBundlePackageType='APPL', CFBundleIconFile='AppIcon',
         CFBundleVersion=build, CFBundleShortVersionString=version, CFBundleDevelopmentRegion='en',
         CFBundleInfoDictionaryVersion='6.0', LSMinimumSystemVersion='26.0', NSHighResolutionCapable=True,
         NSPrincipalClass='NSApplication', LSApplicationCategoryType='public.app-category.productivity',

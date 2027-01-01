@@ -145,7 +145,7 @@ it('keeps the code through a dropped status answer, but not through an ended sig
 it('sends every call to this origin alone, with the code only in the body', async () => {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json(pending))
   vi.stubGlobal('fetch', fetch)
-  await pairingAPI.issue()
+  await pairingAPI.issue('phone')
   await pairingAPI.status(code, new AbortController().signal)
   await pairingAPI.cancel(code)
   expect(fetch.mock.calls.map(([url, init]) => [url, init.body])).toEqual([
@@ -167,9 +167,99 @@ it.each([[404, 'older'], [405, 'older'], [501, 'older'], [401, 'signIn'], [403, 
 
 it('never quotes an answer that isn’t JSON, and calls a failed request offline', async () => {
   vi.stubGlobal('fetch', async () => new Response(code))
-  const error = await pairingAPI.issue().catch((caught: unknown) => caught)
+  const error = await pairingAPI.issue('phone').catch((caught: unknown) => caught)
   expect(error).toMatchObject({ problem: 'server' })
   expect(String((error as Error).stack)).not.toContain(code)
   vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')))
-  await expect(pairingAPI.issue()).rejects.toMatchObject({ problem: 'offline' })
+  await expect(pairingAPI.issue('phone')).rejects.toMatchObject({ problem: 'offline' })
+})
+
+const pinned = 'https://iolite.example.org'
+const typed = 'ABCD2345WXYZ'
+const typedAnswer = { code: typed, expires_in: 120, origin: pinned }
+
+it('asks for a computer’s code by its kind, and nothing else', async () => {
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json(typedAnswer))
+  vi.stubGlobal('fetch', fetch)
+  await pairingAPI.issue('browser')
+  expect(fetch.mock.calls.map(([url, init]) => [url, init.body])).toEqual([['/api/iolite/pairings', '{"kind":"browser"}']])
+})
+
+it('takes the other kind’s code back before asking for the new one, both ways', async () => {
+  let cancelled: () => void = () => undefined
+  cancel.mockImplementation(() => new Promise((resolve) => (cancelled = () => resolve(undefined))))
+  issue.mockImplementation(async (kind) => (kind === 'browser' ? typedAnswer : { ...answer(), origin: pinned }))
+  const pairing = await opened(pinned)
+  for (const [kind, before] of [['browser', code], ['phone', typed]] as const) {
+    const asked = issue.mock.calls.length
+    pairing.close()
+    pairing.start(kind)
+    await settle()
+    expect(cancel).toHaveBeenLastCalledWith(before)
+    expect(issue).toHaveBeenCalledTimes(asked)
+    expect(pairing.state).toEqual({ kind: 'starting' })
+    cancelled()
+    await settle()
+    expect(issue).toHaveBeenLastCalledWith(kind)
+    expect(pairing.state.kind).toBe('ready')
+  }
+  expect(cancel).toHaveBeenCalledTimes(2)
+})
+
+it('doesn’t wait forever for a stuck cancel, or ask after closing meanwhile', async () => {
+  cancel.mockReturnValue(new Promise(() => undefined))
+  const pairing = await opened(origin)
+  pairing.start('browser')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(issue).toHaveBeenCalledTimes(2)
+  pairing.start('phone')
+  pairing.close()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(issue).toHaveBeenCalledTimes(2)
+})
+
+it('shows a typed code with its address, watches it, and never puts it in a link', async () => {
+  issue.mockResolvedValue(typedAnswer)
+  const pairing = make(pinned)
+  pairing.start('browser')
+  await settle()
+  expect(pairing.state).toEqual({ kind: 'ready', typed, origin: pinned, secondsLeft: 120 })
+  status.mockResolvedValue({ status: 'paired' })
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(status).toHaveBeenLastCalledWith(typed, expect.any(AbortSignal))
+  expect(pairing.state).toEqual({ kind: 'paired' })
+})
+
+it('takes back the phone code an older server makes instead, shown or late', async () => {
+  const pairing = make(origin)
+  pairing.start('browser')
+  await settle()
+  expect(pairing.state).toEqual({ kind: 'problem', problem: 'older' })
+  pairing.start()
+  await Promise.resolve()
+  pairing.close()
+  await settle()
+  expect(cancel.mock.calls).toEqual([[code], [code]])
+})
+
+it.each(['abcd2345wxyz', 'ABCD-2345-WX', 'ABCD2345WXY', typed + '\n'])('refuses a typed code of the wrong shape: %j', async (value) => {
+  issue.mockResolvedValue({ ...typedAnswer, code: value })
+  const pairing = make(pinned)
+  pairing.start('browser')
+  await settle()
+  expect(pairing.state).toEqual({ kind: 'problem', problem: 'server' })
+})
+
+it.each([
+  ['a public address no build names', null, pinned],
+  ['a public address in a private build', origin, pinned],
+  ['another public address', pinned, 'https://iolite.example.com'],
+  ['a tailnet address in a public build', pinned, origin],
+  ['no address', pinned, undefined],
+  ['no address, with none built in', null, undefined]
+])('trusts no code for %s', async (_, configured, named) => {
+  issue.mockResolvedValue({ ...answer(), origin: named })
+  const pairing = await opened(configured)
+  expect(pairing.state).toEqual({ kind: 'problem', problem: 'address' })
+  expect(cancel.mock.calls).toEqual([[code]])
 })

@@ -1,22 +1,26 @@
 /**
- * One open Connect Phone dialog: asks for a code when it opens, watches whether a phone used it, and
- * takes it back when it closes. The code lives only in this object, and only while it can be scanned.
+ * One open Connect Phone dialog: asks for a code when it opens, watches whether it was used, and
+ * takes it back when it closes. The code lives only in this object, and only while it can be used.
  */
-import { phoneOrigin } from '@/lib/phoneOrigin'
+import { phoneOrigin, tailnetOrigin } from '@/lib/phoneOrigin'
 import { Observable } from '@/model/observable'
-import { type PairingAPI, PairingFailure, type PairingProblem } from '@/model/pairing/pairingAPI'
+import { type PairingAPI, PairingFailure, type PairingKind, type PairingProblem } from '@/model/pairing/pairingAPI'
 
 export type PairingState =
   | { kind: 'starting' }
   /** `link` holds the code: draw it, and nothing else. */
   | { kind: 'ready'; link: string; secondsLeft: number }
+  /** For a computer: the code to read and type there, never in a link, and the address to open. */
+  | { kind: 'ready'; typed: string; origin: string; secondsLeft: number }
   | { kind: 'paired' }
   | { kind: 'expired' }
   /** The dialog is fading out. */
   | { kind: 'closed' }
   | { kind: 'problem'; problem: PairingProblem }
 
-const codeShape = /^[A-Za-z0-9_-]{43}$/
+const codeShapes: Record<PairingKind, RegExp> = { phone: /^[A-Za-z0-9_-]{43}$/, browser: /^[A-Z0-9]{12}$/ }
+/** How long a switch waits for the other code's cancel. A stuck one mustn't block the dialog. */
+const cancelPatience = 3000
 /** Codes last two minutes. A server that says far more isn't following the contract. */
 const longestLife = 600
 const pollEvery = 2000
@@ -31,6 +35,9 @@ export const pairingLink = (origin: string, code: string) => `${origin}/#iolite-
 export class PhonePairing extends Observable {
   state: PairingState = { kind: 'starting' }
   private code: string | null = null
+  private codeFor: PairingKind = 'phone'
+  /** The last cancel sent. */
+  private cancelled: Promise<unknown> = Promise.resolve()
   private deadline = 0
   /** Moves on every open, refresh and close, so an answer to an earlier one is known for late. */
   private run = 0
@@ -48,13 +55,18 @@ export class PhonePairing extends Observable {
   }
 
   /** Asks for a code, giving up the one shown. Only opening the dialog or pressing its button does this. */
-  start() {
+  start(codeFor: PairingKind = this.codeFor) {
     const run = this.drop()
+    const switched = codeFor !== this.codeFor
+    this.codeFor = codeFor
     this.show({ kind: 'starting' })
     // React opens, closes and opens again in development. Waiting a moment makes that one code, not two.
-    queueMicrotask(() => {
+    const ask = () => {
       if (run === this.run) void this.issue(run)
-    })
+    }
+    // Changing between the two kinds takes the other one back first, so both are never live at once.
+    if (switched) void Promise.race([this.cancelled, new Promise((resolve) => setTimeout(resolve, cancelPatience))]).then(ask)
+    else queueMicrotask(ask)
   }
 
   /** The dialog closed. A result stays as it is while the dialog fades. */
@@ -106,35 +118,45 @@ export class PhonePairing extends Observable {
 
   private takeBack(code: string) {
     // Best effort: the server drops it by itself within two minutes.
-    this.api.cancel(code).catch(() => undefined)
+    this.cancelled = this.api.cancel(code).catch(() => undefined)
   }
 
   private async issue(run: number) {
     const asked = Date.now()
+    const { codeFor } = this
     let answer: Record<string, unknown>
     try {
-      answer = fields(await this.api.issue())
+      answer = fields(await this.api.issue(codeFor))
     } catch (error) {
       if (run === this.run) this.show({ kind: 'problem', problem: error instanceof PairingFailure ? error.problem : 'server' })
       return
     }
-    const code = typeof answer.code === 'string' && codeShape.test(answer.code) ? answer.code : null
+    const given = (kind: PairingKind) => (typeof answer.code === 'string' && codeShapes[kind].test(answer.code) ? answer.code : null)
+    const code = given(codeFor)
+    const ignored = codeFor === 'browser' ? given('phone') : null
     if (run !== this.run) {
-      if (code) this.takeBack(code)
+      const late = code ?? ignored
+      if (late) this.takeBack(late)
       return
     }
-    const origin = phoneOrigin(answer.origin)
+    if (ignored) {
+      // A server that doesn't know the kind made a phone's code instead.
+      this.takeBack(ignored)
+      return this.show({ kind: 'problem', problem: 'older' })
+    }
+    // A public address counts only when the build names that very one.
+    const origin = this.configured === null ? tailnetOrigin(answer.origin) : answer.origin === this.configured ? this.configured : null
     const life = answer.expires_in
     const lasts = typeof life === 'number' && life > 0 && life <= longestLife
-    const trusted = origin !== null && (this.configured === null || origin === this.configured)
-    if (!code || !lasts || !trusted) {
+    if (!code || !lasts || !origin) {
       if (code) this.takeBack(code)
       return this.show({ kind: 'problem', problem: code && lasts ? 'address' : 'server' })
     }
     this.code = code
     // From when it was asked for, so the code never looks good for longer than it is.
     this.deadline = asked + life * 1000
-    this.show({ kind: 'ready', link: pairingLink(origin, code), secondsLeft: this.secondsLeft() })
+    const secondsLeft = this.secondsLeft()
+    this.show(codeFor === 'browser' ? { kind: 'ready', typed: code, origin, secondsLeft } : { kind: 'ready', link: pairingLink(origin, code), secondsLeft })
     this.ticks = setInterval(() => this.tick(), 1000)
     this.pollIn(pollEvery, run)
   }
@@ -150,7 +172,7 @@ export class PhonePairing extends Observable {
     else if (secondsLeft !== this.state.secondsLeft) this.show({ ...this.state, secondsLeft })
   }
 
-  /** Time's up. A phone may have used the code in the last moment, so the server is asked once more. */
+  /** Time's up. Someone may have used the code in the last moment, so the server is asked once more. */
   private expire() {
     const { code, run } = this
     this.forget()
