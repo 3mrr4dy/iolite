@@ -27,7 +27,10 @@ def body(path, name, signature="var body: some View {"):
     text = file.read_text()
     anchor = text.index(signature, text.index("struct " + name))
     pos = anchor + len(signature)
-    file.write_text(text[:pos] + '\n        let _ = LayoutPasses.note("' + name + '")' + text[pos:])
+    mark = '\n        let _ = LayoutPasses.note("' + name + '")'
+    if name == "ThreadPane":
+        mark += '\n        let _ = Self._printChanges()'
+    file.write_text(text[:pos] + mark + text[pos:])
 
 
 body("RootView.swift", "RootView")

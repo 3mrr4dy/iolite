@@ -11,6 +11,7 @@
         }
 
         public static func save() {
+            fflush(nil)
             let current = counts.withLock { $0 }
             let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("LayoutPasses.json")
             let encoder = JSONEncoder()
