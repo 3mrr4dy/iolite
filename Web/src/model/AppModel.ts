@@ -11,7 +11,7 @@ import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
 import { local } from '@/lib/storage'
-import { atPublicAddress, type BrowserSession, browserSession, knownGatewaysKey, type SessionNews, SignOutFailure } from '@/model/browserSession'
+import { type BrowserSession, browserSession, gatewaysFixedHere, knownGatewaysKey, type SessionNews, SignOutFailure } from '@/model/browserSession'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import { Emitter } from '@/model/emitter'
@@ -35,7 +35,7 @@ export interface AppModelOptions {
   makeGateway?: (summary: GatewaySummary, app: AppModel) => GatewayModel
   /** The demo's made-up gateways, instead of the server's. */
   gateways?: GatewaySummary[]
-  /** This browser's own session, at the server's public or tailnet address. Tests pass their own. */
+  /** This browser's own session, behind a Hermes sign-in. Tests pass their own. */
   session?: BrowserSession | null
   /** The server's gateways can't be changed from this page (`gatewaysFixed`). Tests pass their own. */
   gatewaysFixed?: boolean
@@ -92,8 +92,8 @@ export class AppModel extends Observable {
   /** Try Again is asking, while `unsure`. */
   askingAgain = false
   /**
-   * The server's gateways are everyone's, and the public address only uses them: adding, renaming
-   * and signing in to one are done where iolite runs, so nothing here offers them.
+   * The server's gateways are everyone's, and a deployment with a public address only uses them:
+   * its proxies refuse adding, renaming and signing in to one, so nothing here offers them.
    */
   readonly gatewaysFixed: boolean
   readonly events = new Emitter<AppModelEvents>()
@@ -121,7 +121,7 @@ export class AppModel extends Observable {
     this.cache = options.cache ?? offlineCache
     this.gateways = options.gateways ?? info.gateways
     this.session = info.demo ? null : options.session === undefined ? browserSession() : options.session
-    this.gatewaysFixed = !info.demo && (options.gatewaysFixed ?? atPublicAddress())
+    this.gatewaysFixed = !info.demo && (options.gatewaysFixed ?? gatewaysFixedHere())
     this.demoGateways = info.demo ? this.gateways : null
     this.makeGateway = options.makeGateway ?? ((summary) => new GatewayModel({ summary, cache: this.cache }))
   }

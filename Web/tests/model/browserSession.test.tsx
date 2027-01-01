@@ -8,7 +8,7 @@ import type { AppInfo, GatewaySummary } from '@shared/api'
 import { Screen } from '@/App'
 import { SignOutDialog, signOutNoteFor } from '@/features/sidebar/GatewayStatusButton'
 import { AppModel, type AppApi } from '@/model/AppModel'
-import { atPublicAddress, browserSession, type BrowserSession, finishSignOut, forgetBrowserData, type SessionNews, signingOutKey, SignOutFailure } from '@/model/browserSession'
+import { atPublicAddress, browserSession, type BrowserSession, finishSignOut, forgetBrowserData, gatewaysFixedHere, type SessionNews, signingOutKey, SignOutFailure } from '@/model/browserSession'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { FakeLink, fakeHTTP, fakeSharedStore, TestThread } from './fakes'
@@ -162,29 +162,37 @@ describe('signing out of this browser', () => {
 
 describe('where it applies', () => {
   const here = window.location.origin
-  it('is the address the build names, and the tailnet of a build that names one', () => {
+  it('is the address the build names, and its tailnet and private local ones', () => {
     // jsdom's page is http://localhost, as the app's own local page is.
     expect([here, atPublicAddress(), browserSession()]).toEqual(['http://localhost:3000', false, null])
     vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', 'https://iolite.example.org')
     expect(browserSession()).toBeNull()
     const publicPin = 'https://iolite.example.org'
     const tailnet = 'https://host.example.ts.net'
+    const local = 'http://localhost:9186'
     for (const [pin, origin, own, fixed] of [
       [publicPin, publicPin, true, true],
-      [publicPin, tailnet, true, false],
+      [publicPin, tailnet, true, true],
+      [publicPin, local, true, true],
+      // It may be a tailnet install with nothing in front of it that refuses changes.
       [tailnet, tailnet, true, false],
       [publicPin, 'https://other.example.org', false, false],
       [publicPin, 'https://host.example.ts.net.example.org', false, false],
       [publicPin, 'http://iolite.example.org', false, false],
       [publicPin, 'http://host.example.ts.net', false, false],
-      [publicPin, 'http://localhost:9186', false, false],
+      [publicPin, 'http://localhost:9187', false, false],
+      [publicPin, 'http://localhost', false, false],
+      [publicPin, 'https://localhost:9186', false, false],
+      [publicPin, 'http://127.0.0.1:9186', false, false],
+      [tailnet, local, false, false],
+      ['', local, false, false],
       // No address built in: there's no Hermes sign-in in front of it to end.
       ['', tailnet, false, false],
       ['', publicPin, false, false]
     ] as const) {
       vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', pin)
       vi.stubGlobal('window', { location: { origin } })
-      expect([browserSession() !== null, atPublicAddress()], `${pin} at ${origin}`).toEqual([own, fixed])
+      expect([browserSession() !== null, gatewaysFixedHere(), atPublicAddress()], `${pin} at ${origin}`).toEqual([own, fixed, pin !== '' && origin === publicPin])
     }
   })
 
@@ -374,9 +382,13 @@ describe('the dialog', () => {
     expect(dialog().textContent).toContain('Sign out of iolite here?')
     expect(dialog().textContent).toContain('Your other devices stay signed in')
     expect(dialog().textContent).not.toContain('every browser')
-    // The tailnet address takes the Hermes sign-in, the public one only a code.
+    // The private addresses take the Hermes sign-in, the public one only a code.
     expect(dialog().textContent).toContain('sign in with Hermes again')
-    expect(signOutNoteFor(setUp({}, { gatewaysFixed: true }).app)).toContain('new code')
+    expect(signOutNoteFor(setUp({}, { gatewaysFixed: true }).app)).toContain('sign in with Hermes again')
+    atPublic(() => redirect, () => status(401))
+    expect(signOutNoteFor(app)).toContain('new code')
+    vi.unstubAllGlobals()
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     await press()
     expect(dialog().textContent).toContain('Signing Out…')
     expect(onOpenChange).not.toHaveBeenCalled()
@@ -419,7 +431,7 @@ describe('the page instead of the chats', () => {
   it('never asks for a gateway’s sign-in at the public address', async () => {
     const { app } = setUp({}, { gatewaysFixed: true, info: { ...info, gateways: [{ ...work, signedIn: false }] } })
     const { place } = await show(app)
-    expect(place.textContent).toContain('on the computer where iolite runs')
+    expect(place.textContent).toContain('set right on the server')
     expect(place.querySelector('input')).toBeNull()
     expect([...place.querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Try Again', 'Sign Out…'])
   })

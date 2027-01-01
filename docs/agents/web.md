@@ -63,15 +63,20 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
   401` on the upgrade) is retried, not taken for a sign-in that ended.
 - **Signing out behind a Hermes sign-in** (`model/browserSession.ts`): in a build that names its
   address (`VITE_USUALBOT_PHONE_ORIGIN`), a page at that address or on `https://….ts.net` ends only
-  this browser's session, with `POST /auth/logout`, and never the gateways' sign-ins. What the
+  this browser's session. So does `http://localhost:9186`, in a browser or the Mac app, when that
+  address is a public one (`publicOrigin`). It's done with `POST /auth/logout`, and never the gateways' sign-ins. What the
   browser kept is deleted only once `GET /api/auth/me` answers 401. If it still answers 200, nothing
   changes. If the server can't say, `AppModel.signingOut` is `unsure`: every tab hides its chats and
   offers Try Again, and nothing is deleted. A page opened meanwhile asks first (`finishSignOut`), and
-  keeps the data only for the same `provider` and `user_id`. Localhost, the Mac app, and builds that
-  name no address keep the gateway's Sign Out.
-- **Gateways at the public address** (`AppModel.gatewaysFixed`): the proxy there refuses changes to
-  the shared gateways, so no view offers Add Gateway, Rename, a gateway's sign-in or adding a Cloud
-  machine. Use the getter for any new control that changes them. The tailnet address keeps them.
+  keeps the data only for the same `provider` and `user_id`. Any other local address, and builds that
+  name no address, keep the gateway's Sign Out.
+- **Leaving for the sign-in page:** a browser goes to `/login`. The Mac app's window refuses any page
+  but the app's own, so there the page loads `/` anew. Its `/api/app` answers 401, and the page posts
+  `expired`, which has the app open `/login` in a sheet of its own.
+- **Gateways of a deployment with a public address** (`AppModel.gatewaysFixed`): its proxies refuse
+  changes to the shared gateways at all three addresses, so no view offers Add Gateway, Rename, a
+  gateway's sign-in or adding a Cloud machine. Use the property for any new control that changes them.
+  A gateway whose sign-in ended has to be signed in again on the server, outside the app.
 - **Notifications:** each browser registers with the usual-bot plugin as a device and joins the
   staggered notifications (the device in use hears first, the others 20 s later unless read). The
   plugin sends Web Push itself (VAPID and `aes128gcm` with `cryptography`, already a Hermes

@@ -38,6 +38,7 @@ import { filterEntries } from '@/features/sidebar/SidebarFilter'
 import { useModel } from '@/model/observable'
 import { useUnreadOnly } from '@/model/sidebar/unread'
 import type { AppModel } from '@/model/AppModel'
+import { atPublicAddress } from '@/model/browserSession'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { textDirection } from '@/lib/bidi'
 import { cn } from '@/lib/utils'
@@ -62,7 +63,7 @@ const signOutNote = 'Signing out removes this gateway’s sign-in from the iolit
 const signOutBrowserNote =
   'Signing out ends the session only in this browser or app. The chats, drafts and files waiting to send that it kept are deleted. Your other devices stay signed in.'
 export const signOutNoteFor = (app: AppModel) =>
-  app.signsOutBrowser ? `${signOutBrowserNote} ${app.gatewaysFixed ? 'To come back, you need a new code from one of them.' : 'To come back, sign in with Hermes again.'}` : signOutNote
+  app.signsOutBrowser ? `${signOutBrowserNote} ${atPublicAddress() ? 'To come back, you need a new code from one of them.' : 'To come back, sign in with Hermes again.'}` : signOutNote
 
 /** The gateway's initial on a disc, with its state on the edge. */
 function GatewayDisc({ name, state, size }: { name: string; state: LinkState; size: number }) {

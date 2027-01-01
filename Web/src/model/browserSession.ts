@@ -1,5 +1,6 @@
 /**
- * Signing out of a server behind a Hermes sign-in of its own, at its public or tailnet address.
+ * Signing out of a server behind a Hermes sign-in of its own: at its public or tailnet address, and
+ * at the owner's private local one, in a browser or the Mac app.
  * Several devices share one iolite server there, each with a session of its own, so Sign Out ends
  * only this browser's: `POST /auth/logout`, then everything private this browser kept goes. The
  * server's gateways and their sign-ins stay as they are. Anywhere else there's no `BrowserSession`,
@@ -58,16 +59,30 @@ export function atPublicAddress(): boolean {
   return !desktop && origin !== null && typeof window !== 'undefined' && window.location.origin === origin
 }
 
+/** Where the owner's deployment answers on their own computer, behind the same Hermes sign-in, and the only address the Mac app opens. */
+const privateLocalOrigin = 'http://localhost:9186'
+
+/** Any other local page, and a build with no public address, has no such sign-in in front of it. */
+const atPrivateLocal = () => publicOrigin() !== null && typeof window !== 'undefined' && window.location.origin === privateLocalOrigin
+
 /**
  * The build names its own address, so it runs behind the Hermes sign-in, and this page is at that
- * address or the owner's tailnet. A build that names none has no such sign-in, even on a tailnet.
+ * address, the owner's tailnet or their private local one. A build that names none has no such
+ * sign-in, even on a tailnet.
  */
 function atSignInAddress(): boolean {
+  if (atPrivateLocal()) return true
   const origin = phoneOrigin()
   if (desktop || origin === null || typeof window === 'undefined') return false
   const here = window.location.origin
   return here === origin || tailnetOrigin(here) !== null
 }
+
+/**
+ * The proxies of a deployment with a public address refuse changes to its shared gateways, at every
+ * address it has. A build that names only a tailnet address may have no proxy, and keeps them.
+ */
+export const gatewaysFixedHere = (): boolean => publicOrigin() !== null && atSignInAddress()
 
 interface SigningOut {
   /** Who was signed in, or `null` when the server didn't say. */
@@ -156,11 +171,17 @@ export async function finishSignOut() {
   await forgetBrowserData([])
 }
 
+/**
+ * The Mac app's window opens only the app's own pages, and would stay here if sent to `/login`. Its
+ * first page, loaded anew, finds no session and has the app open `/login` in a sheet (`expired`).
+ */
+const signInPage = desktop ? '/' : '/login'
+
 function leave() {
   // Back can bring this page back as it was left; and nothing typed here is worth asking about any more.
-  window.addEventListener('pageshow', (event) => event.persisted && window.location.replace('/login'))
+  window.addEventListener('pageshow', (event) => event.persisted && window.location.replace(signInPage))
   window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true })
-  window.location.replace('/login')
+  window.location.replace(signInPage)
 }
 
 const session: BrowserSession = {
@@ -184,5 +205,5 @@ const session: BrowserSession = {
   leave
 }
 
-/** This browser's own session at the server's public or tailnet address; `null` everywhere else. */
+/** This browser's own session, where the server is behind a Hermes sign-in; `null` everywhere else. */
 export const browserSession = (): BrowserSession | null => (atSignInAddress() ? session : null)

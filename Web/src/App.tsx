@@ -153,14 +153,14 @@ function PlainScreen({ state, text, children }: { state: 'ready' | 'disconnected
   )
 }
 
-/** Instead of the connect screen where the server's gateways can't be changed: it can only wait for a sign-in made where iolite runs. */
+/** Instead of the connect screen where the server's gateways can't be changed: it can only wait for a sign-in made on the server. */
 function SignedOutGateways({ app }: { app: AppModel }) {
   const [signingOut, setSigningOut] = useState(false)
   const other = app.signedIn.find((gateway) => gateway.id !== app.connect?.gatewayId)
   const ended = app.gateways.find((gateway) => gateway.id === app.connect?.gatewayId)
   const which = ended ? gatewayName(ended) : 'Hermes'
   return (
-    <PlainScreen state="disconnected" text={`The iolite server is signed out of ${which}. Sign in to it again on the computer where iolite runs, then try again here.`}>
+    <PlainScreen state="disconnected" text={`The iolite server is signed out of ${which}. That has to be set right on the server. Then try again here.`}>
       <Button onClick={() => window.location.reload()}>Try Again</Button>
       {other && (
         <Button variant="secondary" onClick={() => app.switchTo(other.id)}>
