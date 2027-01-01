@@ -44,7 +44,9 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
                 // AppModel.demo() owns this isolated thread. Never send on a real model.
                 Task { @MainActor in
                     await model.sessions.refresh()
-                    guard let row = model.sessionRows.first, let contact = model.sessionContact(for: row.id) else { return }
+                    guard let row = model.sessionRows.first, let contact = model.sessionContact(for: row.id) else {
+                        return
+                    }
                     model.requestedContactID = row.id
                     try? await Task.sleep(for: .seconds(3))
                     model.thread(for: contact).send("إيه نتيجة التجربة؟")
@@ -177,7 +179,7 @@ final class PhoneState {
                 case PhoneService.Failure.wrongServer:
                     self?.problem =
                         onlyCodes
-                        ? "Check that iolite on your Mac is connected to one gateway."
+                        ? "Check that iolite on Mac or the web is connected to one gateway."
                         : "Check the server address, Tailscale account and connected gateway."
                 default:
                     self?.problem =

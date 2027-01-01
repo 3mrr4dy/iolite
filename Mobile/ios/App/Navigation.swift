@@ -69,7 +69,9 @@ struct PhoneLogin: View {
                         }.disabled(state.connecting)
                     } footer: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("On your Mac, open Settings → General → Connect Phone by QR. No password needed.")
+                            Text(
+                                "In iolite on Mac or the web, open Settings → General → Connect Phone by QR. No password needed."
+                            )
                             if onlyCodes, let problem = state.problem { Text(problem).foregroundStyle(.red) }
                         }
                     }
@@ -103,7 +105,9 @@ struct PhoneLogin: View {
         }
         Section {
             Button(action: submit) {
-                HStack { Spacer(); if state.connecting { ProgressView() } else { Text("Sign In").bold() }; Spacer() }
+                HStack {
+                    Spacer(); if state.connecting { ProgressView() } else { Text("Sign In").bold() }; Spacer()
+                }
             }.disabled(!canSubmit)
         }
     }

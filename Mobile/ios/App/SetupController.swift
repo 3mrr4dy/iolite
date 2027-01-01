@@ -1,4 +1,5 @@
 import UIKit
+
 #if !targetEnvironment(macCatalyst)
     import AVFoundation
     import VisionKit
@@ -24,6 +25,9 @@ enum PhonePalette {
 /// sign in there (older servers, or no camera). The native app chooses the origin, and only that
 /// server handles sign-in.
 final class SetupController: UIViewController, UITextFieldDelegate {
+    private static let switchWarning =
+        "Switching signs you out. Save your drafts first. If the app hasn’t connected, old chats may remain on this phone."
+
     /// An address without a sign-in: the server asks for one.
     var chosen: ((ServerAddress) -> Void)?
     /// A code the server took. Its sign-in isn't on this phone until it's kept.
@@ -68,7 +72,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = .systemGroupedBackground
         if current != nil {
             navigationItem.leftBarButtonItem = UIBarButtonItem(
-                systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
+                systemItem: .cancel,
+                primaryAction: UIAction { [weak self] _ in
                     self?.work?.cancel()
                     self?.dismiss(animated: true)
                 })
@@ -81,7 +86,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         title.accessibilityTraits = .header
         let help = label(
             current?.takesOnlyCodes() ?? (ServerAddress.pairHost != nil)
-                ? "Scan the code iolite shows on your Mac. No password needed."
+                ? "Scan the code from iolite on Mac or the web. No password needed."
                 : current == nil
                     ? "Turn on Tailscale to connect to your private server."
                     : "Keep Tailscale connected if you use a private server.",
@@ -94,7 +99,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
 
         let caption = label("Server address", .subheadline, color: .secondaryLabel)
         caption.textAlignment = .natural
-        caption.isAccessibilityElement = false // The field speaks this label.
+        caption.isAccessibilityElement = false  // The field speaks this label.
         configureAddress()
         for words in [problem, scanProblem] {
             words.font = .preferredFont(forTextStyle: .callout)
@@ -158,7 +163,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                         self?.field.becomeFirstResponder()
                     }, for: .touchUpInside)
 
-                let how = label("On your Mac, open Settings → General → Connect Phone by QR.", .footnote)
+                let how = label(
+                    "In iolite on Mac or the web, open Settings → General → Connect Phone by QR.", .footnote)
                 for (index, view) in [scanButton, how, scanProblem, manualButton].enumerated() {
                     stack.insertArrangedSubview(view, at: 1 + index)
                 }
@@ -173,8 +179,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         stack.spacing = 20
         stack.setCustomSpacing(30, after: heading)
         if current != nil {
-            let warning = label(
-                "Changing servers signs you out and removes drafts and offline chats from this device.", .footnote)
+            let warning = label(Self.switchWarning, .footnote)
             stack.addArrangedSubview(warning)
         } else {
             stack.addArrangedSubview(label("Independent. Not affiliated with Nous Research.", .footnote))
@@ -275,8 +280,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
     private func confirmChange(to address: ServerAddress, _ change: @escaping () -> Void) {
         let alert = UIAlertController(
             title: "Change server?",
-            message: address.origin
-                + "\n\nSwitching signs you out and removes drafts and offline chats from this device.",
+            message: address.origin + "\n\n" + Self.switchWarning,
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         alert.addAction(UIAlertAction(title: "Change Server", style: .destructive) { _ in change() })
@@ -295,7 +299,7 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         mark.clipsToBounds = true
         mark.isAccessibilityElement = false
         let height = mark.heightAnchor.constraint(equalToConstant: 80)
-        height.priority = UILayoutPriority(999) // UIStackView collapses the mark in landscape.
+        height.priority = UILayoutPriority(999)  // UIStackView collapses the mark in landscape.
         NSLayoutConstraint.activate([height, mark.widthAnchor.constraint(equalTo: mark.heightAnchor)])
         return mark
     }
@@ -359,7 +363,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         let last: UIView = problem.isHidden ? connectButton : problem
         let bottom = last.convert(last.bounds, to: scroll).maxY
         let height = max(rect.height, min(bottom - rect.minY + 16, scroll.bounds.height - 12))
-        scroll.scrollRectToVisible(CGRect(x: rect.minX, y: rect.minY - 8, width: rect.width, height: height), animated: false)
+        scroll.scrollRectToVisible(
+            CGRect(x: rect.minX, y: rect.minY - 8, width: rect.width, height: height), animated: false)
     }
 
     private func updateOutline() {
@@ -403,23 +408,26 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             problem.isHidden = true
             if address != current, address.takesOnlyCodes() {
                 // Nothing here could sign in to it, and leaving the other server would sign that out.
-                return refuse("Scan a code from iolite on your Mac to connect to this server.")
+                return refuse("Scan a code from iolite on Mac or the web to connect.")
             }
             if address == current || (current == nil && address.isTailnet) { return finish(address) }
             field.resignFirstResponder()
             let changing = current != nil
             var message = address.origin
             if !address.isTailnet {
-                message += "\n\nThis isn’t a Tailscale address. The server operator can read your chats and sign-in details. Continue only if you run it yourself."
+                message +=
+                    "\n\nThis isn’t a Tailscale address. The server operator can read your chats and sign-in details. Continue only if you run it yourself."
             }
             if changing {
-                message += "\n\nSwitching signs you out and removes drafts and offline chats from this device."
+                message += "\n\n" + Self.switchWarning
             }
             let alert = UIAlertController(
                 title: changing ? "Change server?" : "Is this your server?", message: message, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
             alert.addAction(
-                UIAlertAction(title: changing ? "Change Server" : "It’s Mine", style: changing ? .destructive : .default) {
+                UIAlertAction(
+                    title: changing ? "Change Server" : "It’s Mine", style: changing ? .destructive : .default
+                ) {
                     [weak self] _ in self?.finish(address)
                 })
             present(alert, animated: true)
@@ -473,7 +481,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 scanner.delegate = self
                 scanner.title = "Scan Code"
                 scanner.navigationItem.leftBarButtonItem = UIBarButtonItem(
-                    systemItem: .cancel, primaryAction: UIAction { [weak scanner] _ in
+                    systemItem: .cancel,
+                    primaryAction: UIAction { [weak scanner] _ in
                         scanner?.delegate = nil
                         scanner?.stopScanning()
                         scanner?.dismiss(animated: true)
@@ -481,8 +490,9 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 let navigation = UINavigationController(rootViewController: scanner)
                 navigation.modalPresentationStyle = .fullScreen
                 present(navigation, animated: true) { [weak self, weak scanner] in
-                    do { try scanner?.startScanning() }
-                    catch { scanner?.dismiss(animated: true) { self?.cameraProblem(denied: false) } }
+                    do { try scanner?.startScanning() } catch {
+                        scanner?.dismiss(animated: true) { self?.cameraProblem(denied: false) }
+                    }
                 }
             }
         }
@@ -490,12 +500,15 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         private func cameraProblem(denied: Bool) {
             let alert = UIAlertController(
                 title: "Camera unavailable",
-                message: denied ? "Allow camera access in Settings or type your server address." : "Try again or type your server address.",
+                message: denied
+                    ? "Allow camera access in Settings or type your server address."
+                    : "Try again or type your server address.",
                 preferredStyle: .alert)
             if denied {
-                alert.addAction(UIAlertAction(title: "Open Settings", style: .default) { _ in
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                })
+                alert.addAction(
+                    UIAlertAction(title: "Open Settings", style: .default) { _ in
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    })
             }
             alert.addAction(UIAlertAction(title: "Close", style: .cancel))
             present(alert, animated: true)
@@ -525,7 +538,10 @@ final class SetupController: UIViewController, UITextFieldDelegate {
             }
         }
 
-        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+        func dataScanner(
+            _ scanner: DataScannerViewController,
+            becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
+        ) {
             scanner.delegate = nil
             scanner.dismiss(animated: true) { [weak self] in self?.cameraProblem(denied: false) }
         }
