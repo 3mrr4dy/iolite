@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+docker compose version >/dev/null || { echo 'Start Docker with Compose v2 or later first.' >&2; exit 1; }
+if docker compose config | grep -Eq 'VITE_USUALBOT_PHONE_ORIGIN: .*https://[a-z0-9]'; then
+  export COMPOSE_PROFILES=mobile
+fi
+if [ -z "$(docker compose ps -q gateway)" ]; then
+  docker compose build
+  docker compose run --rm --no-deps setup
+  docker compose up --no-build -d
+else
+  docker compose up --no-build -d
+fi
+echo 'Waiting for iolite…'
+sh Server/ready.sh

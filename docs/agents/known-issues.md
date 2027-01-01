@@ -9,6 +9,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 - A gateway round trip per press and another per inspection multiply latency. Use one native sequence for a stable panel and verify the resulting view. An accepted AXPress alone does not establish a visible effect. Run `Desktop/Tests/MacWindowChecks.sh` for foreground, background, cancellation, private fields and changed targets before shipping.
 
+## Self-hosted packages
+
+- Keep the gateway's webapp origin at http://localhost:9120. The owner proxy uses that origin when issuing a code. The phone origin belongs in the separate address file. Using the public name for both caused signed-in QR requests to fail the gateway origin check.
+- A release uses a clean export, independent app identifiers and an empty phone pin. Never archive a working app container, a private configuration or a signing store.
+
 ## CI and releases
 
 - **CI builds with the Xcode in `.xcode-version`, the one releases ship from.** `scripts/xcode.sh`

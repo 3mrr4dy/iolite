@@ -32,3 +32,8 @@ __pycache__/
 
 # Optional Arabic font, shared with self-hosted builds only.
 /Packages/UsualUI/Sources/UsualUI/Resources/whatsapp-sans.woff2
+
+# Local settings for the self-hosted stack
+/.env
+/.env.*
+/Server/**/__pycache__/

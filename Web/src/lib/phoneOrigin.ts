@@ -18,7 +18,9 @@ export function tailnetOrigin(value: unknown): string | null {
  * address would send a sign-in to whoever named it.
  */
 export function publicOrigin(): string | null {
-  const value: unknown = import.meta.env.VITE_USUALBOT_PHONE_ORIGIN
+  const native = typeof window !== 'undefined' && window.location?.origin === 'http://localhost:9186'
+    ? (window as Window & { iolitePublicOrigin?: string }).iolitePublicOrigin : undefined
+  const value: unknown = import.meta.env.VITE_USUALBOT_PHONE_ORIGIN || native
   return matches(value, publicShape) && !notPublic.test(value) ? value : null
 }
 

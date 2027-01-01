@@ -1,0 +1,1 @@
+/* API only. All approval UI lives in the signed Mac application. */

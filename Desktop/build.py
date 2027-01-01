@@ -16,12 +16,28 @@ stage = root/'build'/'SharedMac'
 stage.mkdir(parents=True, exist_ok=True)
 args = argparse.ArgumentParser()
 args.add_argument('--checks', action='store_true', help='Build isolated UI test bundle')
-qa = args.parse_args().checks
+args.add_argument('--public', action='store_true', help='Portable ad hoc build with its own container and no operator configuration')
+opts = args.parse_args()
+qa = opts.checks
+if opts.public and qa:
+    args.error('Choose one package')
+if opts.public:
+    if any((root/'Web').glob('.env*')) or (root/'Web/src/theme/fonts/whatsapp-sans.woff2').exists():
+        args.error('Use an unconfigured source archive for publication')
+    for key in list(os.environ):
+        if key.startswith(('VITE_', 'IOLITE_', 'USUALBOT_')):
+            del os.environ[key]
+    os.environ['USUALBOT_VERSION'] = '0.3.0'
+    os.environ['IOLITE_PUBLIC_PACKAGE'] = '1'
+
 name = 'iolite QA' if qa else 'iolite'
-identity = signing_identity()
+identity = '-' if opts.public else signing_identity()
 if identity == '-' and not qa:
     print('Local ad hoc signature. macOS may require new Accessibility and Screen Recording grants after installation.', flush=True)
 identifier = 'dev.usualbot.local.desktopchecks' if qa else 'dev.usualbot.local.UsualBot'
+
+if opts.public:
+    identifier = 'app.iolite.desktop'
 
 def run(*cmd, cwd=root, **kw):
     subprocess.run(cmd, check=True, cwd=cwd, **kw)
@@ -34,6 +50,8 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
     binary = app/'Contents/MacOS'/('UsualBot' if qa else 'iolite')
     binary.parent.mkdir()
     flags = ['-D', 'DESKTOP_CHECKS', source/'Tests/HeaderChecks.swift', source/'Tests/SettingsChecks.swift', source/'Tests/DraftIntakeChecks.swift'] if qa else []
+    if opts.public:
+        flags += ['-D', 'PUBLIC_IOLITE', '-debug-prefix-map', str(root)+'=/src']
     run('taskpolicy', '-c', 'utility', 'swiftc', '-swift-version', '5', '-O', '-j', '1',
         '-parse-as-library', *flags, *sorted(source.glob('*.swift')), source/'Tests/Checks.swift', '-o', binary)
     with (stage/'web-build.log').open('w') as log:
@@ -74,12 +92,12 @@ with tempfile.TemporaryDirectory(dir=stage) as tmp:
         NSMicrophoneUsageDescription='Record a voice note or dictate a message when you choose the microphone.',
         NSLocalNetworkUsageDescription='Connect to your private Hermes gateway.',
         NSHumanReadableCopyright='An independent app, not made by, affiliated with or endorsed by Nous Research.',
-        UsualLocalRevision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
+        UsualLocalRevision='public-0.3.0' if opts.public else subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
         UsualDesktop='WebKit')
     if not qa:
         info['NSServices'] = base['NSServices']
         info['NSServices'][0]['NSSendTypes'] = ['public.utf8-plain-text']
-        info['CFBundleURLTypes'] = [dict(CFBundleURLName='iolite chat link', CFBundleURLSchemes=['usualbot'])]
+        info['CFBundleURLTypes'] = [dict(CFBundleURLName='iolite chat link', CFBundleURLSchemes=['iolite' if opts.public else 'usualbot'])]
     (app/'Contents/Info.plist').write_bytes(plistlib.dumps(info))
     run(source/'CommandService/build.sh', app, identifier, build, identity)
     ent = plistlib.loads((root/'Config/UsualBot-macOS.entitlements').read_bytes())

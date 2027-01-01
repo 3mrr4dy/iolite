@@ -1,5 +1,7 @@
 # iolite mobile
 
+For the public packages, see [Run iolite](../Server/README.md). The generic QR scanner accepts a new HTTPS server only with a pairing code and confirmation. Host-specific builds keep their configured host restrictions.
+
 The iPhone app uses UIKit, SwiftUI and the local HermesKit and UsualUI packages. It connects to a private deployment of [iolite](../docs/guides/web.md). Its inbox, sessions, conversations, attachments, model controls and settings run on the phone. UI updates require an app update.
 
 The Android app uses Java and the system WebView. Its conversation UI comes from the server. Neither app bundles credentials. A build can pin one public hostname for code-only sign-in.

@@ -47,6 +47,16 @@ final class Application: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             config.websiteDataStore = .nonPersistent()
             config.userContentController.addUserScript(WKUserScript(source: "window.usualDemo = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         } else {
+            #if PUBLIC_IOLITE
+            // Only a locally provisioned host can be shown in a pairing QR.
+            if let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+                let url = try? String(contentsOf: dir.appendingPathComponent("UsualBot/phone-origin"), encoding: .utf8)
+                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                url.count <= 261, url.range(of: #"^https://[a-z0-9.-]+$"#, options: .regularExpression) != nil {
+                let script = "if(location.origin==='http://localhost:9186')Object.defineProperty(window,'iolitePublicOrigin',{value:'\\(url)'})"
+                config.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            }
+            #endif
             // Start the existing read while WebKit parses the local app. No second
             // network stack or cookie copy. A reload gets its own one-use promise.
             config.userContentController.addUserScript(WKUserScript(source: """

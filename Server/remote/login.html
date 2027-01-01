@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<title>Sign in · iolite</title>
+<style>
+:root{--ink:#181425;--lilac:#baacff;--bg:#111013;--text:#f9f8fc;--soft:#b9b5c3;--field:#1d1c21;--line:#48454f;--accent:var(--lilac);--error:#ffa6ac}
+@media(prefers-color-scheme:light){:root{--bg:#fbfafd;--text:var(--ink);--soft:#615e70;--line:#d6d2df;--field:white;--accent:#664bad;--error:#a72341}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin:0;min-height:100vh;min-height:100dvh;display:grid;align-items:center;justify-items:center;padding:clamp(18px,5vw,48px)}
+main{width:min(100%,24rem);min-width:0;text-align:center}
+.brand{display:flex;align-items:center;justify-content:center;direction:ltr;gap:9px;margin-bottom:32px}
+.word{width:105px;height:auto}.stone{width:56px;height:auto;color:var(--accent);transition:transform .3s ease-out;transform:translateY(2px)}
+main:focus-within .stone{transform:translateY(5px) rotate(9deg)}
+h1{font-size:1.64rem;line-height:1.35;margin:0 0 11px;font-weight:640;text-wrap:balance}
+p{margin:0;color:var(--soft);text-wrap:pretty}
+form{margin-top:26px}
+input,button{width:100%;min-height:54px;border-radius:18px;color:inherit;font:inherit}
+input{border:1px solid var(--line);background:var(--field);text-align:center;direction:ltr;font:550 clamp(16px,5vw,22px)/1.25 ui-monospace,monospace;letter-spacing:.095em;caret-color:var(--accent)}
+input::placeholder{color:var(--soft);opacity:.65}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button{cursor:pointer;border:0;background:var(--lilac);color:var(--ink);font-weight:650;margin-top:16px;transition:opacity .18s,transform .18s}
+button:active{transform:scale(.985)}button:disabled{opacity:.54;cursor:default}
+#note{font-size:.9rem;margin-top:14px;min-height:3.15em}#note.error{color:var(--error)}
+summary{color:var(--accent);cursor:pointer;list-style:none;display:inline-block;padding:10px 5px;font-weight:540}
+summary::-webkit-details-marker{display:none}
+summary::after{display:inline-block;content:"⌄";margin-inline-start:8px;transition:transform .2s;transform:translateY(-2px)}
+details[open] summary::after{transform:rotate(180deg)}
+details p{font-size:.94rem}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}main:focus-within .stone{transform:translateY(2px)}}
+</style>
+</head>
+<body>
+<main>
+<div class="brand" role="img" aria-label="iolite"><svg aria-hidden="true" class="stone" xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100"><g transform="translate(0 0)"><path fill="currentColor" fill-rule="evenodd" transform="rotate(-10 50 50)" d="M9.1 36Q10.3 27 18.6 22.6L43 10.2Q50.6 6.4 58 10.3L82 22.1Q90 26.2 91.2 35.6L94 55.4C96.5 74.2 82 84.5 62.5 84.5L44 84.5Q36 84.5 30.5 88.4L24 92.4Q18.5 95.3 18.5 89.6L18.5 78.1C10.3 73.9 5 66.5 6.1 55.1Z M39.69969 44.53158A5.7 6 -3 0 1 45.07786 38.24149A5.7 6 -3 0 1 51.08407 43.93495L51.7121 55.91851A5.7 6 -3 0 1 46.33392 62.2086A5.7 6 -3 0 1 40.32772 56.51514Z M62.66817 43.32786A5.7 6 -3 0 1 68.04634 37.03776A5.7 6 -3 0 1 74.05254 42.73123L74.68058 54.71478A5.7 6 -3 0 1 69.3024 61.00487A5.7 6 -3 0 1 63.2962 55.31141Z"/></g></svg> <svg aria-hidden="true" class="word" xmlns="http://www.w3.org/2000/svg" width="1554" height="552" viewBox="0 0 259 92"><g fill="currentColor" transform="translate(0 0)"><path d="M2 41Q2 30 12 30Q22 30 22 41V78Q22 89 12 89Q2 89 2 78Z"/><circle cx="12" cy="14.5" r="11.1"/>
+<path fill-rule="evenodd" d="M58 29C77 29 90 42 90 59S77 90 58 90 26 77 26 59 39 29 58 29ZM58 46C50.5 46 46 51.6 46 59.4S50.5 73 58 73 70 67.2 70 59.4 65.5 46 58 46Z"/>
+<rect x="94" y="2" width="20" height="87" rx="10"/>
+<rect x="121" y="30" width="20" height="59" rx="10"/><circle cx="131" cy="14.5" r="11.1"/>
+<g transform="translate(1.75 0)"><path d="M154 31V22Q154 11 164 11Q174 11 174 22V31H182Q191 31 191 39Q191 47 182 47H174V65C174 72 179 72 182 72Q191 71 191 79C191 86 186 90 175 90C161 90 154 82 154 68V47Q145 47 145 39Q145 31 154 31Z"/></g>
+<g transform="translate(5 0)"><path fill-rule="evenodd" d="M212 65C214 72 219 75.5 226 75.5C235 75.5 237.5 71 243 71C251 71 253 81 244 85.5C239 88.5 232 90.2 224 90.2C205 90.2 192.4 77.8 192.4 60C192.4 42 205 29 223 29C242 29 252.6 41 252.6 56.5Q252.6 65 244.6 65ZM212 53H234C233.7 47.7 229.9 43.3 223.2 43.3 217.1 43.3 213.3 47.2 212 53Z"/></g></g></svg></div>
+<h1 id="title">Enter your sign-in code</h1>
+<p id="lead">Get a code from iolite on a device where you’re already signed in.</p>
+<form autocomplete="off">
+<input id="code" dir="ltr" aria-labelledby="title" aria-describedby="note" placeholder="•••• •••• ••••" autocapitalize="characters" spellcheck="false" autocorrect="off" autocomplete="one-time-code" maxlength="32" required>
+<button disabled>Sign in</button>
+<p id="note" aria-live="polite">The code works once and expires in two minutes.</p>
+</form>
+<details><summary>Where do I find the code?</summary>
+<p id="how">In Settings, choose <bdi>Connect Phone</bdi>, then <bdi>Sign In on Another Computer</bdi>. Keep that window open until you sign in here.</p>
+</details>
+</main>
+<script>
+'use strict';
+history.replaceState(null,'','/login');
+const $=s=>document.querySelector(s);
+const ar=navigator.language.toLowerCase().startsWith('ar');
+const t=(en,arabic)=>ar?arabic:en;
+const input=$('input'),button=$('button'),note=$('#note'),hint=t(note.textContent,'صالح لدقيقتين ويُستخدم مرة واحدة.');
+if(ar){
+  document.documentElement.lang='ar';document.documentElement.dir='rtl';
+  document.title='تسجيل الدخول · iolite';
+  $('#title').textContent='أدخل كود تسجيل الدخول';
+  $('#lead').textContent='هات الكود من جهاز تاني مفتوح عليه حسابك في iolite.';
+  $('summary').textContent='ألاقي الكود فين؟';
+  $('#how').innerHTML='افتح الإعدادات واختار <bdi>Connect Phone</bdi> وبعدها <bdi>Sign In on Another Computer</bdi>. سيب النافذة مفتوحة لحد ما تسجّل الدخول هنا.';
+}
+const compact=()=>input.value.replace(/[\s-]/g,'').toUpperCase();
+function ready(){
+  const raw=compact();
+  button.disabled=input.readOnly||!/^[A-Z0-9]{12}$/.test(raw);
+  button.textContent=t('Sign in','تسجيل الدخول');
+  note.className='';note.textContent=hint;
+}
+input.oninput=()=>{
+  const raw=compact();
+  if (/^[A-Z0-9]{1,12}$/.test(raw)&&input.selectionStart===input.value.length) input.value=raw.match(/.{1,4}/g).join(' ');
+  ready();
+};
+ready();
+window.addEventListener('pagehide',()=>{input.value='';input.readOnly=false;ready()});
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  if(button.disabled)return;
+  const code=compact();
+  input.readOnly=button.disabled=true; button.textContent=t('Signing in…','جاري تسجيل الدخول…');
+  const timer=new AbortController(),id=setTimeout(()=>timer.abort(),15000);
+  let error=t('Connection interrupted. Check your connection and get a new code.','الاتصال اتقطع. راجع الشبكة واطلب كود جديد.');
+  try{
+    const r=await fetch('/auth/iolite/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),cache:'no-store',credentials:'same-origin',redirect:'error',signal:timer.signal});
+    if(r.ok&&(await r.json()).ok===true){
+      const me=await fetch('/api/auth/me',{cache:'no-store',redirect:'error',signal:timer.signal});
+      if(me.ok){input.value='';location.replace('/');return}
+      error=t('Allow cookies for this site, then request another code.','فعّل الكوكيز للموقع واطلب كود جديد.');
+    }else if(r.status===429)error=t('Too many tries. Wait one minute and get a new code.','محاولات كتير. استنى دقيقة واطلب كود جديد.');
+    else if(r.status===401)error=t('Code invalid or expired. Get a fresh code on the other device.','الكود غلط أو انتهت صلاحيته. اطلب كود جديد من الجهاز التاني.');
+  }catch{}finally{clearTimeout(id)}
+  input.value='';input.readOnly=false;ready();note.textContent=error;note.className='error';input.focus();
+};
+</script>
+</body></html>

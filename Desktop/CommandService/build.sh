@@ -14,6 +14,7 @@ helper() {
     local bundle="$app/Contents/XPCServices/$name.xpc"
     local plist="$bundle/Contents/Info.plist"
     mkdir -p "$bundle/Contents/MacOS"
+    if [ "${IOLITE_PUBLIC_PACKAGE:-}" = 1 ]; then set -- -D PUBLIC_IOLITE -debug-prefix-map "$desktop=/src/Desktop" "$@"; fi
     taskpolicy -c utility swiftc -swift-version 5 -O -j 1 "$@" "$desktop/MacCommand.swift" \
         "$desktop/CommandService/main.swift" -o "$bundle/Contents/MacOS/$name"
     plutil -create xml1 "$plist"

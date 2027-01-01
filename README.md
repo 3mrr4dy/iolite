@@ -20,32 +20,20 @@
   An independent project unaffiliated with Usual Labs or Nous Research.</sub>
 </p>
 
-iolite connects to the Hermes gateway you already run and works with Hermes
-[Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode): each Bot is a contact
-with its one ongoing Bot Chat, group chats are rooms, and routines sit in each Bot's profile.
-These are the same conversations you see in the Hermes desktop app. The sidebar shows which
-Bots are working and which need you. It also gets Hermes working: connecting, models and keys, updates,
-routines, MCP servers and Bots. For anything else, it asks your main Bot to do it in
-its chat, and you see the message before it goes.
+## Start here
 
-> [!NOTE]
-> iolite is young. It's tested against Hermes's gateway Webapp and its older dashboard. See
-> [What you need](#what-you-need).
+[Download iolite for your computer or phone](https://github.com/3mrr4dy/iolite/releases) · [Installation and pairing](Server/README.md)
 
-## Install
+The **Mac** and **Server** archives include a launcher that runs Hermes, the web client and sign-in together with Docker Compose. Choose your own password and model provider. The server runs on your machine. The same conversations are available on paired devices.
 
-Build from this checkout to get this edition. Choose the client that fits your setup.
+| Your device | Download and start |
+|---|---|
+| Apple Silicon Mac, macOS 26+ | Extract the full macOS archive and run **Start iolite.command**. The app is ad hoc signed and may be blocked by Gatekeeper. |
+| Linux or Windows | Extract **Server** and run `sh start` or **Start iolite.cmd**. Open [localhost:9186](http://localhost:9186). |
+| Android 11+ | Install the signed APK and scan your server’s QR code. |
+| iPhone, iOS 26+ | Build in Xcode or sign the unsigned IPA yourself, then scan your server’s QR code. |
 
-| Client | How to run it |
-| --- | --- |
-| Mac | [Build the standalone app](Desktop/README.md#build-and-check) with the shared web interface and Mac shortcuts. |
-| iPhone or Android | [Build a phone app](Mobile/README.md) and connect it to your server over HTTPS. |
-| Web | [Build the Docker image](docs/guides/web.md#build-it-yourself) on a machine that can reach your gateway. |
-| SwiftUI for Mac or iPhone | [Open the Xcode project](#build-from-source) to connect directly to your gateway. |
-
-[Prepare your gateway](docs/guides/getting-started.md#2-get-your-gateway-ready) before signing in.
-The [upstream TestFlight beta](docs/guides/getting-started.md#install-the-beta-mac-and-iphone)
-and prebuilt Docker images follow the upstream project’s release cycle.
+Docker with Compose is required on the host. Remote pairing requires an HTTPS name and reverse proxy. See [phone access](Server/README.md#optional-phone-access). For existing Hermes installations, see [connecting to a gateway](docs/guides/getting-started.md).
 
 ## Build from source
 

@@ -1,0 +1,10 @@
+{
+  "name": "mac-tools",
+  "label": "Mac Tools",
+  "description": "Receive and answer locally reviewed requests in iolite.",
+  "icon": "Monitor",
+  "version": "1.4.0",
+  "tab": { "path": "/mac-tools", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

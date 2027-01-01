@@ -4,7 +4,7 @@ A Java app around the system web view. Your server's page is the app. Setup, sca
 
 ## Signing in with a code
 
-**Scan Code** reads what **Settings → General → Connect Phone by QR** shows in iolite. It takes exactly two forms, for `https://<host>.<tailnet>.ts.net` without a port:
+**Scan Code** reads what **Settings → General → Connect Phone by QR** shows in iolite. Generic builds also accept a public HTTPS name with a one-time code after you confirm the server. The two private forms are for `https://<host>.<tailnet>.ts.net` without a port:
 
 | Code | What happens |
 | --- | --- |

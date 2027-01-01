@@ -29,7 +29,11 @@ enum MacWindowActions {
         }
     }
 
+    #if PUBLIC_IOLITE
+    static let ownApp = "app.iolite.desktop"
+    #else
     static let ownApp = "dev.usualbot.local.UsualBot"
+    #endif
     static func isDraft(_ args: [String]) -> Bool {
         args.count == 4 && args[0] == "set_text" && args[1] == ownApp
             && matches(args[2], #"\Adraft_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\z"#)

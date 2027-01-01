@@ -7,3 +7,15 @@ Web/data
 Web/test-results
 Web/playwright-report
 .git
+**/.env
+**/.env.*
+**/Signing.local.xcconfig
+**/Local.xcconfig
+**/__pycache__
+**/*.p12
+**/*.pem
+**/*.jks
+**/*.key
+**/*.keystore
+**/*.mobileprovision
+Web/src/theme/fonts/whatsapp-sans.woff2
