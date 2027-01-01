@@ -47,7 +47,12 @@ extension ChatThread {
     public func status(of item: QueuedMessage) -> OutboxStatus? {
         switch item.outbox {
         case nil: return nil
-        case .failed: return .notSent(item.failure ?? String(localized: "Your gateway didn't take it."))
+        case .failed:
+            if let target = item.submittedTo, isAttached, liveSessionID != target {
+                return .notSent(String(localized: "This message belongs to an earlier chat."))
+            }
+            if item.unconfirmed { return .notSent(String(localized: "Check the chat before retrying.")) }
+            return .notSent(item.failure ?? String(localized: "Your gateway didn't take it."))
         case .sending: return .sending
         case .waiting:
             guard canSend else { return .waitingForGateway }
@@ -100,7 +105,8 @@ extension ChatThread {
 
     /// Not sent, or held back by Stop.
     public func canRetry(_ item: QueuedMessage) -> Bool {
-        item.outbox == .failed || (item.outbox == .waiting && outboxPaused && canSend)
+        if let target = item.submittedTo, !queuesOnGateway || target != liveSessionID { return false }
+        return item.outbox == .failed || (item.outbox == .waiting && outboxPaused && canSend)
     }
 
     /// A reply ended: the next message waits for it on the dashboard. One you stopped holds them
@@ -116,8 +122,10 @@ extension ChatThread {
     /// Takes a waiting or unsent message out and puts its words in the message box.
     public func editUnsent(_ item: QueuedMessage) {
         guard let index = queue.firstIndex(where: { $0.id == item.id }), canChange(queue[index]) else { return }
+        guard queue[index].canEdit else { return }
         let removed = queue.remove(at: index)
         prefill = removed.text
+        returnedAttachments += removed.originals
         flushOutbox()
     }
 
@@ -139,9 +147,10 @@ extension ChatThread {
     /// when a message joins the outbox. Stops at a message that wasn't sent: the ones behind it
     /// wait for you to retry or delete it.
     func flushOutbox() {
-        guard canSend, !isSendingOutbox, !outboxPaused, let first = queue.first(where: { $0.outbox != nil }),
-            first.outbox == .waiting
+        guard canSend, !isSendingOutbox, !outboxPaused, let first = queue.firstIndex(where: { $0.outbox != nil }),
+            queue[first].outbox == .waiting
         else { return }
+        guard canDeliver(at: first) else { return }
         #if DEBUG
             if isDemo { return sendDemoOutbox() }
         #endif
@@ -152,9 +161,22 @@ extension ChatThread {
         }
     }
 
+    /// A new Bot Chat has a new receipt ledger, even for the same Bot.
+    private func canDeliver(at index: Int) -> Bool {
+        guard let target = queue[index].submittedTo else { return true }
+        guard queuesOnGateway && target == liveSessionID else {
+            queue[index].outbox = .failed
+            queue[index].missingReceipt = true
+            return false
+        }
+        return true
+    }
+
     /// The gateway's listener: each joins its queue, or starts when nothing runs (`admit`).
     private func admitOutbox() async {
         while canSend, let index = queue.firstIndex(where: { $0.outbox != nil }), queue[index].outbox == .waiting {
+            guard canDeliver(at: index) else { return }
+            queue[index].submittedTo = liveSessionID
             queue[index].outbox = .sending
             if await admit(queue[index]) != nil { return }
         }
@@ -168,6 +190,8 @@ extension ChatThread {
         guard canSend, !state.isRunning, let sessionID = liveSessionID, let channel = channel(),
             let index = queue.firstIndex(where: { $0.outbox != nil }), queue[index].outbox == .waiting
         else { return }
+        guard canDeliver(at: index) else { return }
+        queue[index].missingReceipt = true
         queue[index].outbox = .sending
         let item = queue[index]
         let start = state.items.count
@@ -189,7 +213,13 @@ extension ChatThread {
     /// dashboard has no such ID, so there a timeout is "Not sent", as it may have gone.
     func notSent(at index: Int, _ error: any Error) {
         queue[index].admissionID = nil
-        if Self.isTemporary(error, resendable: queuesOnGateway) {
+        if !queuesOnGateway && queue[index].unconfirmed {
+            if case .rpc = error as? GatewayError {
+                queue[index].missingReceipt = nil
+                queue[index].failure = AppModel.describe(error)
+            }
+            queue[index].outbox = .failed
+        } else if Self.isTemporary(error, resendable: queuesOnGateway) {
             queue[index].outbox = .waiting
             if case .disconnected = error as? GatewayError { return }
             if case .unreachable = error as? GatewayError { return }
@@ -221,10 +251,10 @@ extension ChatThread {
     /// Takes in what this device kept from before it quit. One that was on its way waits again:
     /// sent under the same ID, the gateway's listener can't take it twice.
     func restoreOutbox(_ saved: [QueuedMessage]) {
-        let known = Set(queue.map(\.id))
+        let known = Set((queue + pendingDirect).map(\.id))
         let added = saved.filter { $0.outbox != nil && !known.contains($0.id) }.map { item -> QueuedMessage in
             var item = item
-            if item.outbox == .sending { item.outbox = .waiting }
+            if item.outbox == .sending { item.outbox = item.unconfirmed ? .failed : .waiting }
             return item
         }
         guard !added.isEmpty else { return }

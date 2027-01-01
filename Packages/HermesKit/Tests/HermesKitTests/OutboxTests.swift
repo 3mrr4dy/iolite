@@ -113,6 +113,116 @@ struct OutboxTests {
         #expect(thread.outbox.isEmpty)
     }
 
+    @Test func aDirectMessageIsOnDiskUntilItsReceiptArrives() async throws {
+        let (thread, gateway, routing) = try await reconnecting()
+        defer { routing.cancel() }
+        try await attach(thread, gateway)
+        var saved: [QueuedMessage] = []
+        thread.outboxChanged = { saved = $0 }
+        thread.send("Check my work")
+        let waiting = try #require(saved.first)
+        #expect(waiting.text == "Check my work")
+        #expect(thread.outbox.isEmpty)
+        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "started"])
+        #expect(sent["submission_id"]?.stringValue == waiting.id)
+        try await waitUntilOnMain { saved.isEmpty }
+        #expect(thread.state.items.map(\.content) == [.user("Check my work")])
+    }
+
+    @Test func aLostReceiptWaitsForTheMatchingSubmissionAcrossLaunches() async throws {
+        let (thread, gateway, routing) = try await reconnecting()
+        defer { routing.cancel() }
+        try await attach(thread, gateway)
+        var saved: [QueuedMessage] = []
+        thread.outboxChanged = { saved = $0 }
+        thread.send("Same words")
+        let copy = try JSONEncoder().encode(saved)
+        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "started"])
+        let id = try #require(sent["submission_id"]?.stringValue)
+        for match in [false, true] {
+            let (restored, next, route) = try await reconnecting()
+            defer { route.cancel() }
+            restored.restoreOutbox(try JSONDecoder().decode([QueuedMessage].self, from: copy))
+            #expect(restored.outbox.first?.outbox == .failed)
+            restored.open(knownID: "local-chat", dialect: .canonical)
+            let metadata: JSONValue = ["submission_id": .string(match ? id : "another-device")]
+            let history: JSONValue = [["role": "user", "text": "Same words", "display_metadata": metadata]]
+            _ = try await next.answer(
+                0, method: "session.resume",
+                result: ["session_id": "local-chat", "running": false, "display_messages": history, "pending": []])
+            try await waitUntilOnMain { restored.isAttached }
+            if match {
+                #expect(restored.outbox.isEmpty)
+            } else {
+                let kept = try #require(restored.outbox.first)
+                #expect(kept.id == id)
+                #expect(kept.outbox == .failed)
+                restored.retry(kept)
+                let replay = try await next.answer(1, method: "prompt.submit", result: ["status": "terminal"])
+                #expect(replay["submission_id"]?.stringValue == id)
+                try await waitUntilOnMain { restored.outbox.isEmpty }
+            }
+        }
+    }
+
+    @Test func aHeldMessageCannotGoToAReplacementChat() async throws {
+        let (thread, gateway, routing) = try await reconnecting()
+        defer { routing.cancel() }
+        var item = QueuedMessage(id: "original", text: "First", outbox: .sending)
+        item.submittedTo = "previous-chat"
+        thread.restoreOutbox([item])
+        try await attach(thread, gateway)
+        try await waitUntilOnMain { thread.outbox.first?.outbox == .failed }
+        let held = try #require(thread.outbox.first)
+        #expect(!thread.canRetry(held))
+        thread.retry(held)
+        #expect(thread.outbox.first?.outbox == .failed)
+        #expect(gateway.socket.sent.count == 1)
+    }
+
+    @Test func aRestoredUploadKeepsItsReferencesWithoutMovingIntoAnEmptyEditor() throws {
+        let thread = ChatThread(contactID: "scout", cached: cached, channel: { nil })
+        let image = try #require(AttachmentRef(line: "@image:uploads/scan.jpg"))
+        let sent = thread.trackSend("", sessionID: "local", files: [image], spoken: true)
+        let restored = try JSONDecoder().decode(QueuedMessage.self, from: JSONEncoder().encode(sent))
+        #expect(restored.files == [image])
+        #expect(restored.submitParams["voice_turn"] == true)
+        #expect(restored.submitParams["attachments"] == .array([image.submitted]))
+        let reopened = ChatThread(contactID: "scout", cached: cached, channel: { nil })
+        reopened.restoreOutbox([restored])
+        #expect(reopened.outbox.first?.unconfirmed == true)
+        reopened.editUnsent(restored)
+        #expect(reopened.outbox.first?.id == sent.id)
+    }
+
+    @Test func aDashboardDisconnectDoesNotResendWithoutAnID() {
+        let thread = ChatThread(contactID: "scout", cached: cached, channel: { nil })
+        var item = QueuedMessage(id: "plain", text: "Run once", outbox: .sending)
+        item.missingReceipt = true
+        thread.restoreOutbox([item])
+        #expect(thread.outbox.first?.outbox == .failed)
+        thread.queue = [item]
+        thread.notSent(at: 0, GatewayError.disconnected)
+        #expect(thread.outbox.first?.outbox == .failed)
+        #expect(thread.outbox.first?.unconfirmed == true)
+    }
+
+    @Test func aRefusedDirectSendMovesToTheOutboxOnce() async throws {
+        let (thread, gateway, routing) = try await reconnecting()
+        defer { routing.cancel() }
+        try await attach(thread, gateway)
+        thread.send("Check once")
+        let sent = try await gateway.answer(1, method: "prompt.submit", error: (-32000, "queue_full"))
+        try await waitUntilOnMain { thread.outbox.first?.outbox == .failed }
+        let held = try #require(thread.outbox.first)
+        #expect(held.id == sent["submission_id"]?.stringValue)
+        #expect(!held.unconfirmed)
+        #expect(thread.state.items.isEmpty)
+        #expect(!thread.state.isRunning)
+        thread.editUnsent(held)
+        #expect(thread.prefill == "Check once")
+    }
+
     @Test func oneOnItsWayWhenTheAppQuitWaitsAgain() {
         let thread = ChatThread(contactID: "scout", cached: cached, channel: { nil })
         thread.restoreOutbox([QueuedMessage(id: "q1", text: "Hi", outbox: .sending)])

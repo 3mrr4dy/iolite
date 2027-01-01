@@ -23,25 +23,33 @@ private struct OutboxBubble: View {
     let message: QueuedMessage
     let thread: ChatThread
 
+    private var label: String {
+        message.unconfirmed ? String(localized: "Unconfirmed") : String(localized: "Not sent")
+    }
+
+    private var summary: String {
+        ([message.text] + message.files.map { "📎 " + $0.name }).filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
     var body: some View {
         let status = thread.status(of: message)
         VStack(alignment: .trailing, spacing: 4) {
-            UserBubble(text: message.text)
+            UserBubble(text: summary)
                 // Not sent yet: paler than what has gone.
                 .opacity(isNotSent(status) ? 1 : 0.6)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Your message: \(message.text)"))
+                .accessibilityLabel(Text("Your message: \(summary)"))
                 .accessibilityValue(Text(words(for: status)))
             statusLine(status)
         }
         .contextMenu {
             if thread.canChange(message) {
-                if isNotSent(status) {
+                if isNotSent(status), thread.canRetry(message) {
                     Button("Retry", systemImage: "arrow.clockwise") { thread.retry(message) }
                 } else if thread.canRetry(message) {
                     Button("Send", systemImage: "arrow.up") { thread.retry(message) }
                 }
-                Button("Edit", systemImage: "pencil") { thread.editUnsent(message) }
+                if message.canEdit { Button("Edit", systemImage: "pencil") { thread.editUnsent(message) } }
                 Button("Delete", systemImage: "trash", role: .destructive) { thread.deleteUnsent(message) }
             }
         }
@@ -59,7 +67,7 @@ private struct OutboxBubble: View {
                         Image(systemName: "exclamationmark.circle.fill")
                             .foregroundStyle(Theme.danger)
                             .accessibilityHidden(true)
-                        Text("Not sent")
+                        Text(label)
                             .foregroundStyle(Theme.danger)
                             .fontWeight(.semibold)
                         Text(reason)
@@ -70,9 +78,17 @@ private struct OutboxBubble: View {
                     .multilineTextAlignment(.trailing)
                     .accessibilityElement(children: .combine)
                     HStack(spacing: 14) {
-                        action("Retry", hint: "Sends it again, first") { thread.retry(message) }
-                        action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
-                        action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
+                        if thread.canRetry(message) {
+                            action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+                        }
+                        if message.canEdit {
+                            action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
+                        }
+                        if message.unconfirmed {
+                            action("Dismiss", hint: "Removes this copy only") { thread.deleteUnsent(message) }
+                        } else {
+                            action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
+                        }
                     }
                 }
             #endif
@@ -111,7 +127,7 @@ private struct OutboxBubble: View {
                     Image(systemName: "exclamationmark.circle")
                         .foregroundStyle(Theme.danger)
                         .accessibilityHidden(true)
-                    Text("Not sent").foregroundStyle(Theme.danger).fixedSize()
+                    Text(label).foregroundStyle(Theme.danger).fixedSize()
                     Text(verbatim: reason)
                         .foregroundStyle(Theme.secondaryInk)
                         .truncationMode(.tail)
@@ -120,13 +136,15 @@ private struct OutboxBubble: View {
                 .scaledFont(size: 12)
                 .lineLimit(1)
                 .accessibilityElement(children: .combine)
-                action("Retry", hint: "Sends it again, first") { thread.retry(message) }
-                    .fixedSize()
-                    .padding(.leading, 2)
+                if thread.canRetry(message) {
+                    action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+                        .fixedSize()
+                        .padding(.leading, 2)
+                }
                 Menu {
                     // Whole here, where the line cuts a long one.
                     Section(reason) {
-                        Button("Edit", systemImage: "pencil") { thread.editUnsent(message) }
+                        if message.canEdit { Button("Edit", systemImage: "pencil") { thread.editUnsent(message) } }
                         Button("Delete", systemImage: "trash", role: .destructive) { thread.deleteUnsent(message) }
                     }
                 } label: {
@@ -160,7 +178,7 @@ private struct OutboxBubble: View {
         case .waitingForReply: String(localized: "Queued until the reply ends")
         case .heldByStop: String(localized: "Queued. It goes with your next message.")
         case .sending, nil: String(localized: "Sending…")
-        case .notSent(let reason): String(localized: "Not sent. \(reason)")
+        case .notSent(let reason): "\(label). \(reason)"
         }
     }
 

@@ -24,8 +24,15 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
     /// Why the gateway didn't take it, when `outbox` is `.failed`.
     public internal(set) var failure: String?
 
+    /// Once a submission may have reached the gateway, its ID is only safe in that session.
+    var submittedTo: String?
+    var voiceTurn: Bool?
+    var missingReceipt: Bool?
+    public var unconfirmed: Bool { missingReceipt == true }
+
     private enum CodingKeys: String, CodingKey {
         case id, text, isHeld, admissionID, widget, uploaded, outbox, failure
+        case submittedTo, voiceTurn, missingReceipt
     }
 
     /// A widget's prompt (`ChatThread+Widgets.swift`): sent hidden, shown as "From a widget", and
@@ -65,10 +72,12 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
     /// What `prompt.submit` takes: images by path in `attachments`, always given so the message
     /// doesn't take images staged for another, and files named in the text.
     var submitParams: [String: JSONValue] {
-        [
+        var fields: [String: JSONValue] = [
             "text": .string(ChatThread.message(text, with: files)),
             "attachments": .array(files.filter { $0.kind == .image }.map(\.submitted)),
         ]
+        if voiceTurn == true { fields["voice_turn"] = true }
+        return fields
     }
 }
 
@@ -319,6 +328,9 @@ extension ChatThread {
     /// running turn's message.
     func adoptQueue(from info: JSONValue?, attaching: Bool = false) {
         guard case .array(let rows) = info?["pending"] else { return }
+        if let liveSessionID {
+            confirmDeliveries(Set(rows.compactMap { $0["input_id"]?.stringValue }), in: liveSessionID)
+        }
         // Only a gateway that can hold its queue on Stop says whether it does.
         if let held = info?["queue_held"]?.boolValue {
             ownerHoldsQueue = true

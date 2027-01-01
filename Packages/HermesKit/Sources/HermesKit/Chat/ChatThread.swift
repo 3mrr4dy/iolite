@@ -133,7 +133,7 @@ public final class ChatThread {
     public internal(set) var queue: [QueuedMessage] = [] {
         didSet {
             let outbox = queue.filter { $0.outbox != nil }
-            if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(outbox) }
+            if outbox != oldValue.filter({ $0.outbox != nil }) { outboxChanged?(pendingDirect + outbox) }
         }
     }
     /// The messages you sent that the outbox kept to send later. What it takes back from before
@@ -141,6 +141,8 @@ public final class ChatThread {
     public internal(set) var heldByYou = 0
     /// Set by the app: the outbox changed, to keep on the device (`Drafts`).
     var outboxChanged: (([QueuedMessage]) -> Void)?
+    /// Already shown in the transcript. Persist until the gateway acknowledges it.
+    @ObservationIgnored var pendingDirect: [QueuedMessage] = []
     /// The outbox is on its way out, one message after another.
     @ObservationIgnored var isSendingOutbox = false
     /// A reply was stopped while messages waited: they don't go until you send something.
@@ -657,6 +659,7 @@ public final class ChatThread {
         goalContinuations = []
         isCheckingGoal = false
         adoptGoalTurns(from: opened.queue)
+        confirmDeliveries(Set(opened.history.compactMap(\.submissionID)), in: opened.sessionID)
         adoptQueue(from: opened.queue, attaching: true)
         Task { await loadGoal() }
         announceRequests()
@@ -1059,8 +1062,8 @@ public final class ChatThread {
             return
         }
         state.sendLocally(text)
-        let extra: [String: JSONValue] = spoken ? ["voice_turn": true] : [:]
-        Task { await submit(text, sessionID: sessionID, channel: channel, extra: extra) }
+        let item = trackSend(text, sessionID: sessionID, spoken: spoken)
+        Task { await sendTracked(item, sessionID: sessionID, channel: channel) }
     }
 
     /// Uploads `attachments` to the chat, then sends them with `text`. Returns whether the message
@@ -1131,7 +1134,8 @@ public final class ChatThread {
         state.sendLocally(
             ([text] + [sent.map(\.line).joined(separator: "\n")]).filter { !$0.isEmpty }
                 .joined(separator: "\n\n"))
-        await submit(Self.message(text, with: sent), sessionID: sessionID, channel: channel)
+        let item = trackSend(text, sessionID: sessionID, files: sent, originals: attachments)
+        await sendTracked(item, sessionID: sessionID, channel: channel)
         return true
     }
 
@@ -1242,8 +1246,11 @@ public final class ChatThread {
     /// Answers whether the gateway took the message; when it didn't, the chat says why.
     @discardableResult
     func submit(
-        _ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:]
+        _ text: String, sessionID: String, channel: JSONRPCChannel, extra: [String: JSONValue] = [:],
+        tracked: QueuedMessage? = nil
     ) async -> Bool {
+        let load = transcriptLoad
+        let bubble = state.items.last?.id
         do {
             var params = ["session_id": JSONValue.string(sessionID), "text": .string(text)].merging(extra) { $1 }
             if queuesOnGateway {
@@ -1263,10 +1270,21 @@ public final class ChatThread {
                 turnTiming.accepted(id, chat: contactID, error: error)
                 throw error
             }
+            if let tracked { forgetPending(tracked.id) }
             return true
         } catch {
-            state.addNotice(AppModel.describe(error))
-            state.endTurnLocally()
+            if let tracked {
+                // An event or a reconnect may already have supplied the missing receipt.
+                guard pendingDirect.contains(where: { $0.id == tracked.id }) else { return true }
+                if transcriptLoad == load {
+                    state.moveSendToOutbox(bubble)
+                    state.endTurnLocally()
+                }
+                holdSend(tracked, error: error)
+            } else {
+                state.addNotice(AppModel.describe(error))
+                state.endTurnLocally()
+            }
             return false
         }
     }

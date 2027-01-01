@@ -175,6 +175,8 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
     var date: Date? { timestamp.map(Date.init(timeIntervalSince1970:)) }
     /// The message's row in the store; reactions address it.
     let rowId: Int?
+    /// Only a stored user row can acknowledge a submission.
+    private(set) var submissionID: String?
     let reactions: [Reaction]
     /// What kind of row this is, when it isn't an ordinary message.
     let displayKind: String?
@@ -218,6 +220,7 @@ struct HistoryMessage: Decodable, Sendable, Equatable {
         rowId = try? container.decodeIfPresent(Int.self, forKey: .rowId)
         let metadata = try? container.decodeIfPresent(JSONValue.self, forKey: .displayMetadata)
         reactions = Reaction.list(metadata?["reactions"])
+        if role == "user" { submissionID = metadata?["submission_id"]?.stringValue }
         displayKind = try? container.decodeIfPresent(String.self, forKey: .displayKind)
         displayText = metadata?["display_text"]?.stringValue
         interrupted = metadata?["interrupted"]?.boolValue == true
@@ -476,6 +479,16 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// The failure card was dismissed or acted on.
     mutating func clearFailure() {
         failure = nil
+    }
+
+    /// An unanswered send moves from its optimistic bubble to the outbox. Never remove
+    /// another prompt, a restored row, or a prompt that already has a reply.
+    mutating func moveSendToOutbox(_ itemID: Int?) {
+        guard let last = items.last, last.id == itemID, case .user = last.content,
+            isRunning, turnStart == items.count, streamed.isEmpty
+        else { return }
+        items.removeLast()
+        turnStart = items.count
     }
 
     mutating func endTurnLocally() {
