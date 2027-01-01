@@ -21,7 +21,7 @@ A Java app around the system web view. Your server's page is the app. Setup, sca
 
 Build with `-PiolitePairHost=iolite.example.com`, or set `IOLITE_PAIR_HOST`, to also take sign-in codes for that one public server. It's a lowercase host name alone: the build stops at an address, port, path, wildcard, IP address or `.ts.net` name. It's empty by default, and Tailscale servers work either way.
 
-Scanning is the only way to sign in there. The app never shows that server's `/login` or `/auth/` pages. When a sign-in ends, it asks for a new code. A phone that can't scan can't use that server.
+Scanning is the only way to sign in there. The app never shows that server's `/login` or `/auth/` pages. When a sign-in ends, the old page closes. Reconnecting to the network or restarting the app leaves Scan Code on screen until a new sign-in succeeds. If the saved private server stops answering, you can also scan directly from the connection error. Switching servers removes local drafts and offline chats after you confirm the change and the server accepts the code. A phone that can't scan can't use that server.
 
 ## Building on GitHub
 

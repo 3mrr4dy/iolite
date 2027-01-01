@@ -27,6 +27,7 @@ final class PageClient extends WebViewClient {
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+        if (!activity.owns(view)) return true;
         String url = request.getUrl().toString();
         if (!request.isForMainFrame()) {
             // Attachments and sandboxed widgets. They stay inside the page's own content policy.
@@ -64,12 +65,14 @@ final class PageClient extends WebViewClient {
 
     @Override
     public void onPageStarted(WebView view, String url, Bitmap icon) {
+        if (!activity.owns(view)) return;
         activity.started();
     }
 
     // Unlike onPageCommitVisible, this doesn't wait for the page to be drawn.
     @Override
     public void doUpdateVisitedHistory(WebView view, String url, boolean again) {
+        if (!activity.owns(view)) return;
         // One the check above wasn't asked about.
         if (codeOnly && server.asksToSignIn(url)) activity.signedOut();
         else if (server.contains(url)) activity.arrived();
@@ -77,16 +80,19 @@ final class PageClient extends WebViewClient {
 
     @Override
     public void onPageFinished(WebView view, String url) {
+        if (!activity.owns(view)) return;
         if (server.contains(url)) activity.loaded(url);
     }
 
     @Override
     public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+        if (!activity.owns(view)) return;
         if (request.isForMainFrame()) activity.unreachable();
     }
 
     @Override
     public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
+        if (!activity.owns(view)) return;
         if (!request.isForMainFrame() || !server.contains(request.getUrl().toString())) return;
         int status = response.getStatusCode();
         if (status == 401 && codeOnly) activity.signedOut();
@@ -97,11 +103,12 @@ final class PageClient extends WebViewClient {
     @Override
     public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
         handler.cancel();
-        if (activity.isLoading()) activity.fail(activity.getString(R.string.problem_certificate), false);
+        if (activity.owns(view) && activity.isLoading()) activity.fail(activity.getString(R.string.problem_certificate), false);
     }
 
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        if (!activity.owns(view)) return true;
         activity.crashed();
         return true;
     }

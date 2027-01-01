@@ -36,6 +36,7 @@
     <string name="scan_preparing">Your phone is still getting the scanner ready. Try again in a minute.</string>
     <string name="scan_camera">Allow Google Play services to use the camera in your phone’s settings.</string>
     <string name="scan_unavailable">The scanner needs Google Play services, which isn’t answering on this phone.</string>
+    <string name="pair_not_saved">This phone couldn’t save the sign-in. Make a new code on your computer and scan it.</string>
     <string name="pair_expired">This code has expired or was already used. Make a new one on your computer and scan it.</string>
     <string name="pair_busy">Too many tries. Wait a minute, then scan a new code.</string>
     <string name="pair_unsupported">This server can’t sign you in with a code yet. Update iolite on it, or use its sign-in page.</string>

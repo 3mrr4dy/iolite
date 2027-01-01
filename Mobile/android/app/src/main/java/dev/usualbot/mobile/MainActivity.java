@@ -47,6 +47,7 @@ import java.util.List;
  */
 public final class MainActivity extends Activity {
     private static final String ADDRESS = "address";
+    private static final String NEEDS_SCAN = "needsScan";
     private static final String PATH = "path";
     private static final String RELOAD = "dev.usualbot.mobile.RELOAD";
     private static final String SERVER = "dev.usualbot.mobile.SERVER";
@@ -69,6 +70,7 @@ public final class MainActivity extends Activity {
     /** Whether {@link #panel} is setup or connecting, which a page that loads or fails can't replace. */
     private boolean editing;
     private boolean scanning;
+    private boolean installing;
     /** The code being traded for a sign-in, or null. An answer for any other one is dropped. */
     private SetupCode pairing;
 
@@ -150,7 +152,8 @@ public final class MainActivity extends Activity {
         try {
             // Checked again on every start, so an edited preference can't widen what's allowed.
             server = AddressRules.parse(saved.getString(ADDRESS, ""));
-            openServer();
+            if (saved.getBoolean(NEEDS_SCAN, false)) showSignedOut();
+            else openServer();
         } catch (AddressRules.Refused none) {
             showSetup();
         }
@@ -166,6 +169,7 @@ public final class MainActivity extends Activity {
     }
 
     private void handle(Intent intent) {
+        if (installing) return;
         if (SCAN.equals(intent.getAction())) scan();
         if (server == null || pairing != null) return;
         if (SERVER.equals(intent.getAction())) showSetup();
@@ -229,8 +233,9 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
+        if (installing) return;
         if (pairing != null) stopPairing();
-        else if (editing && web != null) closeSetup();
+        else if (editing && server != null) closeSetup();
         else if (panel == null && web != null && web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
@@ -277,6 +282,10 @@ public final class MainActivity extends Activity {
         load(false);
     }
 
+    boolean owns(WebView view) {
+        return web == view;
+    }
+
     private void closeServer() {
         if (web == null) return;
         clock.removeCallbacks(retry);
@@ -284,15 +293,18 @@ public final class MainActivity extends Activity {
         showScanBar(false);
         saver.close();
         chrome.close();
-        root.removeView(web);
-        web.destroy();
+        WebView previous = web;
         web = null;
+        root.removeView(previous);
+        // A navigation callback can end a session. Leave the callback before destroying its view.
+        clock.post(previous::destroy);
         chrome = null;
         saver = null;
     }
 
     /** Opens the last chat. Quietly keeps the problem on screen until the page is really back. */
     private void load(boolean quietly) {
+        if (web == null) return;
         failed = false;
         clock.removeCallbacks(retry);
         showScanBar(false);
@@ -339,6 +351,7 @@ public final class MainActivity extends Activity {
 
     /** Our own pages show here, other sites in the browser. */
     void open(String url) {
+        if (web == null) return;
         switch (server.destination(url)) {
             case APP:
                 web.loadUrl(url);
@@ -421,8 +434,20 @@ public final class MainActivity extends Activity {
 
     /** The server wants a new sign-in, and here that takes a code. */
     void signedOut() {
+        saved.edit().putBoolean(NEEDS_SCAN, true).apply();
         forgetChat();
-        fail(R.string.signed_out_title, getString(R.string.signed_out_about), false);
+        closeServer();
+        spinner.setVisibility(View.GONE);
+        if (!editing) showSignedOut();
+    }
+
+    private void showSignedOut() {
+        Panel column = showPanel(R.drawable.io_disconnected);
+        column.title(R.string.signed_out_title, 24);
+        column.text(getString(R.string.signed_out_about), 16)
+                .setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        column.primary(R.string.scan, this::scan);
+        column.button(R.string.change_server, this::showSetup);
     }
 
     /** Whether this is the public server, which has no password sign-in. */
@@ -432,10 +457,6 @@ public final class MainActivity extends Activity {
 
     /** {@code passing}: worth trying again without being asked. */
     void fail(String words, boolean passing) {
-        fail(R.string.problem_title, words, passing);
-    }
-
-    private void fail(int title, String words, boolean passing) {
         failed = true;
         loading = false;
         clock.removeCallbacks(giveUp);
@@ -447,14 +468,10 @@ public final class MainActivity extends Activity {
         if (editing || (panel != null && words.equals(problem))) return;
         Panel column = showPanel(R.drawable.io_disconnected);
         problem = words;
-        column.title(title, 24);
+        column.title(R.string.problem_title, 24);
         column.text(words, 16).setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        if (title == R.string.signed_out_title) {
-            column.primary(R.string.scan, this::scan);
-        } else {
-            column.primary(R.string.retry, this::reload);
-            if (codeOnly() && !passing) column.button(R.string.scan, this::scan);
-        }
+        column.primary(R.string.retry, this::reload);
+        column.button(R.string.scan, this::scan);
         Intent tailscale = server.tailnet && passing ? getPackageManager().getLaunchIntentForPackage(TAILSCALE) : null;
         if (tailscale != null) column.button(R.string.open_tailscale, () -> startActivity(tailscale));
         column.button(R.string.change_server, this::showSetup);
@@ -515,7 +532,8 @@ public final class MainActivity extends Activity {
     private void closeSetup() {
         hideKeyboard(root);
         hidePanel();
-        if (failed) reload();
+        if (web == null) showSignedOut();
+        else if (failed) reload();
     }
 
     private void connect(EditText field) {
@@ -565,43 +583,47 @@ public final class MainActivity extends Activity {
 
     /** Opens {@code address} with the sign-in it gave, if any. */
     private void move(AddressRules address, List<String> cookies) {
-        if (server == null) {
-            keep(address, cookies, () -> start(address));
-            return;
-        }
-        if (address.origin.equals(server.origin)) {
-            keep(address, cookies, () -> {
-                forgetHistory = true;
-                tries = 0;
-                hidePanel();
-                load(false);
-            });
-            return;
-        }
-        // Forgets the last server's sign-in and everything its page kept.
-        web.clearCache(true);
+        if (installing) return;
+        installing = true;
+        boolean switching = server != null && !address.origin.equals(server.origin);
+        if (switching && web != null) web.clearCache(true);
+        // Don't run a previous document with a new user's cookies. Keep same-server drafts for
+        // the page to match against the signed-in account, but never reopen the last chat by URL.
         closeServer();
-        WebStorage.getInstance().deleteAllData();
-        CookieManager.getInstance().removeAllCookies(removed -> keep(address, cookies, () -> start(address)));
-    }
-
-    /**
-     * Hands the sign-in to the web view's own cookie store, one cookie at a time. One it refuses only
-     * means the server asks you to sign in.
-     */
-    private void keep(AddressRules address, List<String> cookies, Runnable then) {
-        if (!cookies.isEmpty()) {
-            CookieManager.getInstance().setCookie(address.origin + "/", cookies.get(0),
-                    kept -> keep(address, cookies.subList(1, cookies.size()), then));
-            return;
-        }
-        CookieManager.getInstance().flush();
-        if (!isDestroyed()) then.run();
+        if (switching) WebStorage.getInstance().deleteAllData();
+        server = address;
+        saved.edit().clear().putString(ADDRESS, address.origin).putBoolean(NEEDS_SCAN, true).apply();
+        Panel column = showPanel(R.mipmap.ic_launcher);
+        column.title(R.string.opening, 24);
+        CookieManager jar = CookieManager.getInstance();
+        jar.removeAllCookies(removed -> {
+            if (isDestroyed()) return;
+            SessionCookies.install(cookies, (cookie, reply) -> {
+                if (!isDestroyed()) jar.setCookie(address.origin + "/", cookie, reply::accept);
+            }, ok -> {
+                if (isDestroyed()) return;
+                if (ok) {
+                    jar.flush();
+                    installing = false;
+                    start(address);
+                } else {
+                    jar.removeAllCookies(ignored -> {
+                        if (isDestroyed()) return;
+                        jar.flush();
+                        installing = false;
+                        showSignedOut();
+                        scanProblem(R.string.pair_not_saved, null);
+                    });
+                }
+            });
+        });
     }
 
     private void start(AddressRules address) {
         saved.edit().clear().putString(ADDRESS, address.origin).apply();
         server = address;
+        tries = 0;
+        forgetHistory = false;
         hidePanel();
         openServer();
     }
@@ -609,7 +631,7 @@ public final class MainActivity extends Activity {
     // Scanning
 
     private void scan() {
-        if (scanning || pairing != null) return;
+        if (installing || scanning || pairing != null) return;
         scanning = true;
         hideKeyboard(root);
         Scanner.scan(this, new Scanner.Listener() {

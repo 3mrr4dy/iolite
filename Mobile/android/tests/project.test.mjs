@@ -69,3 +69,27 @@ test('neither a private login page nor a QR-only sign-out retains the previous c
   assert.match(method('forgetChat'), /CookieManager\.getInstance\(\)\.flush\(\)/)
   assert.match(method('remember'), /if \(failed \|\| loading \|\| forgetHistory\) return;/)
 })
+
+test('code-only sign-out survives app restart, a canceled scan and network recovery', () => {
+  const activity = sources['MainActivity.java']
+  const body = (name) => activity.split('void ' + name + '(')[1].split('\n    }')[0]
+  assert.match(body('signedOut'), /putBoolean\(NEEDS_SCAN, true\)/)
+  assert.match(body('signedOut'), /closeServer\(/)
+  assert.match(body('onCreate'), /getBoolean\(NEEDS_SCAN, false\).*showSignedOut\(\);\s*else openServer\(\)/)
+  assert.match(body('closeSetup'), /web == null\) showSignedOut\(\)/)
+  assert.match(body('onStart'), /if \(web == null\) return;/)
+  assert.match(body('load'), /if \(web == null\) return;/)
+  assert.match(body('fail'), /column\.button\(R\.string\.scan, this::scan\)/)
+  assert.doesNotMatch(body('fail'), /codeOnly\(\) && !passing/)
+})
+
+test('stale pages are detached before sign-in cookies change and cannot finish the new load', () => {
+  const activity = sources['MainActivity.java']
+  const move = activity.split('void move(')[1].split('\n    }')[0]
+  assert.match(move, /closeServer\(\)[^]*removeAllCookies/)
+  assert.match(move, /putBoolean\(NEEDS_SCAN, true\)/)
+  const page = sources['PageClient.java']
+  for (const name of ['doUpdateVisitedHistory', 'onPageFinished', 'onReceivedHttpError', 'onRenderProcessGone']) {
+    assert.match(page.split(' ' + name + '(')[1].split('\n    }')[0], /activity\.owns\(view\)/, name)
+  }
+})
