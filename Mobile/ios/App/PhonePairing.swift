@@ -89,6 +89,14 @@ final class PhonePairing: NSObject, URLSessionTaskDelegate, Sendable {
             PhonePairing.forget(server, in: storage)
             for cookie in cookies { storage.setCookie(cookie) }
         }
+
+        /// Whether `old` is this same sign-in, so that ending it would end this one.
+        func isSame(as old: [HTTPCookie]) -> Bool {
+            cookies.contains { new in
+                (new.name.hasSuffix("_at") || new.name.hasSuffix("_rt")) && !new.value.isEmpty
+                    && old.contains { $0.value == new.value }
+            }
+        }
     }
 
     private let session: URLSession

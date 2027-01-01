@@ -4,7 +4,8 @@ set -eu
 cd "$(dirname "$0")"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift Tests/pairing.swift Tests/main.swift -o "$out/rules"
+swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift App/PhoneSignIn.swift \
+    Tests/pairing.swift Tests/signout.swift Tests/main.swift -o "$out/rules"
 "$out/rules" ../shared/rules.tsv
 
 # The build refuses a public name the app would ignore (ServerAddress.pairHost).

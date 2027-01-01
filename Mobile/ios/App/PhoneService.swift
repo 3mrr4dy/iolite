@@ -6,6 +6,7 @@ import WebKit
 final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Sendable {
     let server: ServerAddress
     let urlSession: URLSession
+    private let signIn: PhoneSignIn
     private let relay: String
 
     enum Failure: Error {
@@ -16,7 +17,9 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         self.server = server
         relay = ""
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.httpCookieStorage = .shared
+        let cookies = configuration.httpCookieStorage ?? HTTPCookieStorage()
+        configuration.httpCookieStorage = cookies
+        signIn = PhoneSignIn(server: server, cookies: cookies)
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 25
         configuration.timeoutIntervalForResource = 150
@@ -29,6 +32,7 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         server = service.server
         relay = gatewayID
         urlSession = service.urlSession
+        signIn = service.signIn
     }
 
     func urlSession(
@@ -59,12 +63,38 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         guard !Task.isCancelled else { return }
         for cookie in cookies where cookie.isSecure && cookie.domain.lowercased() == base.host?.lowercased() {
             guard PhonePairing.isSignIn(cookie) else { continue }
-            HTTPCookieStorage.shared.setCookie(cookie)
+            signIn.cookies.setCookie(cookie)
         }
+        signIn.save()
         UserDefaults.standard.set(done + [server.origin], forKey: Self.migratedKey)
     }
 
-    func clearSignIn() { PhonePairing.forget(server) }
+    /// Keeps what the server renewed on a socket, which no request here saw.
+    func saveSignIn() { signIn.save() }
+
+    /// Takes the sign-in off this phone, for good: nothing that comes in later brings it back.
+    func forgetSignIn() {
+        signIn.end(forgetting: true)
+        Self.skipMigration(of: server)
+    }
+
+    /// Stops everything. The sign-in that was in use goes to `PhoneSignOut`; the saved one is left alone.
+    func close() -> [HTTPCookie] {
+        signIn.end(forgetting: false)
+        urlSession.getAllTasks { $0.forEach { $0.cancel() } }
+        return signIn.close()
+    }
+
+    private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        // Never a sign-in problem: a model left behind would take it as an expired one, and delete
+        // the drafts the new sign-in shares.
+        guard !signIn.isClosed else { throw Failure.offline }
+        // A cancelled request may have renewed the sign-in already.
+        defer { signIn.save() }
+        let answer = try await urlSession.data(for: request, delegate: self)
+        guard !signIn.isClosed else { throw Failure.offline }
+        return answer
+    }
 
     private func request(_ path: String, json: Data? = nil) async throws -> Data {
         guard let url = URL(string: server.origin + path), server.contains(url.absoluteString) else {
@@ -77,7 +107,7 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = json
         }
-        let (data, response) = try await urlSession.data(for: request, delegate: self)
+        let (data, response) = try await data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw Failure.offline }
         switch status {
         case 200..<300: return data
@@ -139,7 +169,7 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
         native.setValue(nil, forHTTPHeaderField: "Authorization")
         native.setValue(nil, forHTTPHeaderField: "Cookie")
         native.setValue(server.origin, forHTTPHeaderField: "Origin")
-        let (data, response) = try await urlSession.data(for: native, delegate: self)
+        let (data, response) = try await data(for: native)
         guard let result = response as? HTTPURLResponse else { throw Failure.offline }
         return (data, result)
     }

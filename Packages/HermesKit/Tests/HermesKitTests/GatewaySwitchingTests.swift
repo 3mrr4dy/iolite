@@ -97,6 +97,17 @@ struct GatewaySwitchingTests {
         #expect(model.gatewayInput.isEmpty)
     }
 
+    @Test func signingOutSaysWhenTheGatewayHasBeenTold() async throws {
+        let (model, store, _) = try makeModel(both: false)
+        await model.restore()
+        await waitUntilSignedIn(model)
+        #expect(model.signingOut == nil)
+
+        model.signOut()
+        await (try #require(model.signingOut)).value
+        #expect(try store.load(for: testGateway) == nil)
+    }
+
     @Test func addingAGatewayYouHaveSaysSoAndCancelGoesBack() async throws {
         let (model, _, _) = try makeModel(both: false)
         await model.restore()

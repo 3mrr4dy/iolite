@@ -96,10 +96,19 @@ final class RootController: UIViewController {
     }
 
     /// Signed in with a code. On the same server the chats and drafts here stay: only the sign-in
-    /// is replaced, and signing the old one out could end the new one.
+    /// is replaced, and the old one is ended on the server once the new one is kept.
     private func use(_ signIn: PhonePairing.SignIn) {
-        if signIn.server == conversation?.server { conversation?.close() } else { conversation?.leave() }
+        var old: [HTTPCookie] = []
+        if let conversation, conversation.server == signIn.server {
+            old = conversation.close()
+        } else {
+            conversation?.leave()
+        }
         signIn.keep()
+        if !signIn.isSame(as: old) {
+            let signOut = PhoneSignOut(server: signIn.server, cookies: old)
+            PhoneBackground.run { _ = await signOut.run() }
+        }
         PhoneService.skipMigration(of: signIn.server)
         UserDefaults.standard.set(signIn.server.origin, forKey: savedAddress)
         show(signIn.server)
@@ -109,8 +118,24 @@ final class RootController: UIViewController {
         let next = ConversationController(server: address)
         next.changeServer = { [weak self] in self?.changeServer() }
         next.scanCode = { [weak self] in self?.changeServer(scanning: true) }
+        next.signOutFailed = { [weak self] in self?.signOutFailed($0) }
         conversation = next
         embed(next)
+    }
+
+    private func signOutFailed(_ signOut: PhoneSignOut) {
+        var host: UIViewController = self
+        while let next = host.presentedViewController, !next.isBeingDismissed { host = next }
+        let alert = UIAlertController(
+            title: "Signed out on this device only",
+            message: "Your server couldn’t be reached, so it still counts this device as signed in. Your sign-in was removed from here.",
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+        alert.addAction(
+            UIAlertAction(title: "Try Again", style: .default) { [weak self] _ in
+                PhoneBackground.run { if await !signOut.run() { self?.signOutFailed(signOut) } }
+            })
+        host.present(alert, animated: true)
     }
 
     private func embed(_ child: UIViewController) {

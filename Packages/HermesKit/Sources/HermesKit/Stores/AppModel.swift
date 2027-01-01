@@ -217,6 +217,8 @@ public final class AppModel {
     @ObservationIgnored var lastSaved: OfflineCache.Snapshot?
     var auth: AuthSession?
     var signInTask: Task<Void, Never>?
+    /// What signing out still tells the gateway, which needs the old sign-in to work until it's done.
+    @ObservationIgnored public internal(set) var signingOut: Task<Void, Never>?
     var linkTask: Task<Void, Never>?
     /// Whether the app is on screen; the socket stays closed while it isn't.
     var isForeground = true

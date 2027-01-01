@@ -172,7 +172,7 @@ extension AppModel {
                 cache.delete(for: auth.gateway)
                 forgetShareRanking(for: auth.gateway)
                 // Off the gateway's push list first, while the sign-in still works.
-                Task { [push, phone] in
+                signingOut = Task { [push, phone] in
                     await phone.forget(on: auth)
                     await push.forget(on: auth)
                     await auth.signOut()

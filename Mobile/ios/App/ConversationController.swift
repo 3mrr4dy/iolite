@@ -17,6 +17,11 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
         didSet { state.scanCode = scanCode }
     }
 
+    /// The sign-in is off this phone, but its server couldn't be told.
+    var signOutFailed: ((PhoneSignOut) -> Void)? {
+        didSet { state.signOutFailed = signOutFailed }
+    }
+
     init(server: ServerAddress) {
         self.server = server
         state = PhoneState(server: server)
@@ -51,7 +56,7 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
     @MainActor required dynamic init?(coder: NSCoder) { nil }
     func shortcut(_ name: String) { state.shortcut(name) }
     func leave() { state.leave() }
-    func close() { state.close() }
+    func close() -> [HTTPCookie] { state.close() }
     func retry() { state.retry() }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -60,13 +65,16 @@ final class ConversationController: UIHostingController<PhoneWorkspace> {
 
     func foreground(_ active: Bool) {
         state.model?.setForeground(active)
-        if !active { shield.background() }
+        if !active {
+            shield.background()
+            state.service.saveSignIn()
+        }
     }
 }
 
 @MainActor @Observable
 final class PhoneState {
-    let service: PhoneService
+    private(set) var service: PhoneService
     let presenter = SignInSheet()
     let shield = PhoneShield()
     var model: AppModel? {
@@ -74,6 +82,7 @@ final class PhoneState {
     }
     var changeServer: (() -> Void)?
     var scanCode: (() -> Void)?
+    var signOutFailed: ((PhoneSignOut) -> Void)?
     var connecting = true
     var needsSignIn = false
     var problem: String?
@@ -108,6 +117,7 @@ final class PhoneState {
         if let model { model.reconnect() } else { connect() }
     }
 
+    /// Signs out, here at once and then on the server.
     func leave() {
         work?.cancel()
         work = nil
@@ -115,18 +125,29 @@ final class PhoneState {
         let old = model
         model = nil
         if old?.isSignedIn == true { old?.signOut() }
-        service.clearSignIn()
+        let leaving = service
+        leaving.forgetSignIn()
+        // Signing in again on this screen starts afresh.
+        service = PhoneService(server: leaving.server)
+        // One the server ended needs no word about it.
+        let failed = old?.problemCode == .signIn(GatewayError.signInRequired) ? nil : signOutFailed
+        let goodbye = old?.signingOut
+        PhoneBackground.run {
+            if let goodbye { await PhoneSignOut.wait(for: goodbye, atMost: .seconds(6)) }
+            let signOut = PhoneSignOut(server: leaving.server, cookies: leaving.close())
+            if await !signOut.run() { failed?(signOut) }
+        }
     }
 
     /// Makes way for a new sign-in on the same server, with this phone's copy of its chats kept.
-    func close() {
+    /// Answers with the old sign-in, to end once the new one is kept.
+    func close() -> [HTTPCookie] {
         work?.cancel()
         work = nil
         connected = false
         model?.setForeground(false)
         model = nil
-        // A late answer to the old sign-in could renew its cookies over the new ones.
-        service.urlSession.getAllTasks { $0.forEach { $0.cancel() } }
+        return service.close()
     }
 
     func connect(user: String? = nil, password: String? = nil) {
@@ -167,6 +188,28 @@ final class PhoneState {
             }
             self?.connecting = false
             self?.work = nil
+        }
+    }
+}
+
+/// Lets a sign-out finish when the app is left right after it.
+@MainActor
+enum PhoneBackground {
+    @MainActor private final class Pass {
+        var id = UIBackgroundTaskIdentifier.invalid
+        func end() {
+            guard id != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(id)
+            id = .invalid
+        }
+    }
+
+    static func run(_ work: @escaping @MainActor () async -> Void) {
+        let pass = Pass()
+        pass.id = UIApplication.shared.beginBackgroundTask(withName: "Sign out") { pass.end() }
+        Task {
+            await work()
+            pass.end()
         }
     }
 }

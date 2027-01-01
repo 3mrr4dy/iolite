@@ -13,6 +13,8 @@ checkPairingCodes()
 checkPublicCodes()
 await checkPairing()
 await checkPairing(pairHost: "chat.example.com")
+await checkRenewals()
+await checkSignOut()
 var ran = 0
 var failed = 0
 for line in rules.split(separator: "\n") where !line.hasPrefix("#") {
