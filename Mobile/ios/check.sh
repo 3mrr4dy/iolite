@@ -4,6 +4,17 @@ set -eu
 cd "$(dirname "$0")"
 out=$(mktemp -d)
 bash Tests/check-launch-watch.sh
+bash Tests/open-sample.sh 123 Test <<EOF
+123 150 30 120 0
+EOF
+for sample in '123 3478 517 2595 5' '123 2596 526 2337 3' '124 170 10 120 0' \
+              '123 50 40 30 0' '123 50 10 60 0' '123 50 10 20' '123 -1 1 1 0' \
+              '123 80 10 60 0 extra' '123 80 10 invalid 0'; do
+  if printf '%s\n' "$sample" | bash Tests/open-sample.sh 123 Test > /dev/null; then
+    echo "Accepted an invalid chat opening sample" >&2
+    exit 1
+  fi
+done
 trap 'rm -rf "$out"' EXIT
 swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift App/PhoneSignIn.swift \
     Tests/pairing.swift Tests/signout.swift Tests/main.swift -o "$out/rules"

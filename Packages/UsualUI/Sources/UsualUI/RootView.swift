@@ -1491,7 +1491,9 @@ struct ContactsSplitView<Footer: View>: View {
                     get: { showsProfile && hasProfile && contact.id == selection },
                     set: { if contact.id == selection { showsProfile = $0 } })
             ) {
-                if let panel = profile?(contact, { showsProfile = false }) {
+                // SwiftUI evaluates the destination builder while installing navigation.
+                // Resolve stores only for the selected chat's actual presentation.
+                if showsProfile, contact.id == selection, let panel = profile?(contact, { showsProfile = false }) {
                     panel
                         #if DEBUG && targetEnvironment(simulator)
                             .onAppear { FrameMark.demoProfileAppeared() }

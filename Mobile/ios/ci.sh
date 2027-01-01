@@ -90,7 +90,7 @@ xcrun simctl install "$udid" "$app"
 launched=$(xcrun simctl launch "$udid" "$bundle")
 echo "$launched"
 pid=${launched##* }
-[[ "$pid" =~ ^[0-9]+$ ]]
+[[ "$pid" =~ ^[0-9]+$ ]] || exit 1
 sleep 15
 kill -0 "$pid"
 xcrun simctl io "$udid" screenshot "$out/First-launch.png"
@@ -147,11 +147,7 @@ for screen in OpenBot OpenSession; do
     stuck=1
     continue
   fi
-  read -r owner ms body ready_ms profiles < "$ready"
-  [[ "$owner" == "$pid" && "$ms" =~ ^[0-9]+$ ]]
-  [[ "$body" =~ ^[0-9]+$ && "$ready_ms" =~ ^[0-9]+$ && "$profiles" =~ ^[0-9]+$ ]]
-  echo "$screen selection_to_frame_ms=$ms body_ms=$body transcript_ms=$ready_ms profiles=$profiles"
-  [[ "$body" -le "$ready_ms" && "$ready_ms" -le "$ms" && "$profiles" == 0 ]]
+  bash Mobile/ios/Tests/open-sample.sh "$pid" "$screen" < "$ready" || stuck=1
   watch "$pid" "$screen-profile" "$profile"
   sleep 1
   xcrun simctl io "$udid" screenshot "$out/$screen-profile.png"
