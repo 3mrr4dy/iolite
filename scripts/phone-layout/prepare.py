@@ -29,7 +29,16 @@ def body(path, name, signature="var body: some View {"):
     pos = anchor + len(signature)
     mark = '\n        let _ = LayoutPasses.note("' + name + '")'
     if name == "ThreadPane":
-        mark += '\n        let _ = Self._printChanges()'
+        mark += """
+        let _ = Self._printChanges()
+        return withObservationTracking {
+            measuredContent
+        } onChange: {
+            LayoutPasses.invalidated()
+        }
+    }
+
+    @ViewBuilder private var measuredContent: some View {"""
     file.write_text(text[:pos] + mark + text[pos:])
 
 
