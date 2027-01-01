@@ -6,14 +6,23 @@ for round in 1 2 3; do
     xcrun simctl uninstall "$udid" "$bundle"
     xcrun simctl install "$udid" "$app"
     folder="$(xcrun simctl get_app_container "$udid" "$bundle" data)/tmp"
-    trace="$work/$screen-$round.txt"
-    launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch --stdout="$trace" "$udid" "$bundle")
+    trace="$folder/ViewChanges"
+    launched=$(SIMCTL_CHILD_USUALBOT_DEMO="$screen" xcrun simctl launch "$udid" "$bundle")
     if watch "${launched##* }" "$screen-$round" "$folder/Ready"; then
       cat "$folder/LayoutPasses.json"
       echo
       # Report property names and counts only. The raw log stays in the runner's scratch folder.
-      if [ -s "$trace" ]; then
-        LC_ALL=C sed -nE 's/^ThreadPane: ([@a-zA-Z_.,0-9 ]+) changed\.$/\1/p' "$trace" | sort | uniq -c
+      if [ -f "$trace" ]; then
+        python3 - "$trace" <<'PY'
+import collections, re, sys
+counts = collections.Counter()
+with open(sys.argv[1], errors="replace") as lines:
+    for line in lines:
+        if 'ThreadPane' in line:
+            reasons = re.findall(r'(?<!\w)(?:@self|@identity|@dependencies|_[a-zA-Z][a-zA-Z0-9_]*)\b', line)
+            counts.update(reasons or ["unknown"])
+print("ThreadPane changes", dict(counts))
+PY
       fi
     else
       stuck=1

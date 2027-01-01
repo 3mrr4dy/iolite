@@ -5,8 +5,16 @@
     /// Standalone probe build. Record only fixed component names and counts.
     public enum LayoutPasses {
         private static let counts = Mutex<[String: Int]>([:])
+        private static let redirect: Void = {
+            let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ViewChanges")
+            let fd = open(file.path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
+            guard fd >= 0 else { return }
+            defer { close(fd) }
+            _ = dup2(fd, STDOUT_FILENO)
+        }()
 
         static func note(_ key: String) {
+            _ = redirect
             counts.withLock { values in values[key, default: 0] += 1 }
         }
 

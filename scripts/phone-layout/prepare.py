@@ -41,6 +41,13 @@ body(pane, "ThreadPane")
 body(pane, "NamePill")
 body(pane, "ChatBars", "func body(content: Content) -> some View {")
 body("Thread/ConversationScroll.swift", "ConversationScroll")
+body("Thread/MessageBox.swift", "MessageBox")
+place = "if let id = opened ?? last {"
+replace(ui / "Phone/PhoneFrame.swift", place, place + '\n                                let _ = LayoutPasses.note("destination")')
+detail = "private func phoneChat(_ contact: Contact) -> some View {"
+replace(ui / "RootView.swift", detail, detail + '\n            LayoutPasses.note("phoneChat")')
+panel = "return ProfilePanel("
+replace(ui / "RootView.swift", panel, 'LayoutPasses.note("profile")\n                    ' + panel)
 for key, value in (("homeIndicator", "home"), ("keyboardLift", "lift"), ("barWidth", "$0")):
     assignment = key + " = " + value
     replace(ui / pane, assignment, 'LayoutPasses.note("' + key + '"); ' + assignment)
