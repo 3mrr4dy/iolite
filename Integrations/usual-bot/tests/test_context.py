@@ -118,9 +118,13 @@ class ContextTests(PluginCase):
             self.assertIsNone(self.turn())
 
     def test_the_text_says_who_and_what_shows(self):
-        for words in ("This chat is in iolite", "based on Usual Bot by Usual Labs", "isn't Hermes's official app",
+        for words in ("This chat is in iolite", "Web, iPhone and Android", "isn't Hermes's official app",
                       "Nous Research", "MEDIA:", "::preview", "also send it on a MEDIA: line"):
             self.assertIn(words, context.TEXT)
+        self.assertNotIn("Usual Bot", context.TEXT)
+        self.assertIn("requested alias explicitly", context.TEXT)
+        self.assertIn("quoted message", context.TEXT)
+        self.assertIn("previous outcome", context.TEXT)
         # Once per chat, so it can say more than the line sent every turn.
         self.assertLess(len(context.TEXT), 3000)
 
