@@ -7,6 +7,17 @@ trap 'rm -rf "$out"' EXIT
 swiftc -swift-version 6 App/ServerAddress.swift App/PhonePairing.swift Tests/pairing.swift Tests/main.swift -o "$out/rules"
 "$out/rules" ../shared/rules.tsv
 
+# The build refuses a public name the app would ignore (ServerAddress.pairHost).
+for host in "" chat.example.com a.b-c.example.xn--p1ai; do bash pair-host.sh "$host"; done
+for host in https://chat.example.com chat.example.com/ chat.example.com:443 Chat.example.com '*.example.com' \
+    example 203.0.113.7 1.0x7f bot.example.ts.net ts.net chat..example.com -a.example.com chat.example.com. \
+    app.localhost ' chat.example.com' 'chat.example.com
+evil.example'; do
+  if bash pair-host.sh "$host" 2>/dev/null; then echo "Accepted a public name it shouldn't: $host" >&2; exit 1; fi
+done
+test "$(plutil -extract IOLITE_PAIR_HOST raw Info.plist)" = '$(IOLITE_PAIR_HOST)'
+grep -qx 'IOLITE_PAIR_HOST =' Signing.xcconfig
+
 project=UsualBotMobile.xcodeproj/project.pbxproj
 plutil -lint -s Info.plist App/PrivacyInfo.xcprivacy "$project"
 plutil -convert json -o "$out/project.json" "$project"

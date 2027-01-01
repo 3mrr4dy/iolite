@@ -144,6 +144,7 @@ final class PhoneState {
                 self?.needsSignIn = false
             } catch {
                 guard !Task.isCancelled else { return }
+                let onlyCodes = service.server.takesOnlyCodes()
                 switch error {
                 case PhoneService.Failure.signIn:
                     self?.needsSignIn = true
@@ -153,9 +154,15 @@ final class PhoneState {
                 case PhoneService.Failure.unsupported:
                     self?.problem = "This server doesn’t offer password sign-in."
                 case PhoneService.Failure.wrongServer:
-                    self?.problem = "Check the server address, Tailscale account and connected gateway."
+                    self?.problem =
+                        onlyCodes
+                        ? "Check that iolite on your Mac is connected to one gateway."
+                        : "Check the server address, Tailscale account and connected gateway."
                 default:
-                    self?.problem = "Can’t reach your server. Check Tailscale and your internet connection."
+                    self?.problem =
+                        onlyCodes
+                        ? "Can’t reach your server. Check your internet connection."
+                        : "Can’t reach your server. Check Tailscale and your internet connection."
                 }
             }
             self?.connecting = false

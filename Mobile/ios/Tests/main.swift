@@ -10,7 +10,9 @@ for invalid in ["http://bot.example.ts.net", "bot.example.ts.net", "https://exam
 }
 print("Verified private QR origins and rejected unrelated codes.")
 checkPairingCodes()
+checkPublicCodes()
 await checkPairing()
+await checkPairing(pairHost: "chat.example.com")
 var ran = 0
 var failed = 0
 for line in rules.split(separator: "\n") where !line.hasPrefix("#") {

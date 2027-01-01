@@ -20,6 +20,12 @@ When updating the earlier iPhone app in place, the app looks once for a matching
 
 Touch and hold the app icon for **New Session**, **Bots**, **Reload** or **Server Address**. Switching servers signs out of the active account and removes that account’s local drafts and cache.
 
+#### One public server, without a VPN
+
+A build can name one server on the open internet: `IOLITE_PAIR_HOST=chat.example.com bash Mobile/ios/ci.sh device-local`, or `IOLITE_PAIR_HOST = chat.example.com` in `Signing.local.xcconfig`. It is a lowercase DNS name alone, compared exactly: no scheme, port, path, wildcard or IP address. It's empty by default, and only `device-local` reads it.
+
+That server's codes look and work the same as private ones, which still work too. It takes nothing else: the app never sends it a password, and an expired sign-in asks for a new code. Anything in front of the server must let the app's requests through without a page of its own, such as a Cloudflare Access login or a browser challenge.
+
 ### Android
 
 Sign-in happens in the server page. The web view keeps cookies for that server. Authentication flows that need to navigate the main page to another host are unsupported.

@@ -7,6 +7,12 @@ case "${1:-}" in
   simulator) sdk=iphonesimulator; config=Debug; destination="generic/platform=iOS Simulator" ;;
   *) echo "Expected device, device-local or simulator" >&2; exit 2 ;;
 esac
+# Only the owner's own build names a public server. The others never carry one.
+pair_host=""
+if [[ $1 == device-local ]]; then
+  pair_host=${IOLITE_PAIR_HOST:-}
+  bash Mobile/ios/pair-host.sh "$pair_host"
+fi
 out="$PWD/build/ios-$1"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -24,11 +30,14 @@ if [[ $1 == device-local ]]; then
 fi
 "${builder[@]}" -quiet -project Mobile/ios/UsualBotMobile.xcodeproj -scheme UsualBotMobile \
   -sdk "$sdk" -configuration "$config" -destination "$destination" -derivedDataPath "$derived" \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$build_number" build
+  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$build_number" \
+  IOLITE_PAIR_HOST="$pair_host" build
 app="$derived/Build/Products/$config-$sdk/UsualBotMobile.app"
 bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
 test "$bundle" = dev.usualbot.local.UsualBotMobile
 test "$(plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist")" = "$([ "$sdk" = iphoneos ] && echo iPhoneOS || echo iPhoneSimulator)"
+built_host=$(plutil -extract IOLITE_PAIR_HOST raw "$app/Info.plist") || built_host=""
+test "$built_host" = "$pair_host"
 test -f "$app/PrivacyInfo.xcprivacy"
 test -f "$app/Assets.car"
 test "$(plutil -extract MinimumOSVersion raw "$app/Info.plist")" = 26.0

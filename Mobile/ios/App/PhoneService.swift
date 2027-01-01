@@ -89,6 +89,8 @@ final class PhoneService: NSObject, HTTPTransport, URLSessionTaskDelegate, Senda
     }
 
     func signIn(user: String, password: String) async throws {
+        // No password goes to the open internet, whatever the server offers.
+        guard !server.takesOnlyCodes() else { throw Failure.unsupported }
         struct Providers: Decodable {
             struct Provider: Decodable { let name: String; let supports_password: Bool? }
             let providers: [Provider]

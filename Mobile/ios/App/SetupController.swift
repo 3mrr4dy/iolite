@@ -80,9 +80,11 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         title.font = UIFont(descriptor: rounded.withSymbolicTraits(.traitBold) ?? rounded, size: 0)
         title.accessibilityTraits = .header
         let help = label(
-            current == nil
-                ? "Turn on Tailscale to connect to your private server."
-                : "Keep Tailscale connected if you use a private server.",
+            current?.takesOnlyCodes() ?? (ServerAddress.pairHost != nil)
+                ? "Scan the code iolite shows on your Mac. No password needed."
+                : current == nil
+                    ? "Turn on Tailscale to connect to your private server."
+                    : "Keep Tailscale connected if you use a private server.",
             .body)
         let heading = UIStackView(arrangedSubviews: [welcomeMark(), title, help])
         heading.axis = .vertical
@@ -247,7 +249,8 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                 self?.paired?(signIn)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.say((error as? PhonePairing.Problem ?? .server).words)
+                let problem = error as? PhonePairing.Problem ?? .server
+                self?.say(problem.words(onlyCodes: code.server.takesOnlyCodes()))
             }
             self?.setBusy(false)
             self?.work = nil
@@ -398,6 +401,10 @@ final class SetupController: UIViewController, UITextFieldDelegate {
         do {
             let address = try ServerAddress(field.text ?? "")
             problem.isHidden = true
+            if address != current, address.takesOnlyCodes() {
+                // Nothing here could sign in to it, and leaving the other server would sign that out.
+                return refuse("Scan a code from iolite on your Mac to connect to this server.")
+            }
             if address == current || (current == nil && address.isTailnet) { return finish(address) }
             field.resignFirstResponder()
             let changing = current != nil
@@ -416,16 +423,18 @@ final class SetupController: UIViewController, UITextFieldDelegate {
                     [weak self] _ in self?.finish(address)
                 })
             present(alert, animated: true)
-        } catch {
-            showManual()
-            problem.text = error.words
-            problem.isHidden = false
-            field.becomeFirstResponder()
-            updateOutline()
-            view.layoutIfNeeded()
-            revealField()
-            UIAccessibility.post(notification: .announcement, argument: error.words)
-        }
+        } catch { refuse(error.words) }
+    }
+
+    private func refuse(_ words: String) {
+        showManual()
+        problem.text = words
+        problem.isHidden = false
+        field.becomeFirstResponder()
+        updateOutline()
+        view.layoutIfNeeded()
+        revealField()
+        UIAccessibility.post(notification: .announcement, argument: words)
     }
 
     private func finish(_ address: ServerAddress) {

@@ -88,8 +88,57 @@ func checkPairingCodes() {
     print("Verified pairing codes, and refused \(refused.count) others.")
 }
 
-func checkPairing() async {
-    guard case .pairing(let code)? = ScannedCode(origin + "/#iolite-pair=" + secret) else { preconditionFailure() }
+/// A build with one public name of its own, beside the tailnet ones.
+func checkPublicCodes() {
+    let host = "chat.example.com"
+    let link = "https://\(host)/#iolite-pair=" + secret
+    precondition(ServerAddress.pairHost == nil, "A build names no public server by itself")
+    precondition(ScannedCode(link) == nil, "Took a public code without a name set")
+    guard case .pairing(let code)? = ScannedCode(link, pairHost: host) else {
+        preconditionFailure("The build's own public code was refused")
+    }
+    precondition(code.server.origin == "https://" + host && !code.server.isTailnet)
+    precondition(code.server.takesOnlyCodes(host) && !code.server.takesOnlyCodes(nil))
+    guard case .pairing(let tailnet)? = ScannedCode(origin + "/#iolite-pair=" + secret, pairHost: host) else {
+        preconditionFailure("A public name took the private route away")
+    }
+    precondition(!tailnet.server.takesOnlyCodes(host))
+
+    let refused = [
+        // The address alone has nothing to sign in with there.
+        "https://\(host)", "https://\(host)/",
+        "https://other.example.com/#iolite-pair=" + secret, "https://a.\(host)/#iolite-pair=" + secret,
+        "https://example.com/#iolite-pair=" + secret, "https://\(host).evil.example/#iolite-pair=" + secret,
+        "https://Chat.example.com/#iolite-pair=" + secret, "https://\(host)./#iolite-pair=" + secret,
+        "https://\(host):443/#iolite-pair=" + secret, "https://\(host):8443/#iolite-pair=" + secret,
+        "https://\(host)/x#iolite-pair=" + secret, "https://\(host)//#iolite-pair=" + secret,
+        "https://\(host)/?x=1#iolite-pair=" + secret, "https://\(host)#iolite-pair=" + secret,
+        "https://me@\(host)/#iolite-pair=" + secret, "http://\(host)/#iolite-pair=" + secret,
+        "\(host)/#iolite-pair=" + secret, " " + link, link + "A", link + "/", String(link.dropLast()),
+    ]
+    for (index, text) in refused.enumerated() {
+        precondition(ScannedCode(text, pairHost: host) == nil, "Accepted a public code it shouldn't: \(index)")
+    }
+
+    for name in [host, "a.b-c.example.xn--p1ai"] { precondition(ServerAddress.pairHost(name) == name) }
+    let settings = [
+        nil, "", " ", "$(IOLITE_PAIR_HOST)", "https://\(host)", "\(host)/", "\(host):443", "Chat.example.com",
+        "*.example.com", "example", "203.0.113.7", "1.0x7f", "[::1]", "bot.example.ts.net", "ts.net", "x.ts.net",
+        "chat..example.com", "-a.example.com", "\(host).", "app.localhost", " \(host)", "\(host),b.example.com",
+    ]
+    for name in settings { precondition(ServerAddress.pairHost(name) == nil, "Took \(name ?? "nil") as a public name") }
+    for problem in [PhonePairing.Problem.expired, .busy, .unsupported, .offline, .server] {
+        let words = problem.words(onlyCodes: true)
+        precondition(!words.contains("Tailscale") && !words.contains("address") && !words.contains("password"))
+    }
+    print("Verified the build's own public name, and refused \(refused.count) other codes and \(settings.count) names.")
+}
+
+func checkPairing(pairHost: String? = nil) async {
+    let origin = pairHost.map { "https://" + $0 } ?? origin
+    guard case .pairing(let code)? = ScannedCode(origin + "/#iolite-pair=" + secret, pairHost: pairHost) else {
+        preconditionFailure()
+    }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [FakeServer.self]
     let pairing = PhonePairing(configuration: configuration)
@@ -131,7 +180,7 @@ func checkPairing() async {
             precondition(error as? PhonePairing.Problem == expected, "Pairing \(index) said \(error)")
         }
         // One try, at the scanned server: a code is spent once.
-        precondition(FakeServer.requests.map { $0.url?.host() } == ["bot.example.ts.net"], "Pairing \(index) asked elsewhere")
+        precondition(FakeServer.requests.map { $0.url?.host() } == [base.host()], "Pairing \(index) asked elsewhere")
         precondition(sessions() == before, "Pairing \(index) touched the sign-in on this phone")
     }
 

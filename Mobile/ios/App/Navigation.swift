@@ -38,6 +38,9 @@ struct PhoneLogin: View {
     @FocusState private var focused: Field?
     private enum Field { case user, password }
 
+    /// On the open internet a new code is the only way back in.
+    private var onlyCodes: Bool { state.service.server.takesOnlyCodes() }
+
     private var canSubmit: Bool {
         !state.connecting && !user.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
     }
@@ -65,27 +68,15 @@ struct PhoneLogin: View {
                             }
                         }.disabled(state.connecting)
                     } footer: {
-                        Text("On your Mac, open Settings → General → Connect Phone by QR. No password needed.")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("On your Mac, open Settings → General → Connect Phone by QR. No password needed.")
+                            if onlyCodes, let problem = state.problem { Text(problem).foregroundStyle(.red) }
+                        }
                     }
+                } else if onlyCodes {
+                    Text("This server signs phones in with a code, and this phone can’t scan one.")
                 }
-                Section {
-                    TextField("Username", text: $user)
-                        .textContentType(.username).textInputAutocapitalization(.never)
-                        .autocorrectionDisabled().focused($focused, equals: .user)
-                        .submitLabel(.next).onSubmit { focused = .password }
-                    SecureField("Password", text: $password)
-                        .textContentType(.password).focused($focused, equals: .password)
-                        .submitLabel(.go).onSubmit(submit)
-                } header: {
-                    Text(state.service.server.origin).textCase(nil)
-                } footer: {
-                    if let problem = state.problem { Text(problem).foregroundStyle(.red) }
-                }
-                Section {
-                    Button(action: submit) {
-                        HStack { Spacer(); if state.connecting { ProgressView() } else { Text("Sign In").bold() }; Spacer() }
-                    }.disabled(!canSubmit)
-                }
+                if !onlyCodes { passwordSections }
             }
             .navigationTitle("Sign in to Hermes")
             .toolbar {
@@ -93,6 +84,27 @@ struct PhoneLogin: View {
                     Button("Server", systemImage: "server.rack") { state.changeServer?() }
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var passwordSections: some View {
+        Section {
+            TextField("Username", text: $user)
+                .textContentType(.username).textInputAutocapitalization(.never)
+                .autocorrectionDisabled().focused($focused, equals: .user)
+                .submitLabel(.next).onSubmit { focused = .password }
+            SecureField("Password", text: $password)
+                .textContentType(.password).focused($focused, equals: .password)
+                .submitLabel(.go).onSubmit(submit)
+        } header: {
+            Text(state.service.server.origin).textCase(nil)
+        } footer: {
+            if let problem = state.problem { Text(problem).foregroundStyle(.red) }
+        }
+        Section {
+            Button(action: submit) {
+                HStack { Spacer(); if state.connecting { ProgressView() } else { Text("Sign In").bold() }; Spacer() }
+            }.disabled(!canSubmit)
         }
     }
 }

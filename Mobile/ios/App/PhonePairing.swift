@@ -7,10 +7,10 @@ enum ScannedCode: Equatable {
     case pairing(PairingCode)
 
     /// `nil` for anything else a camera can read.
-    init?(_ text: String) {
+    init?(_ text: String, pairHost: String? = ServerAddress.pairHost) {
         if let address = ServerAddress.scanned(text) {
             self = .address(address)
-        } else if let code = PairingCode(text) {
+        } else if let code = PairingCode(text, pairHost: pairHost) {
             self = .pairing(code)
         } else {
             return nil
@@ -18,7 +18,8 @@ enum ScannedCode: Equatable {
     }
 }
 
-/// `https://<host>.<tailnet>.ts.net/#iolite-pair=<43 characters>`. The secret is split off here and
+/// `https://<host>.<tailnet>.ts.net/#iolite-pair=<43 characters>`, or the same with this build's own
+/// public name (`ServerAddress.pairHost`) and no other. The secret is split off here and
 /// goes only into the body of the one request that spends it: never an address, a preference, the
 /// clipboard, a log or the screen. Printing or dumping a code shows neither it nor its length.
 struct PairingCode: Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
@@ -27,14 +28,21 @@ struct PairingCode: Equatable, CustomStringConvertible, CustomDebugStringConvert
 
     private static let marker = "/#iolite-pair="
 
-    init?(_ text: String) {
+    init?(_ text: String, pairHost: String? = ServerAddress.pairHost) {
         guard text.utf8.count <= 400, let marker = text.range(of: Self.marker, options: .literal),
-            let server = ServerAddress.scanned(String(text[..<marker.lowerBound]))
+            let server = Self.server(String(text[..<marker.lowerBound]), pairHost)
         else { return nil }
         let secret = text[marker.upperBound...]
         guard secret.utf8.count == 43, secret.utf8.allSatisfy(Self.isCodeByte) else { return nil }
         self.server = server
         self.secret = String(secret)
+    }
+
+    private static func server(_ origin: String, _ pairHost: String?) -> ServerAddress? {
+        if let server = ServerAddress.scanned(origin) { return server }
+        guard let server = try? ServerAddress(origin), server.origin == origin, server.takesOnlyCodes(pairHost)
+        else { return nil }
+        return server
     }
 
     private static func isCodeByte(_ byte: UInt8) -> Bool {
@@ -55,10 +63,15 @@ final class PhonePairing: NSObject, URLSessionTaskDelegate, Sendable {
     enum Problem: Error {
         case expired, busy, unsupported, offline, server
 
-        var words: String {
+        /// `onlyCodes`: the server is on the open internet and takes nothing else.
+        func words(onlyCodes: Bool) -> String {
             switch self {
             case .expired: "This code expired or was already used. Make a new one and scan it."
             case .busy: "Too many tries. Wait a minute, then scan a new code."
+            case .unsupported where onlyCodes:
+                "This server can’t sign you in with a code yet. Update iolite there, then scan a new code."
+            case .offline where onlyCodes:
+                "Can’t reach your server. Check your internet connection, then scan again."
             case .unsupported: "This server can’t sign you in with a code yet. Enter its address instead."
             case .offline: "Can’t reach your server. Check Tailscale and your connection, then scan again."
             case .server: "Your server couldn’t sign you in. Make a new code and scan it."

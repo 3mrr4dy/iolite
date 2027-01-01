@@ -22,6 +22,25 @@ struct ServerAddress: Equatable {
     /// `<host>.<tailnet>.ts.net`. Any other name needs the owner to confirm it's theirs.
     let isTailnet: Bool
 
+    /// The one public name this build may sign in to with a code, or `nil`: `IOLITE_PAIR_HOST`, a
+    /// build setting that's empty unless whoever builds the app sets it.
+    static let pairHost = pairHost(Bundle.main.object(forInfoDictionaryKey: "IOLITE_PAIR_HOST") as? String)
+
+    /// A DNS name exactly as it's compared: lowercase, with no scheme, port, path or wildcard. An IP
+    /// address isn't one, in any spelling (`1.0x7f`), and a tailnet's names have their own rule.
+    static func pairHost(_ setting: String?) -> String? {
+        guard let setting, let address = try? Self("https://" + setting), !address.isTailnet,
+            address.origin == "https://" + setting, !setting.contains(":"),
+            let top = setting.split(separator: ".").last?.utf8.first, (97...122).contains(top)
+        else { return nil }
+        return setting
+    }
+
+    /// On the open internet, where only a code signs a phone in: never a password.
+    func takesOnlyCodes(_ pairHost: String? = Self.pairHost) -> Bool {
+        pairHost.map { origin == "https://" + $0 } ?? false
+    }
+
     /// Settings shows the private web origin alone. Never pass a gateway setup
     /// link, an arbitrary camera URL or a sign-in token to the relay.
     static func scanned(_ text: String) -> Self? {
