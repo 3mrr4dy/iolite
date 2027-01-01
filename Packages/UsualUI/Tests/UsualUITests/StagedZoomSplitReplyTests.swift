@@ -9,6 +9,11 @@
     /// A reply split around a table (`ReplyParts`, one right edge for its bubbles and cards) in a
     /// row held at the old zoom (`StagedZoom`), then let go.
     extension StagedZoomLayoutTests {
+        /// ConversationScroll rounds the column and each text inset separately.
+        static func textWidth(at zoom: DynamicTypeSize, within pane: CGFloat = .infinity) -> CGFloat {
+            min(pane, Theme.zoomed(Theme.columnWidth, for: zoom)) - 2 * Theme.zoomedSpace(8, for: zoom)
+        }
+
         @MainActor final class PartFrames {
             var byText: [String: [Int: CGRect]] = [:]
 
@@ -111,12 +116,10 @@
                 #expect(!widths.isEmpty)
                 for (row, width) in widths {
                     let heldAt = try #require(held[row], "row \(row) has a held width but isn't held")
-                    // On whole points: the column at 110 % is 844.8, laid out at 845.
-                    let column = Theme.columnWidth * Zoom.factor(heldAt)
-                    #expect(abs(width - column) < 0.5, "row \(row) held at \(width), \(heldAt)")
+                    #expect(width == Self.textWidth(at: heldAt), "row \(row) held at \(width), \(heldAt)")
                 }
-                for row in rows { #expect(widths[row] == Theme.columnWidth * Zoom.factor(old)) }
-                #expect(scroll.anchor?.laidOut().width == Theme.columnWidth * Zoom.factor(zoom))
+                for row in rows { #expect(widths[row] == Self.textWidth(at: old)) }
+                #expect(scroll.anchor?.laidOut().width == Self.textWidth(at: zoom))
 
                 // While held, it's as it was at the old zoom, one edge and all.
                 Self.expectAsFresh(frames.parts(marker), before, "\(chat) held at \(old)")

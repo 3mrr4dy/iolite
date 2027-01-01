@@ -58,13 +58,20 @@ struct XPostCardTests {
         #expect(light.prefix(4) == Data([0x89, 0x50, 0x4E, 0x47]))
         let width = light[16..<20].reduce(0) { $0 << 8 | Int($1) }
         #expect(width == 132)
-        // The circle behind the character follows the appearance.
-        #expect(light != dark)
+        #if os(macOS)
+            // A free-standing glyph in the Bot's own colour, with nothing behind it to follow the appearance.
+            #expect(light == dark)
+        #else
+            // The circle behind the character follows the appearance.
+            #expect(light != dark)
+        #endif
         // The same look draws the same picture; a new colour is a new look.
         var recoloured = bot
         recoloured.tint = "#FF0000"
         #expect(AvatarSnapshot.look(of: bot, pictures: pictures) == AvatarSnapshot.look(of: bot, pictures: pictures))
         #expect(
             AvatarSnapshot.look(of: bot, pictures: pictures) != AvatarSnapshot.look(of: recoloured, pictures: pictures))
+        let redrawn = try #require(AvatarSnapshot.png(of: recoloured, pictures: pictures, dark: false))
+        #expect(redrawn != light)
     }
 }

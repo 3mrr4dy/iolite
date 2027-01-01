@@ -936,3 +936,9 @@ The app starts its clock at `openFromPhone` and records elapsed milliseconds at 
 of the first ready transcript with messages. The launch watchdog separately counts loading Home,
 the demo pause and row selection. Compare like measurements on the same kind of runner.
 Neither measurement includes a real network sign-in or the physical display's refresh.
+
+Building the phone's profile just to decide if it has a button also reads that Bot's
+routines, skills, connectors, vault and permissions while opening the chat. Keep the profile
+builder in its navigation destination. The header and the left swipe share presentation state.
+The hosted chat switches require zero profiles through the chat commit, then invoke the header
+action and check that the profile actually appears. The timing ends before this second step.

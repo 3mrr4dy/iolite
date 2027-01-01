@@ -107,3 +107,7 @@ For **OpenBot** and **OpenSession**, look for `selection_to_frame_ms` in the wor
 It measures from choosing the chat on Home until the first populated transcript frame is committed.
 This excludes application startup, the demo pause and fetching the list. It uses local demo data
 on a hosted Debug simulator. Use a physical device to assess real network and touch latency.
+
+The same log records time to the first chat body and the populated transcript, all relative
+to selection. The profile must stay unbuilt until the chat frame commits. The demo then invokes
+the header action and captures the profile for both a Bot and a session.

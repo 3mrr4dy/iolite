@@ -128,15 +128,14 @@ struct ThreadPane: View {
     }
 
     var body: some View {
+        #if os(iOS) && DEBUG && targetEnvironment(simulator)
+            let _ = FrameMark.demoChatBody()
+        #endif
         // Nothing in the environment here that changes from chat to chat: it would reach every
         // kept conversation and each of its messages on every switch. A conversation gets what
         // is its own chat's from `KeptTranscript`, and the message box below gets its contact.
         content
             .environment(\.chatControls, controls)
-            #if os(iOS)
-                // Flicked left, the conversation opens the profile (`ConversationScroll`).
-                .environment(\.showConversationDetails, toggleProfile)
-            #endif
             .rewindConfirmation($rewindRequest, agentName: contact.name) { request in
                 guard let thread else { return }
                 switch request.kind {
@@ -374,7 +373,7 @@ struct ThreadPane: View {
             #if os(iOS) && DEBUG && targetEnvironment(simulator)
                 .onChange(of: demoChatReady, initial: true) { _, ready in
                     guard ready else { return }
-                    FrameMark.demoTranscriptReady()
+                    FrameMark.demoTranscriptReady(openProfile: toggleProfile)
                 }
             #endif
             #if DEBUG

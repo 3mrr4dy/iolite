@@ -64,18 +64,37 @@ struct SuggestionPicturesTests {
         #expect(suggestions.png(for: recoloured, members: [], pictures: pictures, dark: false) != first)
     }
 
-    /// Drawn as the chat list is at the moment of the send: a character's disc follows the
-    /// appearance, and each appearance is drawn once.
+    /// Drawn as the chat list is at the moment of the send, once for each appearance. On iPhone a
+    /// character's disc follows the appearance; the Mac's glyph has no disc and looks the same in both.
     @Test func aCharacterIsDrawnOnceForEachAppearance() throws {
         let suggestions = SuggestionPictures()
         let pictures = BotPictures(pictures: [:])
         let light = try #require(suggestions.png(for: forge, members: [], pictures: pictures, dark: false))
         let dark = try #require(suggestions.png(for: forge, members: [], pictures: pictures, dark: true))
-        #expect(light != dark)
+        #if os(macOS)
+            #expect(light == dark)
+            let pixels = try Pixels(dark)
+            // Forge's shape points down: its colour in the middle, and clear where a disc would show.
+            #expect(pixels.isNear(BotGlyphStyle(id: "forge", tint: nil, isMain: false).body, x: 96, y: 134))
+            #expect(pixels.isClear(x: 38, y: 154))
+        #else
+            #expect(light != dark)
+        #endif
         #expect(suggestions.draws == 2)
         #expect(suggestions.png(for: forge, members: [], pictures: pictures, dark: false) == light)
         #expect(suggestions.png(for: forge, members: [], pictures: pictures, dark: true) == dark)
         #expect(suggestions.draws == 2)
+    }
+
+    /// A room's front member is parted from the other by an edge in the window's colour, so a room
+    /// follows the appearance on the Mac too, where a Bot alone doesn't.
+    @Test func aRoomFollowsTheAppearance() throws {
+        let room = Contact(id: "room:r1", name: "Launch", kind: .room(memberIDs: ["forge", "scout"]))
+        let suggestions = SuggestionPictures()
+        let pictures = BotPictures(pictures: [:])
+        let light = try #require(suggestions.png(for: room, members: [forge, scout], pictures: pictures, dark: false))
+        let dark = try #require(suggestions.png(for: room, members: [forge, scout], pictures: pictures, dark: true))
+        #expect(light != dark)
     }
 
     /// A picture of its own and Hermes's mark look the same in both, so they're drawn once.
@@ -160,6 +179,15 @@ private struct Pixels {
     }
 
     var isOpaqueInTheMiddle: Bool { pixel(width / 2, height / 2)[3] == 255 }
+
+    func isClear(x: Int, y: Int) -> Bool { pixel(x, y)[3] == 0 }
+
+    /// Opaque and `colour`, give or take what converting its colour space rounds off.
+    func isNear(_ colour: RGB, x: Int, y: Int) -> Bool {
+        let p = pixel(x, y)
+        let wanted = [colour.red, colour.green, colour.blue].map { $0 * 255 }
+        return p[3] == 255 && zip(p, wanted).allSatisfy { abs(Double($0) - $1) <= 3 }
+    }
 
     func isMostlyRed(x: Int, y: Int) -> Bool {
         let p = pixel(x, y)

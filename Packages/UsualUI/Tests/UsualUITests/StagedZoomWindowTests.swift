@@ -90,13 +90,20 @@
                     ran < scroll.anchor?.rows ?? 0,
                     "every row built again at \(Zoom.percent(level)): \(ran) of \(rows.count) message rows")
             }
-            #expect(scroll.anchor?.laidOut().width == 996, "the pane narrows 150 %'s column")
+            // The divider overlays the sidebar. Both the column margin and the 8 pt
+            // text inset inside it follow the zoom in ConversationScroll.
+            let zoom = Zoom.size(5)
+            let pane = scroll.contentSize.width - 2 * Theme.zoomedSpace(ThreadPane.contentMargin, for: zoom)
+            let width = try #require(scroll.anchor?.laidOut().width)
+            #expect(pane < Theme.zoomed(Theme.columnWidth, for: zoom), "the pane must constrain the column")
+            #expect(width == StagedZoomLayoutTests.textWidth(at: zoom, within: pane))
 
             Self.catchUp.catchUp()
             window.settle()
             let fresh = Window(chat: "scribe", level: 5)
             defer { fresh.close() }
             let freshScroll = try #require(fresh.scroll)
+            #expect(freshScroll.anchor?.laidOut().width == width)
             let staged = StagedZoomLayoutTests.frames(scroll)
             let theirs = StagedZoomLayoutTests.frames(freshScroll)
             let rows = StagedZoomLayoutTests.inSight(scroll)

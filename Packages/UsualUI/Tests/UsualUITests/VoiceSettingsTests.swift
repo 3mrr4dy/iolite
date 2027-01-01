@@ -5,9 +5,13 @@ import Testing
 
 @MainActor
 struct VoiceSettingsTests {
+    /// Every page a Bot's profile can have, in order. WhatsApp Status comes first and shows for the
+    /// WhatsApp Bot alone (`ProfileRows.tabs`).
     @Test func aBotsPageHasNoVoiceRows() {
         #expect(
-            ProfilePanel.Tab.allCases == [.routines, .skills, .apps, .vault, .allowed, .phone, .machine])
+            ProfilePanel.Tab.allCases == [
+                .whatsApp, .routines, .skills, .apps, .vault, .allowed, .phone, .machine,
+            ])
     }
 
     @Test func differsNamesAtMostThreeThenMore() {

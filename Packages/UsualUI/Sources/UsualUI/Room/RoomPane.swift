@@ -55,7 +55,9 @@ struct RoomPane: View {
         content
             .environment(\.messageActions, actions)
             .environment(\.botConversation, true)
-            .environment(\.showConversationDetails) { showsInfo = true }
+            #if os(iOS)
+                .environment(\.conversationDetailsPresented, $showsInfo)
+            #endif
             // Rooms read their whole log, so Find reaches all of it.
             .chatFinding(
                 finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }

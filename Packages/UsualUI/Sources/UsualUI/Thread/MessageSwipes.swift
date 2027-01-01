@@ -1,10 +1,13 @@
 import HermesKit
 import SwiftUI
 
-extension EnvironmentValues {
-    /// Opens the Bot's page or the room's details: an iPhone conversation flicked left does.
-    @Entry var showConversationDetails: (() -> Void)?
-}
+#if os(iOS)
+    extension EnvironmentValues {
+        /// The same presentation state as the header. Pass its binding down to a swipe
+        /// without replacing an action closure on every update of a live conversation.
+        @Entry var conversationDetailsPresented: Binding<Bool>?
+    }
+#endif
 
 /// How far the conversation is pulled left to show the times: by a finger on iPhone, by two on a
 /// Mac's trackpad (`TimeSwipe`).

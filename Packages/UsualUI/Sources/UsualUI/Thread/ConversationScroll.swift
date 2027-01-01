@@ -94,7 +94,7 @@ struct ConversationScroll<Content: View>: View {
         /// Whether this chat is the one on screen, as the Mac's `tracker.link.isShown` says.
         @Environment(\.conversationSight) private var sight
         @ScaledSize(relativeTo: .caption) private var revealWidth: CGFloat = 64
-        @Environment(\.showConversationDetails) private var showDetails
+        @Environment(\.conversationDetailsPresented) private var detailsPresented
     #else
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
@@ -330,7 +330,7 @@ struct ConversationScroll<Content: View>: View {
                 if reveal.width != revealWidth { reveal.width = revealWidth }
                 reveal.offset = resisted(-x, limit: revealWidth)
             } ended: { x, velocity in
-                if velocity < -700, x < -24 { showDetails?() }
+                if velocity < -700, x < -24 { detailsPresented?.wrappedValue = true }
                 withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)) {
                     reveal.offset = 0
                 }

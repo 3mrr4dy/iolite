@@ -74,12 +74,22 @@ struct WidgetTests {
         let light = WidgetPage.Theme(colorScheme: .light, in: environment, fontSize: 15)
         #expect(!light.dark)
         #expect(light.foreground == "rgb(17 17 17)")
-        #expect(light.border == "rgb(230 230 230)")
+        // Each platform's own hairline: the Mac's is the web's warm one (`DesktopTokens`).
+        #if os(macOS)
+            #expect(light.border == "rgb(232 227 219)")
+        #else
+            #expect(light.border == "rgb(230 230 232)")
+        #endif
 
         environment.colorScheme = .light
         let dark = WidgetPage.Theme(colorScheme: .dark, in: environment, fontSize: 15)
         #expect(dark.dark)
         #expect(dark.foreground == "rgb(240 240 240)")
+        #if os(macOS)
+            #expect(dark.border == "rgb(46 46 46)")
+        #else
+            #expect(dark.border == "rgb(34 34 38)")
+        #endif
     }
 
     // MARK: - Talking back

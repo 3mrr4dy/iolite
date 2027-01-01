@@ -279,12 +279,12 @@
             for (what, activity, reply, workingSince, badge) in cases {
                 var forge = Contact(id: "forge", name: "Forge")
                 forge.activity = activity
+                let line: Shown = reply == nil && workingSince == nil ? .noLine : .line
                 let phone = try await frames(
-                    forge, metrics: .phone, reply: reply, workingSince: workingSince, room: 207)
+                    forge, metrics: .phone, reply: reply, workingSince: workingSince, room: 207, expect: line)
                 #expect(phone["pillAvatar"] != nil && (phone["avatarStatus"] != nil) == badge, "\(what): iPhone's pill")
                 let mac = try await frames(
-                    forge, metrics: .mac, reply: reply, workingSince: workingSince,
-                    expect: reply == nil && workingSince == nil ? .noLine : .line)
+                    forge, metrics: .mac, reply: reply, workingSince: workingSince, expect: line)
                 #expect(mac["pillAvatar"] != nil && (mac["avatarStatus"] != nil) == badge, "\(what): the Mac's bar")
             }
         }

@@ -208,6 +208,9 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                 library: LibraryReading(model),
                 profile: { contact, close in
                     guard contact.kind == .agent else { return nil }
+                    #if os(iOS) && DEBUG && targetEnvironment(simulator)
+                        FrameMark.demoProfileBuilt()
+                    #endif
                     // A session's is its Bot's, with the session as its chat.
                     let bot = model.owner(of: contact)
                     #if os(iOS)
@@ -451,7 +454,7 @@ struct ContactsSplitView<Footer: View>: View {
     /// The files, images and links in every chat and room; `nil` hides the Library.
     var library: LibraryReading?
     /// The profile panel for a contact, given a way to close it; `nil` when it has none.
-    var profile: (Contact, @escaping () -> Void) -> ProfilePanel? = { _, _ in nil }
+    var profile: ((Contact, @escaping () -> Void) -> ProfilePanel?)?
     /// Offers a newer TestFlight build below the list; not in the rail.
     var update: AppUpdate?
     /// Each Bot's subscription limits, for rooms' warnings.
@@ -1445,7 +1448,7 @@ struct ContactsSplitView<Footer: View>: View {
                 if let sessions, contact.id == SessionRef.newID, let draft = thread(contact) {
                     SessionLanding(model: sessions, contact: contact, thread: draft) { selection = $0 }
                 } else {
-                    ProfileSide(profile: { profile(contact, $0) }) { showsProfile, toggle in
+                    ProfileSide(profile: { profile?(contact, $0) }) { showsProfile, toggle in
                         chat(contact, toggleProfile: toggle, showsProfile: showsProfile)
                     }
                 }
@@ -1474,19 +1477,26 @@ struct ContactsSplitView<Footer: View>: View {
 
     #if os(iOS)
         private func phoneChat(_ contact: Contact) -> some View {
-            let panel = profile(contact) { showsProfile = false }
+            // The destination owns the profile's stores. Building them here also made this
+            // chat depend on changes to the panel while it was closed.
+            let hasProfile = contact.kind == .agent && profile != nil
             return chat(
-                contact, toggleProfile: panel.map { _ in { showsProfile.toggle() } }, showsProfile: $showsProfile
+                contact, toggleProfile: hasProfile ? { showsProfile.toggle() } : nil, showsProfile: $showsProfile
             )
             // Pushed from the chat, as in Grok's phone app. Not an inspector: its content
             // sits in the chat's navigation stack, so its toolbar joins the chat's bar.
             .navigationDestination(
                 isPresented: Binding(
                     // The other tab's chat has its own.
-                    get: { showsProfile && panel != nil && contact.id == selection },
+                    get: { showsProfile && hasProfile && contact.id == selection },
                     set: { if contact.id == selection { showsProfile = $0 } })
             ) {
-                panel
+                if let panel = profile?(contact, { showsProfile = false }) {
+                    panel
+                        #if DEBUG && targetEnvironment(simulator)
+                            .onAppear { FrameMark.demoProfileAppeared() }
+                        #endif
+                }
             }
         }
     #endif
@@ -1504,6 +1514,9 @@ struct ContactsSplitView<Footer: View>: View {
                 }
             }
         )
+        #if os(iOS)
+            .environment(\.conversationDetailsPresented, toggleProfile == nil ? nil : showsProfile)
+        #endif
         .fileViewer(
             in: contact.id, otherPanel: showsProfile, requested: requestedFile,
             openedRequested: openedRequestedFile

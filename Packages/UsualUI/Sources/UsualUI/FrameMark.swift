@@ -27,22 +27,53 @@ import SwiftUI
         // The hosted demo only. Exclude process launch, waiting on Home and choosing a row.
         // End on the commit carrying a nonempty transcript, not on the first blank chat frame.
         private static var selectedAt: CFTimeInterval?
+        private static var firstBody: CFTimeInterval?
+        private static var profiles = 0
+        private static var measuring = false
 
         static func startDemoSwitch() {
+            firstBody = nil
+            profiles = 0
             selectedAt = CACurrentMediaTime()
+            measuring = true
         }
 
-        static func demoTranscriptReady() {
+        static func demoChatBody() {
+            if selectedAt != nil && firstBody == nil { firstBody = CACurrentMediaTime() }
+        }
+
+        static func demoProfileBuilt() {
+            if selectedAt != nil { profiles += 1 }
+        }
+
+        static func demoTranscriptReady(openProfile: (() -> Void)?) {
             let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ChatReady")
             let pid = ProcessInfo.processInfo.processIdentifier
             guard let start = selectedAt else {
                 try? Data(String(pid).utf8).write(to: file, options: .atomic)
                 return
             }
+            guard measuring else { return }
+            measuring = false
+            let ready = CACurrentMediaTime()
             afterCommit {
                 let ms = Int(((CACurrentMediaTime() - start) * 1000).rounded())
-                try? Data("\(pid) \(ms)\n".utf8).write(to: file, options: .atomic)
+                let bodyMS = firstBody.map { Int((($0 - start) * 1000).rounded()) } ?? -1
+                let readyMS = Int(((ready - start) * 1000).rounded())
+                let sample = "\(pid) \(ms) \(bodyMS) \(readyMS) \(profiles)\n"
+                try? Data(sample.utf8).write(to: file, options: .atomic)
+                // Exercise the header's real action only after timing the chat itself.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    openProfile?()
+                }
             }
+        }
+
+        static func demoProfileAppeared() {
+            guard selectedAt != nil && !measuring && profiles > 0 else { return }
+            let file = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ProfileReady")
+            try? Data(String(ProcessInfo.processInfo.processIdentifier).utf8).write(to: file, options: .atomic)
         }
     #endif
 
