@@ -24,7 +24,7 @@ export const demoSending = {
 const pastedLog = Array.from({ length: 46 }, (_, index) => {
   const line = index + 1
   if (line === 41) return 'error: No signing certificate "Apple Distribution" found (expired 2026-12-06)'
-  if (line === 42) return 'error: Signing for "UsualBot" requires a development team.'
+  if (line === 42) return 'error: Signing for "iolite" requires a development team.'
   if (line === 46) return '** ARCHIVE FAILED ** (exit 65)'
   return `[22:${String(line).padStart(2, '0')}:0${line % 10}] CompileSwift normal arm64 Sources/Feature${line}.swift`
 }).join('\n')

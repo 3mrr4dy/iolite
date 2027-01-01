@@ -6,6 +6,7 @@
  */
 import { errorWords, isTimeout } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
+import { renamedBox } from '@/model/chat/boxKeys'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { contactFromProfile, isHiddenRow, parseProfileList, type ProfileRow } from '@/model/roster/profileRow'
@@ -211,6 +212,20 @@ function roomThread(model: GatewayModel, summary: RoomSummary): RoomThread {
  */
 export function moveAgent(model: GatewayModel, old: string, next: string) {
   model.renamedAgents.set(old, next)
+  // Before the new chat is made, which takes in what the old one held to send.
+  model.drafts.move(old, next)
+  // Its sessions and the page that starts one are kept under its name too.
+  for (const key of model.drafts.pendingIds()) {
+    const moved = renamedBox(key, old, next)
+    if (!moved) continue
+    const open = model.threads.get(key)
+    if (open) {
+      model.threads.delete(key)
+      void open.release()
+    }
+    model.drafts.move(key, moved)
+  }
+  model.threads.get(next)?.restoreOutbox(model.drafts.outbox(next))
   const thread = model.threads.get(old)
   if (thread) {
     model.threads.delete(old)
@@ -219,7 +234,6 @@ export function moveAgent(model: GatewayModel, old: string, next: string) {
   }
   model.pictures.move(old, next)
   model.sections.renameAgent(old, next)
-  model.drafts.move(old, next)
   model.contacts = model.contacts.map((contact) =>
     contact.id === old ? { ...contact, id: next, details: contact.details ? { ...contact.details, profile: next } : undefined } : contact
   )

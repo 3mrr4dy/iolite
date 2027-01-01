@@ -10,7 +10,7 @@ import { AppsPage } from '@/features/apps/AppsPage'
 import { activeAccounts } from '@/features/apps/ConnectorConnect'
 import { memoryValue } from '@/features/memory/MemoryPage'
 import { AllowedPage, approvalWords } from '@/features/profile/AllowedPage'
-import { profilePageExtensions } from '@/features/profile/extensions'
+import { useProfilePages } from '@/features/profile/extensions'
 import { ProfileButton, ProfileForm, ProfileSection } from '@/features/profile/ProfileParts'
 import { BotModelSettings } from '@/features/settings/BotModelSettings'
 import { BotPicker, PartPicker } from '@/features/settings/BotPicker'
@@ -104,6 +104,7 @@ function Overview({ gateway, bot, online }: { gateway: GatewayModel; bot: Contac
   const memories = useModel(features.memories(bot))
   const model = useModel(features.botModel(bot))
   const approval = useModel(profileApproval(gateway, bot))
+  const pages = useProfilePages({ gateway, contact: bot })
   useEffect(() => {
     if (!online) return
     for (const list of [apps, accounts, skills, plugins, memories, model, approval]) void list.refresh()
@@ -143,7 +144,7 @@ function Overview({ gateway, bot, online }: { gateway: GatewayModel; bot: Contac
         {link('settings', 'This chat’s model and thinking', SlidersHorizontal)}
         {link('instructions', 'Instructions', FileText)}
         {link('routines', 'Routines', CalendarClock)}
-        {profilePageExtensions()
+        {pages
           .filter((page) => !page.hidden && page.id !== 'memory' && page.id !== 'allowed')
           .map((page) => link(page.id, page.title, page.icon))}
         {link('machine', 'Machine', Monitor)}

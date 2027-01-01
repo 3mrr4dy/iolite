@@ -180,4 +180,46 @@ describe('gateways', () => {
     expect(window.localStorage.getItem('usualbot.drafts.home')).toBeNull()
     expect(app.active?.id).toBe('work')
   })
+
+  const asUser = (userId: string): GatewaySummary => ({ ...work, provider: 'basic', userId })
+  const keep = async (cache: OfflineCache) => {
+    await cache.save('work', { version: 1, contacts: [], hiddenBots: [], threads: {}, rooms: {}, pictures: {} })
+    window.localStorage.setItem('usualbot.drafts.work', JSON.stringify({ texts: { forge: 'mine' }, quotes: {} }))
+  }
+  it('opens a gateway for somebody else only once the last account’s things are gone', async () => {
+    const first = setUp([asUser('ana'), home])
+    first.app.start()
+    first.app.stop()
+    await keep(first.cache)
+    const same = setUp([asUser('ana'), home])
+    same.app.start()
+    expect(same.app.active?.drafts.text('forge')).toBe('mine')
+    same.app.stop()
+
+    const { app, cache } = setUp([asUser('ben'), home])
+    await keep(cache)
+    app.start()
+    // As a link to it does right after.
+    app.switchTo('work')
+    expect(app.active).toBeNull()
+    await vi.waitFor(() => expect(app.active?.id).toBe('work'))
+    expect([app.active?.drafts.text('forge'), await cache.load('work')]).toEqual(['', null])
+    app.stop()
+    const again = setUp([asUser('ben'), home])
+    again.app.start()
+    expect(again.app.active?.id).toBe('work')
+  })
+
+  it('does so while the page is open too, and stays on that gateway', async () => {
+    const { app, server } = setUp([home, asUser('ana')])
+    app.start()
+    app.switchTo('work')
+    const before = app.active!
+    before.drafts.setText('forge', 'mine')
+    server.gateways = [home, asUser('ben')]
+    await app.reload()
+    await vi.waitFor(() => expect(app.active?.id).toBe('work'))
+    expect(app.active).not.toBe(before)
+    expect([app.active?.drafts.text('forge'), window.localStorage.getItem('usualbot.drafts.work')]).toEqual(['', null])
+  })
 })

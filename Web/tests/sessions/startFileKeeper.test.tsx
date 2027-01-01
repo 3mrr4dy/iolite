@@ -5,20 +5,26 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { MemoryRouter } from 'react-router'
+import { Composer } from '@/features/composer/Composer'
 import { composerState } from '@/features/composer/composerState'
 import { NewSession } from '@/features/sessionWorkspace/NewSession'
-import { StartFileKeeper } from '@/features/sessionWorkspace/startFileKeeper'
+import { chatFiles, StartFileKeeper } from '@/features/sessionWorkspace/startFileKeeper'
 import { startFileStore, StartFileStore } from '@/features/sessionWorkspace/startFileStore'
 import { startFiles, startSession } from '@/features/sessionWorkspace/startSession'
+import { ShellProvider, type ShellUI } from '@/features/shell/ShellContext'
 import type { AppModel } from '@/model/AppModel'
 import type { Attachment } from '@/model/chat/attachment'
 import { newSessionDraft } from '@/model/chat/newSession'
-import { startDraftKey, workspaceOf } from '@/model/chat/workspace'
+import { sessionContact, startDraftKey, workspaceOf } from '@/model/chat/workspace'
 import { makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { offlineCache } from '@/model/offline/OfflineCache'
 import { AppProvider } from '@/model/react'
+import { voiceServices } from '@/model/voice/services'
+import type { GatewayTranscriber } from '@/model/voice/transcription'
+import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { FakeLink, fakeHTTP, fakeSharedStore } from '../model/fakes'
 
 vi.hoisted(() => {
@@ -78,6 +84,87 @@ it('brings files back whole after a reload, each on its own profile and gateway'
   expect(names('default', id + '-other')).toEqual([])
 })
 
+it('keeps the files in a chat’s box too, apart from the start page’s', async () => {
+  const chat = composerState(id, 'session:s1')
+  let keeper = await open()
+  keeper.follow(chatFiles('session:s1'))
+  chat.addAttachments([file('plan.txt'), { ...file('huge.mov'), data: { size: StartFileStore.maxBytes + 1, type: '' } as Blob }])
+  await store.settled()
+  // The page goes: only what's in the store comes back.
+  keeper.close()
+  chat.sent([...chat.attachments])
+  keeper = await reload()
+  expect([chat.attachments.map((item) => item.name), names(), keeper.resume]).toEqual([['plan.txt'], [], null])
+  expect(keeper.lostNames(chatFiles('session:s1'))).toEqual(['huge.mov'])
+  chat.sent([...chat.attachments])
+  await store.settled()
+  expect((await store.read(id))?.map((item) => item.name)).toEqual(['huge.mov'])
+})
+
+it('brings a voice note back whole, to be heard again', async () => {
+  await open()
+  const note = { ...file('Voice note.m4a', 'sound'), data: new Blob(['sound'], { type: 'audio/mp4' }), seconds: 3.2 }
+  box().addAttachments([note])
+  const keeper = await reload()
+  const [back] = box().attachments
+  expect([keeper.lostNames('default'), back.name, back.seconds, back.data.type, await back.data.text()]).toEqual([[], 'Voice note.m4a', 3.2, 'audio/mp4', 'sound'])
+  const heard = vi.fn(async (_audio: Uint8Array, _type: string, _profile: string | null) => 'Buy milk')
+  const recorder = new VoiceNoteRecorder()
+  recorder.hearWith({ transcribe: heard } as unknown as GatewayTranscriber, 'tutor')
+  recorder.adopt([back, file('Voice note.ogg')])
+  recorder.adopt([back])
+  expect(await recorder.message('For later', [back])).toBe('For later\n\nVoice note transcript: “Buy milk”')
+  expect(heard.mock.calls.map(([, type, profile]) => [type, profile])).toEqual([['audio/mp4', 'tutor']])
+  // Put back in the box from a message that had its words.
+  expect(await recorder.message('Voice note transcript: “Buy milk”', [back])).toBe('Voice note transcript: “Buy milk”')
+})
+
+it('moves every box of a renamed Bot with its files, read or not, and no other’s', async () => {
+  const boxes = ['work', chatFiles('work'), chatFiles('session:@work:s1'), 'default', chatFiles('workshop')]
+  const keeper = await open()
+  for (const profile of boxes) await store.put({ gatewayId: id, profile }, file(profile + '.txt'))
+  await store.put({ gatewayId: id + '-other', profile: 'work' }, file('b.txt'))
+  box('work').addAttachments([file('shown.txt')])
+  const chat = composerState(id, 'work')
+  keeper.follow(chatFiles('work'))
+  chat.addAttachments([file('new.txt', 'new')])
+  keeper.rename('work', 'studio')
+  expect([names('work'), names('studio'), chat.attachments, composerState(id, 'studio').attachments.map((item) => item.name)]).toEqual([[], ['shown.txt'], [], ['new.txt']])
+  const kept = async (gateway = id) => (await store.read(gateway))!.map((item) => [item.profile, item.name, !!item.file]).sort()
+  expect(await kept()).toEqual([
+    ['studio', 'work.txt', true], ['studio', 'shown.txt', true],
+    [chatFiles('studio'), chatFiles('work') + '.txt', true], [chatFiles('studio'), 'new.txt', true],
+    [chatFiles('session:@studio:s1'), chatFiles('session:@work:s1') + '.txt', true],
+    ['default', 'default.txt', true], [chatFiles('workshop'), chatFiles('workshop') + '.txt', true]
+  ].sort())
+  expect(await kept(id + '-other')).toEqual([['work', 'b.txt', true]])
+  // Still followed under its new name.
+  composerState(id, 'studio').removeAttachment('id new.txt')
+  expect((await kept()).map(([, name]) => name)).not.toContain('new.txt')
+})
+
+it('follows a rename that comes while the files are being read', async () => {
+  await store.put({ gatewayId: id, profile: chatFiles('scout') }, file('plan.txt'))
+  const keeper = new StartFileKeeper(id, store)
+  keepers.push(keeper)
+  const reading = keeper.start()
+  keeper.rename('scout', 'finder')
+  await reading
+  expect([composerState(id, 'scout'), composerState(id, 'finder')].map((item) => item.attachments.length)).toEqual([0, 1])
+})
+
+it('follows the gateway’s own news of a Bot renamed or gone, with no box on screen', async () => {
+  const model = setup()
+  await model.start()
+  await startFileStore.put({ gatewayId: id, profile: chatFiles('atlas') }, file('plan.txt'))
+  model.moveAgent('atlas', 'finder')
+  await startFileStore.settled()
+  expect((await startFileStore.read(id))?.map((item) => item.profile)).toEqual([chatFiles('finder')])
+  model.forgetAgent('finder')
+  await startFileStore.settled()
+  expect(await startFileStore.read(id)).toEqual([])
+})
+
 it('deletes what is removed or sent, on a profile not on screen too', async () => {
   await open()
   box().addAttachments([file('a.txt'), file('b.txt')])
@@ -99,9 +186,9 @@ it('keeps the edited copy of a file', async () => {
 it('names what can’t be kept, before the reload and after it, until told', async () => {
   let keeper = await open()
   vi.spyOn(StartFileStore, 'maxBytes', 'get').mockReturnValue(6)
-  box().addAttachments([file('fits', '1234'), file('no room', '1234'), file('huge', '12345678'), file('Voice note.m4a', '1')])
+  box().addAttachments([file('fits', '1234'), file('no room', '1234'), file('huge', '12345678')])
   await store.settled()
-  const unkept = ['no room', 'huge', 'Voice note.m4a']
+  const unkept = ['no room', 'huge']
   await vi.waitFor(() => expect(keeper.unkeptNames('default')).toEqual(unkept))
   keeper = await reload()
   expect([names(), keeper.lostNames('default').sort()]).toEqual([['fits'], [...unkept].sort()])
@@ -181,11 +268,11 @@ async function show(gateway: GatewayModel, onStart = vi.fn(async () => undefined
 it('shows restored files on the profile they wait on, and what to add again, and deletes them once sent', async () => {
   const model = setup()
   await startFileStore.put({ gatewayId: id, profile: 'work' }, file('a.txt'))
-  await startFileStore.put({ gatewayId: id, profile: 'work' }, file('Voice note.m4a'), true)
+  await startFileStore.put({ gatewayId: id, profile: 'work' }, { ...file('huge.mov'), data: { size: StartFileStore.maxBytes + 1, type: '' } as Blob })
   const { page, button, click } = await show(model)
   await vi.waitFor(() => expect(button('Remove a.txt')).toBeDefined())
   expect(workspaceOf(model).newProfile).toBe('work')
-  expect(page.querySelector('[role=alert]')?.textContent).toContain('Voice note.m4a couldn’t be restored. Add it again')
+  expect(page.querySelector('[role=alert]')?.textContent).toContain('huge.mov couldn’t be restored. Add it again')
   expect(page.querySelector('[aria-label="Ways to start"]')).toBeNull()
   await click('Dismiss')
   expect(page.querySelector('[role=alert]')).toBeNull()
@@ -193,6 +280,47 @@ it('shows restored files on the profile they wait on, and what to add again, and
     await startSession(model, { profile: 'work', message: 'Go', words: 'Go', files: startFiles(model, 'work').attachments }, async () => true)
   })
   expect(await startFileStore.read(id)).toEqual([])
+})
+
+it('hears a restored voice note again by its Bot, once the gateway is there, and shows it', async () => {
+  const model = setup()
+  const link = model.onlineLink as unknown as FakeLink
+  await model.start()
+  link.set('offline', null)
+  const heard = vi.spyOn(voiceServices(model).transcriber, 'transcribe').mockResolvedValue('Buy milk')
+  await startFileStore.put({ gatewayId: id, profile: 'work' }, { ...file('Voice note.m4a'), seconds: 65 })
+  await show(model)
+  await vi.waitFor(() => expect(document.querySelector('[aria-label^="Voice note, 1:05"]')).not.toBeNull())
+  expect(heard).not.toHaveBeenCalled()
+  await act(async () => link.set('online', null))
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="Voice note, 1:05. “Buy milk”"]')).not.toBeNull())
+  expect(heard.mock.calls.map((call) => call[2])).toEqual(['work'])
+})
+
+it('keeps a new session’s first files in its own box when they couldn’t go up', async () => {
+  const model = setup()
+  model.onlineLink!.request = vi.fn(async (method: string) => {
+    if (method === 'session.create') return { session_id: 'live', stored_session_id: 'fresh' }
+    throw new Error('disk full')
+  }) as never
+  startFiles(model).addAttachments([file('a.txt')])
+  await startSession(model, { profile: 'default', message: 'Go', words: 'Go', files: startFiles(model).attachments }, async () => true)
+  await vi.waitFor(async () => expect(await startFileStore.read(id)).toMatchObject([{ profile: chatFiles(sessionContact('fresh')), name: 'a.txt', file: { name: 'a.txt' } }]))
+})
+
+it('puts a session’s files back in its message box after a reload', async () => {
+  const model = setup()
+  const contact = sessionContact('fresh')
+  model.sessionContacts.set(contact, makeContact({ id: contact, name: 'Report', chatId: 'fresh' }))
+  model.thread(contact).phase = 'ready'
+  await startFileStore.put({ gatewayId: id, profile: chatFiles(contact) }, file('plan.txt'))
+  const root = createRoot(document.body.appendChild(document.createElement('div')))
+  undo.push(() => act(() => root.unmount()))
+  const app = { subscribe: () => () => undefined, snapshot: () => 0, gateways: [model], active: model, gateway: () => model } as unknown as AppModel
+  await act(async () => root.render(
+    <MemoryRouter><AppProvider app={app}><TooltipProvider><ShellProvider value={{ isPhone: false } as ShellUI}><Composer gatewayId={id} contactId={contact} /></ShellProvider></TooltipProvider></AppProvider></MemoryRouter>
+  ))
+  await vi.waitFor(() => expect(document.querySelector('[aria-label="Remove plan.txt"]')).not.toBeNull())
 })
 
 it('deletes a gateway’s files at sign-out, and no other’s', async () => {

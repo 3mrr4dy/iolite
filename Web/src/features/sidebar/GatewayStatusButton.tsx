@@ -40,7 +40,6 @@ import { useUnreadOnly } from '@/model/sidebar/unread'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { textDirection } from '@/lib/bidi'
-import { phoneWebApp } from '@/lib/phoneOrigin'
 import { cn } from '@/lib/utils'
 
 export function gatewayName(gateway: Pick<GatewaySummary, 'name' | 'address'>): string {
@@ -112,7 +111,6 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
   const [renaming, setRenaming] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [connectingPhone, setConnectingPhone] = useState(false)
-  const phoneAddress = phoneWebApp()
   const state = gateway.linkState
   const name = gatewayName(app.activeGateway ?? gateway.summary)
   const withNews = app.gateways.filter((other) => other.id !== gateway.id && app.gatewaysWithNews.has(other.id))
@@ -159,15 +157,11 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
             <span className="text-[12px] font-normal whitespace-normal text-secondary-ink">{status}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {phoneAddress && (
-            <>
-              <DropdownMenuItem onSelect={() => setConnectingPhone(true)}>
-                <QrCode aria-hidden="true" />
-                Connect Phone by QR…
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
+          <DropdownMenuItem onSelect={() => setConnectingPhone(true)}>
+            <QrCode aria-hidden="true" />
+            Connect Phone by QR…
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {railWatch && <RailActions gateway={gateway} watch={railWatch} worthDoing={worthDoing} />}
           <GatewayChoices app={app} onPick={(id) => navigation.openGateway(id)} />
           <DropdownMenuSeparator />
@@ -181,7 +175,7 @@ export function GatewayStatusButton({ app, gateway, railWatch, worthDoing = 0 }:
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {phoneAddress && <ConnectPhoneDialog address={phoneAddress} open={connectingPhone} onOpenChange={setConnectingPhone} />}
+      <ConnectPhoneDialog demo={gateway.isDemo} open={connectingPhone} onOpenChange={setConnectingPhone} />
       <RenameGatewayDialog app={app} gatewayId={gateway.id} open={renaming} onOpenChange={setRenaming} />
       <SignOutDialog app={app} gatewayId={gateway.id} name={name} open={signingOut} onOpenChange={setSigningOut} />
     </>

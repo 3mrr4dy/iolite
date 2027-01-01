@@ -69,6 +69,7 @@ function copyOf(element: HTMLElement): HTMLElement {
     if (original instanceof HTMLTextAreaElement) (twin as HTMLTextAreaElement).value = original.value
     if (twin instanceof HTMLInputElement) twin.removeAttribute('name')
   })
+  copy.querySelectorAll('[data-secret]').forEach((secret) => secret.remove())
   // An element scrolls only once it's in the page.
   if (places.length) requestAnimationFrame(() => places.forEach(([twin, top]) => (twin.scrollTop = top)))
   return copy

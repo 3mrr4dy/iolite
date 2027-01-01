@@ -10,7 +10,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { applyBotPicture, usePictureDrop } from '@/features/profile/BotEditing'
 import { profileDrafts } from '@/features/profile/drafts'
-import { type ProfilePageProps, profilePageExtensions, profileSectionExtensions } from '@/features/profile/extensions'
+import { type ProfilePageExtension, type ProfilePageProps, profileSectionExtensions } from '@/features/profile/extensions'
 import { ManageSection } from '@/features/profile/ManageSection'
 import { ProfileForm, ProfileSection } from '@/features/profile/ProfileParts'
 import { NextRoutines, type ProfilePage, ProfileRows } from '@/features/profile/ProfileRows'
@@ -20,12 +20,14 @@ export function Overview({
   contact,
   layout,
   open,
+  pages,
   lists,
   removed,
   nameRef
 }: ProfilePageProps & {
   layout: 'panel' | 'page'
   open: (page: ProfilePage) => void
+  pages: readonly ProfilePageExtension[]
   lists: Pick<Parameters<typeof ProfileRows>[0], 'routines' | 'skills' | 'apps'>
   removed: () => void
   /** The name in the page: once it has scrolled away, the bar says it. */
@@ -71,7 +73,7 @@ export function Overview({
             {section.render({ ...pageProps, layout, open })}
           </div>
         ))}
-      <ProfileRows {...lists} extensions={profilePageExtensions()} props={pageProps} open={open} />
+      <ProfileRows {...lists} extensions={pages} props={pageProps} open={open} />
       <NextRoutines list={lists.routines} open={() => open('routines')} />
       <ManageSection gateway={gateway} contact={contact} removed={removed} />
     </ProfileForm>

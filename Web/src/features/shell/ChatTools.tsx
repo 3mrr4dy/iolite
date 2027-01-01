@@ -3,7 +3,8 @@
  * browser and terminal buttons, LiveButton.swift): a Bot's browser, computer and terminal and Share,
  * or one ⋯ with all of them on a phone and for touch, and beside Share in a narrow chat. `chatHeader.css` picks which.
  */
-import { AudioLines, Ellipsis, Globe, type LucideIcon, Monitor, Share, SquareTerminal, UserRound } from 'lucide-react'
+import { AudioLines, Ellipsis, Globe, type LucideIcon, MessageCircle, Monitor, Share, SquareTerminal, UserRound } from 'lucide-react'
+import { useEffect } from 'react'
 import { IconButton } from '@/components/IconButton'
 import { DropdownMenuEntries, type MenuEntry, separator } from '@/components/menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -20,7 +21,9 @@ import { usePinnedEntries } from '@/features/thread/PinnedMessages'
 import { offersExport } from '@/model/chat/chatExport'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useThread } from '@/model/react'
+import { whatsAppDesk } from '@/model/whatsapp/WhatsAppDesk'
 import { cn } from '@/lib/utils'
 
 interface Tool {
@@ -40,6 +43,11 @@ export function useTools(gateway: GatewayModel, contact: Contact | null): Tool[]
   const navigation = useShellNavigation()
   const { computer, browser } = useScreenButtons(gateway.id, contact?.id ?? '')
   const terminal = useTerminalButton(gateway.id, contact?.id ?? '')
+  const desk = useModel(whatsAppDesk(gateway, contact))
+  const online = gateway.linkState.kind === 'online'
+  useEffect(() => {
+    if (online) void desk?.check()
+  }, [desk, online])
   if (contact?.kind !== 'agent') return []
   const { name } = contact
   const shown = shell.terminalShown
@@ -60,6 +68,9 @@ export function useTools(gateway: GatewayModel, contact: Contact | null): Tool[]
       isOn: shown,
       open: () => shell.setTerminalShown(!shown)
     })
+  }
+  if (desk?.available) {
+    tools.push({ label: 'WhatsApp Status', title: 'WhatsApp Status', tip: 'WhatsApp Status', icon: MessageCircle, working: false, open: () => navigation.openProfile('whatsapp') })
   }
   return tools
 }

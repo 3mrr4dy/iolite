@@ -17,14 +17,14 @@ import { SearchField } from '@/features/settings/SearchField'
 import { cn } from '@/lib/utils'
 import type { ConnectorList } from '@/model/apps/ConnectorList'
 import type { MCPServerList } from '@/model/apps/MCPServerList'
-import { isFromPlugin, type MCPCatalogEntry } from '@/model/apps/mcpServer'
+import { isFromPlugin, type MCPCatalogEntry, type MCPServer } from '@/model/apps/mcpServer'
 import { useModel } from '@/model/observable'
 
 /** How many of each kind show before Show All; more when there are no kinds. */
 const shownOfKind = 4
 const shownOfAll = 8
 
-type Opened = { kind: 'account'; slug: string } | { kind: 'server'; name: string } | { kind: 'add'; entry: MCPCatalogEntry | null }
+type Opened = { kind: 'account'; slug: string } | { kind: 'server'; name: string } | { kind: 'add'; entry: MCPCatalogEntry | MCPServer | null }
 
 export function AppsHub({ accounts: sharedAccounts, apps: sharedApps, botName, online, initialQuery = '', onQueryEdited }: {
   accounts: ConnectorList
@@ -146,7 +146,7 @@ export function AppsHub({ accounts: sharedAccounts, apps: sharedApps, botName, o
       </div>
 
       {detail && <ConnectorDetail key={detail.slug} list={accounts} connector={detail} agentName={botName} close={() => setOpened(null)} />}
-      {server && <AppDetail key={server.name} list={apps} server={server} agentName={botName} close={() => setOpened(null)} />}
+      {server && <AppDetail key={server.name} list={apps} server={server} agentName={botName} open={(name) => setOpened({ kind: 'server', name })} addAnother={(from) => setOpened({ kind: 'add', entry: from })} close={() => setOpened(null)} />}
       {opened?.kind === 'add' && (
         <AppAdd
           list={apps}
@@ -177,7 +177,7 @@ function YourTile({ item, accounts, apps, open }: { item: YourApp; accounts: Con
     )
   }
   const { connector } = item
-  const connecting = accounts.connecting.has(connector.slug)
+  const connecting = accounts.attemptsOf(connector.slug).some(({ state }) => state.kind !== 'failed')
   // With several accounts, which one needs it is in its sheet.
   const reconnects = accountCount(connector) <= 1 && (!connector.isConnected || lapsedAccounts(connector) > 0)
   return (
@@ -220,7 +220,7 @@ function Offers({ items, accounts, open }: { items: Offer[]; accounts: Connector
 function OfferGroupView({ title, items, limit, ...rest }: { title: string | null; items: Offer[]; limit: number; accounts: ConnectorList; open: (what: Opened) => void }) {
   const [showsAll, setShowsAll] = useState(false)
   // One being connected stays in sight.
-  const shown = showsAll ? items : items.filter((item, index) => index < limit || (item.kind === 'account' && rest.accounts.connecting.has(item.connector.slug)))
+  const shown = showsAll ? items : items.filter((item, index) => index < limit || (item.kind === 'account' && rest.accounts.attemptsOf(item.connector.slug).length > 0))
   return (
     <div className="flex flex-col gap-2">
       {title && <h4 className="px-1 text-[13px] text-secondary-ink">{title}</h4>}

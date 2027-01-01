@@ -29,7 +29,7 @@ const macEntries: SettingsEntry[] = [
 export const settingsEntries: SettingsEntry[] = [
   ...(desktop ? macEntries : []),
   { title: 'Simple or Advanced view', page: 'general', section: 'View', words: 'mode tools steps tokens عرض بسيط متقدم' },
-  { title: 'Connect Phone by QR', page: 'general', section: 'Your phone', words: 'mobile iphone android scan camera code link tailscale another device ربط الهاتف الجوال الموبايل رمز مسح الكاميرا' },
+  { title: 'Connect Phone by QR', page: 'general', section: 'Your phone', words: 'mobile iphone android pair scan camera code link tailscale another device ربط الهاتف الجوال الموبايل رمز مسح الكاميرا' },
   { title: 'Theme', page: 'general', section: 'Appearance', words: 'dark light system colour color المظهر داكن ليلي فاتح' },
   { title: 'Reduce motion', page: 'general', section: 'Appearance', words: 'animation accessibility تقليل الحركة' },
   { title: 'Wider reading column', page: 'general', section: 'Sessions', words: 'width layout عرض الجلسات', wideOnly: true },

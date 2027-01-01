@@ -6,6 +6,7 @@ import { CircleAlert } from 'lucide-react'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { composerState } from '@/features/composer/composerState'
+import { canSendAgain } from '@/model/chat/threadRecovery'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import type { Contact } from '@/model/contact'
@@ -40,12 +41,15 @@ export function DeliveryRecovery({ gateway, contact, thread }: Props) {
 function Undelivered({ gateway, contact, thread, message }: Props & { message: QueuedMessage }) {
   const refused = message.failure !== undefined
   const attached = thread.isAttached
+  const again = canSendAgain(message)
+  const files = message.originals ?? []
   const restore = () => {
     const composer = composerState(gateway.id, contact.id)
     // The box shows the edit, not the draft, until it's done.
     if (composer.editing !== null) return announce('You’re editing a message. Send or cancel the edit first.')
     const draft = gateway.drafts.text(contact.id)
-    gateway.drafts.setText(contact.id, draft.trim() ? `${message.text}\n\n${draft}` : message.text)
+    composer.addAttachments(files)
+    if (message.text) gateway.drafts.setText(contact.id, draft.trim() ? `${message.text}\n\n${draft}` : message.text)
     // Written before the message is let go, so a page closed now has one of the two.
     gateway.drafts.save()
     thread.settleDelivery(message.id)
@@ -61,10 +65,11 @@ function Undelivered({ gateway, contact, thread, message }: Props & { message: Q
       {message.text && <p dir="auto" className="mt-1.5 line-clamp-3 wrap-anywhere whitespace-pre-wrap text-secondary-ink">{message.text}</p>}
       <p className="mt-1.5 text-[12px] leading-[18px] text-secondary-ink">
         {!refused && (attached ? 'It may still have arrived. Check the chat before you send it again. ' : 'This chat looks for it once you’re connected. It won’t be sent again by itself. ')}
-        {message.hadFiles && 'Its files need attaching again.'}
+        {again ? 'Send Again takes its files too, and can’t send it twice.' : message.hadFiles && files.length === 0 && 'Its files need attaching again.'}
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {message.text.trim() !== '' && <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={restore}>Put in Message Box</Button>}
+        {again && <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" disabled={!thread.canSend} onClick={() => thread.sendAgain(message)}>Send Again</Button>}
+        {!again && (message.text.trim() !== '' || files.length > 0) && <Button type="button" variant="secondary" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={restore}>Put in Message Box</Button>}
         {!refused && attached && <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 pointer-coarse:h-11" onClick={() => thread.checkDeliveries()}>Check Again</Button>}
         <Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 text-secondary-ink pointer-coarse:h-11" onClick={() => thread.settleDelivery(message.id)}>Dismiss</Button>
       </div>

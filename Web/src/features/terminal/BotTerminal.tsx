@@ -126,7 +126,7 @@ function Shell({ terminal, botName, isOnline }: { terminal: TerminalModel; botNa
     case 'unknown':
       return <Spinner />
     case 'noPlugin':
-      return <Note text="Your gateway’s usual-bot plugin has no shell yet." detail="Update it from Plugins, the puzzle piece in the sidebar, then restart the gateway." />
+      return <Note text="Your gateway’s iolite plugin has no shell yet." detail="Update it from Plugins, the puzzle piece in the sidebar, then restart the gateway." />
     case 'sandboxed':
       return <Note text={`${botName} runs its commands in ${availability.backend}, not on the gateway’s computer, so there’s no shell to open here.`} detail={`${botName}’s Commands shows what it ran.`} />
   }

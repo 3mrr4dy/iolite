@@ -38,3 +38,25 @@ it('puts the words before your draft without sending, and keeps them while you e
   expect(thread.state.items).toHaveLength(said)
   gateway.stop()
 })
+
+it('puts the files back with the words while this page has them, and offers Send Again when only the gateway does', () => {
+  const gateway = makeDemoGateway({ id: 'demo-files', name: 'Work', address: 'https://hermes.example.com', signedIn: true }, Date.now(), new URLSearchParams())
+  gateway.start()
+  const contact = gateway.contact('atlas')!
+  const thread = gateway.thread('atlas')
+  const cat = { id: 'cat', name: 'cat.png', data: new Blob(['x']) }
+  const message = { id: 'lost', text: '', isHeld: false, outbox: 'unconfirmed' as const, hadFiles: true, files: [{ kind: 'image' as const, path: '/cache/cat.png' }] }
+  thread.deliveries = [{ ...message, originals: [cat] }]
+  gateway.drafts.setText('atlas', 'My draft')
+  const show = () => act(() => root.render(<DeliveryRecovery key={String(thread.deliveries[0]?.originals)} gateway={gateway} contact={contact} thread={thread} />))
+  show()
+  expect(document.body.textContent).not.toContain('Send Again')
+  press('Put in Message Box')
+  expect(composerState(gateway.id, 'atlas').attachments).toEqual([cat])
+  expect(gateway.drafts.text('atlas')).toBe('My draft')
+  thread.deliveries = [message]
+  show()
+  expect(document.body.textContent).toContain('Send Again')
+  expect(document.body.textContent).not.toContain('Put in Message Box')
+  gateway.stop()
+})

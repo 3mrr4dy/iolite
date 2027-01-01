@@ -17,7 +17,8 @@ import {
 } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { goalCommands } from '@/model/chat/goal'
-import { backgroundTaskIn, messageWithFiles, shownWithFiles, sideQuestionIn } from '@/model/chat/queuedMessage'
+import { backgroundTaskIn, type QueuedMessage, queuedMessage, queuedShown, queuedSubmitParams, sideQuestionIn } from '@/model/chat/queuedMessage'
+import type { TypedMessage } from '@/model/chat/threadRecovery'
 import { commandIn, leftOutNotice } from '@/model/chat/slashCommand'
 import { reactionList, togglingReaction, type TranscriptItem } from '@/model/chat/transcriptItem'
 
@@ -120,12 +121,12 @@ export class ThreadSending {
     if (this.state.isRunning) return this.steer(text, sessionId, link)
     this.state.sendLocally(text)
     this.update()
-    void this.submit(text, sessionId, link, {}, { text, hasFiles: false })
+    void this.submit(text, sessionId, link, {}, { text })
   }
 
   /**
    * Uploads `attachments` to the chat, then sends them with `text`. Resolves to whether the message
-   * went out. On a failed upload nothing is sent, a notice says which file and why, and the caller
+   * went out or waits to. On a failed upload nothing is sent, a notice says which file and why, and the caller
    * keeps the draft. While a reply runs, the message and its files wait in the queue: a running turn
    * takes only text.
    */
@@ -186,9 +187,14 @@ export class ThreadSending {
         this.enqueueFiles(text, sent, attachments)
         return true
       }
-      this.state.sendLocally(shownWithFiles(text, sent))
-      this.update()
-      await this.submit(messageWithFiles(text, sent), sessionId, link, {}, { text, hasFiles: sent.length > 0 })
+      const message = queuedMessage(uuid(), text, { files: sent, originals: attachments })
+      // The connection went after the last file was up: the message waits, and its files with it.
+      if (!this.canSend || !this.context.link()) {
+        this.queue = [...this.queue, { ...message, outbox: 'waiting' }]
+        this.outboxPaused = false
+        return true
+      }
+      this.sendFiled(message)
       return true
     } finally {
       this.isUploading = false
@@ -197,14 +203,28 @@ export class ThreadSending {
     }
   }
 
+  /**
+   * Starts a turn with a message whose files are on the gateway. It's kept until the gateway answers,
+   * so nothing waits for that here: a page closed meanwhile would find it in the box too. Its images
+   * are named, as ones only staged stay behind for the next message when this one's answer is lost.
+   */
+  sendFiled(this: ChatThread, item: QueuedMessage) {
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return
+    this.state.sendLocally(queuedShown(item))
+    this.update()
+    void this.submit(item.text, sessionId, link, { ...queuedSubmitParams(item), submission_id: item.id }, item)
+  }
+
   /** Starts a turn. The gateway lists every message as queued for a moment before it starts, so a message sent as a turn is noted (`sentDirectly`). `typed` is what you wrote yourself, kept until the gateway answers for it (`threadRecovery.ts`). */
-  async submit(this: ChatThread, text: string, sessionId: string, link: Link, extra: Record<string, unknown> = {}, typed?: { text: string; hasFiles: boolean }) {
+  async submit(this: ChatThread, text: string, sessionId: string, link: Link, extra: Record<string, unknown> = {}, typed?: TypedMessage) {
     const id = str(extra.submission_id) ?? uuid()
     try {
       const params: Record<string, unknown> = { session_id: sessionId, text, ...extra }
       this.sentDirectly.add(id)
       params.submission_id = id
-      if (typed) this.trackDelivery(id, typed.text, typed.hasFiles)
+      if (typed) this.trackDelivery(id, typed)
       await link.request('prompt.submit', params)
       this.settleDelivery(id)
     } catch (error) {
@@ -221,20 +241,19 @@ export class ThreadSending {
     this.state.steerLocally(text)
     this.update()
     const id = uuid()
-    this.trackDelivery(id, text, false)
+    this.trackDelivery(id, { text })
     void (async () => {
       try {
         const result = await link.request('session.steer', { session_id: sessionId, text })
         const status = str(field(result, 'status'))
+        // Hermes can't say whether the Bot took it in, and sending it again could ask twice.
+        if (status === 'unconfirmed') return this.deliveryUnsure(id)
         this.settleDelivery(id)
         if (status === 'rejected') {
           // The turn ended before the message arrived: send it as the next turn.
           this.state.beginTurn()
           this.update()
-          await this.submit(text, sessionId, link, {}, { text, hasFiles: false })
-        } else if (status === 'unconfirmed') {
-          // Sending it again could ask the Bot twice.
-          this.notice('Hermes couldn’t confirm the Bot took in your message. If the reply misses it, send it again.')
+          await this.submit(text, sessionId, link, {}, { text })
         }
       } catch (error) {
         if (!this.deliveries.some((item) => item.id === id)) return

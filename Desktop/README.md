@@ -103,7 +103,7 @@ The app loads the packaged index using a simulated response at the relay's URL. 
 ## Working on the Mac
 
 - Press **⌘,** for Settings. **Gateway → Hermes sign-in** opens the isolated sign-in form. The signed-out view also offers sign-in directly.
-- Choose **Settings → General → Connect Phone by QR…** or use the menu bar item. Scan with the camera on a phone connected to the same Tailscale network as your server. Sign in if prompted. The code only opens the web address. The Mac can be offline once the phone is connected.
+- Choose **Settings → General → Connect Phone by QR…** or use the menu bar item. On a phone connected to the same Tailscale network as your server, open iolite and tap **Scan Code**. The code signs the phone in, works once and lasts two minutes; closing the dialog cancels it. With an older server it holds only the web address, and you sign in on the phone. The Mac can be offline once the phone is connected.
 
 - Drag an empty part of the header to move the window. The three window controls stay fixed when you zoom, resize or collapse the sidebar. Bots and Sessions share one width and collapsed state. Drag the divider to resize, press Escape during a drag to restore the previous width, or double-click to collapse or expand. With very little space, look for Filter in More.
 - Use the View menu to zoom the entire page or return to Actual Size. The level survives relaunch.

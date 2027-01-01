@@ -2,7 +2,7 @@
  * What the Apps page lists for one Bot, from its three sources: hosted accounts (`ConnectorList`),
  * the MCP servers it has, and Hermes's catalog of more. "Yours" is what's set up; the rest are offers.
  */
-import { accountCount, connectorStatus, lapsedAccounts } from '@/features/apps/ConnectorConnect'
+import { accountWords, activeAccounts, connectorStatus, hasAccount, lapsedAccounts } from '@/features/apps/ConnectorConnect'
 import { serviceMark } from '@/features/apps/ServiceIcon'
 import { matchesSearch } from '@/features/settings/settingsIndex'
 import { targetTitle } from '@/model/apps/connectionTarget'
@@ -39,18 +39,16 @@ export function categoryName(category: string): string {
 
 export const connectorNames = (list: ConnectorList | null): ReadonlyMap<string, string> => new Map((list?.connectors ?? []).map((connector) => [connector.slug, connector.name]))
 
-/** Has an account, working or not. One being connected for the first time stays among the offers until it's done. */
-const isYours = (connector: Connector) => connector.isConnected || (connector.statusReason !== undefined && connector.accountIds.length > 0)
 const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 const markWords = (service: string) => serviceMark(service)?.words ?? ''
 const byTitle = (a: Item, b: Item) => a.title.localeCompare(b.title, undefined, { numeric: true })
 
 function accountDetail(list: ConnectorList, connector: Connector): Pick<Item, 'detail' | 'isProblem'> {
   const status = connectorStatus(list, connector)
-  if (list.connecting.has(connector.slug) || status.isProblem || lapsedAccounts(connector) > 0) return { detail: status.words, isProblem: status.isProblem }
-  const count = accountCount(connector)
+  if (list.attemptsOf(connector.slug).length > 0 || status.isProblem || lapsedAccounts(connector) > 0) return { detail: status.words, isProblem: status.isProblem }
+  const count = activeAccounts([connector])
   if (count > 1) return { detail: `${count} accounts`, isProblem: false }
-  const account = connector.accounts?.[0]
+  const account = connector.accounts?.find((item) => item.active)
   return { detail: account?.alias || account?.label || connector.summary, isProblem: false }
 }
 
@@ -58,14 +56,14 @@ function accountDetail(list: ConnectorList, connector: Connector): Pick<Item, 'd
 export function yourApps(accounts: ConnectorList | null, apps: MCPServerList): YourApp[] {
   const names = connectorNames(accounts)
   const items: YourApp[] = [
-    ...(accounts?.connectors ?? []).filter(isYours).map(
+    ...(accounts?.connectors ?? []).filter(hasAccount).map(
       (connector): YourApp => ({
         kind: 'account',
         key: `account/${connector.slug}`,
         service: connector.slug,
         title: connector.name,
         ...accountDetail(accounts!, connector),
-        words: [connector.slug, connector.summary, connector.category, markWords(connector.slug), ...(connector.accounts ?? []).flatMap((account) => [account.alias, account.label])].join(' '),
+        words: [connector.slug, connector.summary, connector.category, markWords(connector.slug), accountWords(connector)].join(' '),
         connector
       })
     ),
@@ -96,10 +94,10 @@ export function offers(accounts: ConnectorList | null, apps: MCPServerList): Off
   const taken = new Set([...connectors.flatMap((connector) => [plain(connector.slug), plain(connector.name)]), ...apps.servers.map((server) => plain(server.name))])
   const items: Offer[] = [
     ...connectors
-      .filter((connector) => !isYours(connector))
+      .filter((connector) => !hasAccount(connector))
       .map((connector): Offer => {
         const status = connectorStatus(accounts!, connector)
-        const connecting = accounts!.connecting.has(connector.slug)
+        const connecting = accounts!.attemptsOf(connector.slug).length > 0
         return {
           kind: 'account',
           key: `account/${connector.slug}`,

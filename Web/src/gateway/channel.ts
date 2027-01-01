@@ -200,7 +200,7 @@ export class CanonicalChannel {
       case 'session.interrupt':
         return this.interrupt(params, session, timeoutMs)
       case 'session.undo':
-        return this.rewind(session, timeoutMs)
+        return this.rewind(session, int(params.row_id), timeoutMs)
       case 'session.usage': {
         const info = await this.routedSend('session.info', { session_id: session }, timeoutMs)
         return field(info, 'usage') ?? {}
@@ -409,11 +409,16 @@ export class CanonicalChannel {
 
   // MARK: - Edits
 
-  /** Takes back the last message you sent and everything after it. */
-  private async rewind(session: string, timeoutMs: number): Promise<unknown> {
+  /**
+   * Takes back the last message you sent and everything after it. `expected` is the row the page shows
+   * as that message: when the gateway's last is another, nothing goes, as an undo whose answer was lost
+   * would otherwise take the message before it the second time.
+   */
+  private async rewind(session: string, expected: number | undefined, timeoutMs: number): Promise<unknown> {
     const history = await this.routedSend('session.history', { session_id: session }, timeoutMs)
     const row = lastSentRow(field(history, 'messages'))
     if (row === null) return { removed: 0 }
+    if (expected !== undefined && row !== expected) return { removed: 0, moved: true }
     const receipt = await this.mutate(session, 'rewind', { target_message_id: row }, timeoutMs)
     return { removed: field(receipt, 'rewound_count') ?? 0 }
   }

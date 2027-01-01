@@ -2023,7 +2023,7 @@ read at Hermes `2bd378ed1b`.
   reaches only the `{name:path}` routes (`/auth`, the OAuth callback). `{name}` routes (test,
   enabled, tools, delete) never match it. The app escapes every name the same way, and for a
   slashed name skips the test and the tool switches with a line that says so.
-- **Out of scope:** toolsets, the plugin catalog, editing a server, env values for a custom program,
+- **Out of scope:** toolsets, the plugin catalog, editing a server, new env values for a custom program,
   `refresh` on the test (live tools aren't filtered, so a test lists switched-off tools too), and the
   whole-map `PUT /api/mcp/servers`. Rooms have no apps view; apps belong to an agent, from its chat.
 
@@ -2056,14 +2056,51 @@ read at Hermes `2bd378ed1b`.
   when there are any, and the agent's reply above says why.
 - **Not here:** rows Hermes wants credentials typed for (`required_env`) and catalog plugin or skill
   rows say to finish in the Hermes app; a list card (`display`, desktop sessions only) has only Done,
-  and apps are connected from the Apps page. Named accounts (aliases) and renaming aren't offered.
+  and apps are connected from the Apps page.
 - **Rooms show no card.** Room members run without `connection_callback` (only
   `agent_factory._agent_cbs` sets it), so Hermes puts the link in the member's reply instead.
 - **The Apps page** uses account-owned `connectors.list`, `connectors.catalog`, `connectors.accounts`,
   `connectors.connect` and `connectors.accounts.remove`, each with `profile`, and polls
   `connectors.operation.status` every 2 s: account frames are broadcast without links and the model
-  needs no global-event routing. Disconnect removes every live account of that app from the Nous
-  Portal, so it says it affects every agent. Hidden when `available` is false or the gate says 4031.
+  needs no global-event routing. Hidden when `available` is false or the gate says 4031.
+- **Several accounts of one app** (web and Mac, January 2027). Read from Hermes v0.23.6 and v1.1.2
+  source (`tools/connectors/`, `tui_gateway/methods_connectors*.py`), not yet seen live. Another
+  account is `connectors.connect` with a new `alias` (`^[a-z0-9][a-z0-9-]{0,31}$`); without one an app
+  that's already connected answers "connected" for the account it has. Signing in again is
+  `{reconnect: true, connection_id}` and no alias: `reconnect` alone answers for whichever account
+  works. The new sign-in can come back under a new ID, with the old row `disabled`. So a sign-in is
+  kept by app and account (`signInKey`), and Add and Sign In Again count as done only once
+  `connectors.accounts` lists that account as working. Disconnect and Rename take one ID. Accounts
+  belong to the Nous Portal sign-in, so a change reaches every Bot on it, and the sheet says so.
+- **No default account to choose.** Hermes has no method for it. A Bot's call names an account with
+  `connector_alias`; a row's `active` marks only the newest working account, "the one the vendor
+  executes with", so `status` says which accounts work. The sheet tells you to name the account to
+  the Bot and which one may be used otherwise.
+- **Hermes doesn't say which apps take several accounts.** Add is offered unless the catalog row says
+  `multiple_accounts: false`, a field of ours that Hermes doesn't send; an app that refuses shows as
+  a failure, never as connected.
+- **Several accounts of one MCP server are entries with the same address.** The entry's name is the
+  only alias there is. Hermes files a token under `MCP_<NAME>_API_KEY` with symbols as `_`, so
+  `mail-work` and `Mail work` would share one: `serverNameProblem` refuses the second. Keys come
+  masked, so the form asks for them again. No route says who is signed in to a server.
+
+## WhatsApp Status (web)
+
+- **An optional page of one Bot's profile**, for the profile named `whatsapp` where the gateway's
+  `whatsapp-desk` plugin is on (`model/whatsapp`, `features/whatsapp`). Hermes's
+  `GET /api/dashboard/plugins?profile=whatsapp` says so (`has_api`); asking the plugin itself would
+  use up its few reads a minute. A page with `availability` in `registerProfilePage` has no row,
+  link or address until that says yes.
+- **Read on opening and on Refresh, never on a timer**, and not again by itself after a dropped
+  connection. What was read belongs to the link it came over and goes with it, so another account
+  never sees it. A failed read replaces the numbers.
+- **The numbers can't mislead.** An answer whose parts don't add up, or of another version, is
+  refused whole; a `null` section says "Couldn't be read", not 0. `bridge` is the worker's own ping,
+  not WhatsApp's connection. `fenced` overlaps the queue's four states, so it's a sentence and not a
+  row. The 24-hour outcomes and the queue share replies, so they're never summed. `unknown` may have
+  gone out, so there's no resend.
+- **No badge, and nothing that acts.** The owner asked for a view on demand, without sending or
+  automatic replies.
 
 ## The gateway plugin
 

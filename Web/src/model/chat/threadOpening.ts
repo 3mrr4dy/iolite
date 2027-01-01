@@ -12,6 +12,7 @@ import { parseChatModel } from '@/model/chat/chatModel'
 import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { news } from '@/model/chat/gatewayTurn'
 import { parseApproval, parseClarify, parseSecret } from '@/model/chat/prompts'
+import { widgetPrefix } from '@/model/chat/queuedMessage'
 import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTime'
 import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
@@ -31,7 +32,7 @@ export class ThreadOpening {
    */
   get rejoinPoint(): RejoinPoint | null {
     const thread = this as unknown as ChatThread
-    if (thread.lastSessionId === null || thread.seqEpoch === null || !thread.seqKnown || thread.forcesFullOpen || thread.undelivered.length > 0) return null
+    if (thread.lastSessionId === null || thread.seqEpoch === null || !thread.seqKnown || thread.forcesFullOpen || thread.undelivered.length > 0 || thread.unsureCancels.size > 0) return null
     return { sessionId: thread.lastSessionId, epoch: thread.seqEpoch, sequence: thread.lastSeq }
   }
 
@@ -207,6 +208,8 @@ export class ThreadOpening {
     keepLiveDetails(loaded, earlier)
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
+    // The bubbles this page put in went with the old copy, so their turns show as any other's again.
+    this.sentDirectly = new Set([...this.sentDirectly].filter((id) => id.startsWith(widgetPrefix)))
     this.reconcileDeliveries(opened)
     this.noteMissingReply(opened)
     this.transcriptLoad += 1

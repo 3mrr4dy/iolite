@@ -127,6 +127,28 @@ describe('the gateway model', () => {
     expect(model.takeRequest()).toBe('finder')
   })
 
+  it('brings what a renamed Bot’s chat held to send along to the new one', async () => {
+    const { model, link } = setUp([profile('default'), profile('scout')])
+    await online(model, link)
+    thread(model, 'scout').attach('s1')
+    model.drafts.setOutbox('scout', [{ id: 'w', text: 'Then the logs', isHeld: false, outbox: 'waiting' }])
+    link.answers['profiles.list'] = () => ({ profiles: [profile('default'), profile('finder', { previous_names: ['scout'] })] })
+    await refreshRoster(model, link)
+    expect(model.existingThread('finder')?.outbox.map((item) => item.text)).toEqual(['Then the logs'])
+    expect(model.drafts.outbox('scout')).toEqual([])
+  })
+
+  it('brings the drafts of a renamed Bot’s sessions and next session along', async () => {
+    const { model, link } = setUp([profile('default'), profile('scout')])
+    await online(model, link)
+    const drafts = { 'session:@scout:s1': 'In a session', 'workspace:new:scout': 'Next session', 'session:s1': 'Default’s own' }
+    for (const [key, text] of Object.entries(drafts)) model.drafts.setText(key, text)
+    link.answers['profiles.list'] = () => ({ profiles: [profile('default'), profile('finder', { previous_names: ['scout'] })] })
+    await refreshRoster(model, link)
+    expect(['session:@finder:s1', 'workspace:new:finder', 'session:s1'].map((key) => model.drafts.text(key))).toEqual(Object.values(drafts))
+    expect(model.drafts.pendingIds()).toHaveLength(3)
+  })
+
   it('tells Hermes which chat you’re at, once more when it changes, and none once', async () => {
     const { model, link } = setUp()
     await online(model, link)

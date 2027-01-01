@@ -34,6 +34,10 @@ export interface ConnectionTarget {
   /** Setup notes from the catalog, for an MCP server. */
   instructions?: string
   connectURL?: string
+  /** The account it's for, when the app has several; absent for the first. */
+  alias?: string
+  /** The account the sign-in made or renewed. */
+  connectionId?: string
   /** An MCP install that still needs credentials typed in. */
   needsCredentials: boolean
   /** The name to show. */
@@ -46,6 +50,8 @@ export function parseTarget(value: unknown): ConnectionTarget | null {
   if (!name) return null
   const kind = str(value.kind)
   const state = str(value.state) as TargetState | undefined
+  const alias = nonBlank(value.alias)
+  const title = nonBlank(value.display) ?? targetTitle(name)
   let connectURL: string | undefined
   try {
     const url = typeof value.connect_url === 'string' ? new URL(value.connect_url) : null
@@ -61,8 +67,10 @@ export function parseTarget(value: unknown): ConnectionTarget | null {
     detail: nonBlank(value.detail),
     instructions: nonBlank(value.instructions),
     connectURL,
+    alias,
+    connectionId: nonBlank(value.connection_id),
     needsCredentials: Array.isArray(value.required_env) && value.required_env.length > 0,
-    title: nonBlank(value.display) ?? targetTitle(name)
+    title: alias ? `${title} (${alias})` : title
   }
 }
 

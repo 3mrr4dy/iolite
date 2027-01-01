@@ -3,14 +3,15 @@
  * of `ChatThread`.
  */
 import { describeError } from '@/gateway/errors'
-import { field, int } from '@/gateway/json'
+import { field, int, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { refLine, splitAttachments } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { commandIn, leftOutNotice } from '@/model/chat/slashCommand'
+import { answerLost } from '@/model/chat/threadRecovery'
 import { ThreadState } from '@/model/chat/threadState'
-import { type ContentKind, parseHistory, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { type ContentKind, type HistoryMessage, parseHistory, type TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** What replacing an item takes out of the chat with it. */
 export interface RewindCost {
@@ -56,6 +57,20 @@ export function rowIn(item: TranscriptItem, items: readonly TranscriptItem[], st
   // Unless both copies hold as many, the count could land on another message that says the same.
   if (same.length !== items.filter((candidate) => words(candidate) === wanted).length || same.length <= newer) return null
   return same[same.length - 1 - newer].rowId
+}
+
+/**
+ * Whether your last message went with an undo whose answer was lost, by the gateway's copy. Only
+ * when that's sure: its row is gone, or, for one sent since the chat opened, there are fewer with its
+ * words and the last one says something else.
+ */
+function wasTakenBack(last: TranscriptItem, items: readonly TranscriptItem[], history: HistoryMessage[]): boolean {
+  if (last.rowId !== null) return !history.some((message) => message.rowId === last.rowId)
+  const words = (item: TranscriptItem) => (item.content.kind === 'user' ? splitAttachments(item.content.text).text.trim() : null)
+  const wanted = words(last)
+  const stored = ThreadState.fromHistory(history, false).items.map(words).filter((text) => text !== null)
+  const same = (list: Array<string | null>) => list.filter((text) => text === wanted).length
+  return stored.at(-1) !== wanted && same(stored) < same(items.map(words))
 }
 
 export function rewindRefusal(error: unknown): string {
@@ -174,12 +189,19 @@ export class ThreadEdit {
     this.update()
     try {
       try {
-        const result = await link.request('session.undo', { session_id: sessionId })
+        const result = await link.request('session.undo', { session_id: sessionId, ...(last.rowId !== null && { row_id: last.rowId }) })
+        if (field(result, 'moved') === true) {
+          const history = await storedHistory(link, sessionId)
+          if (history) this.replaceTranscript(history)
+          this.state.addNotice('The chat changed meanwhile, so nothing was removed. Here it is as it is now.')
+          return false
+        }
         if ((int(field(result, 'removed')) ?? 0) <= 0) {
           this.state.addNotice('There’s nothing to undo.')
           return false
         }
       } catch (error) {
+        if (answerLost(error)) return await this.lookAfterUndo(last, sessionId, link)
         this.state.addNotice(`Couldn’t undo: ${describeError(error)}`)
         return false
       }
@@ -194,21 +216,40 @@ export class ThreadEdit {
     }
   }
 
+  /** An undo whose answer was lost, and never asked for again from here: the gateway's copy says whether it happened. */
+  async lookAfterUndo(this: ChatThread, last: TranscriptItem, sessionId: string, link: Link): Promise<boolean> {
+    const history = await storedHistory(link, sessionId)
+    if (!history) {
+      this.state.addNotice('Couldn’t confirm the undo. The chat shows what’s left once it loads again.')
+      this.checkDeliveries()
+      return false
+    }
+    const gone = wasTakenBack(last, this.state.items, history)
+    this.replaceTranscript(history)
+    if (!gone) this.state.addNotice('Couldn’t confirm the undo. Your message is still here.')
+    return gone
+  }
+
   /**
    * Replaces a message of yours with `text` and asks again; everything after it goes. If nothing
-   * could be removed, `text` goes back to the message box (`prefill`) rather than being lost.
+   * could be removed, `text` goes back to the message box (`prefill`) rather than being lost. Until
+   * the gateway answers it's kept as any message sent is (`threadRecovery.ts`).
    */
   async editMessage(this: ChatThread, item: TranscriptItem, raw: string): Promise<void> {
     const text = raw.trim()
     if (text === '') return
+    const id = uuid()
     const giveBack = () => {
       this.prefill = text
+      this.settleDelivery(id)
       this.update()
     }
     if (!this.canRewind || item.content.kind !== 'user' || !this.state.items.some((candidate) => candidate.id === item.id)) return giveBack()
     // Your last message goes the way Undo does, which every gateway has.
     if (item.id === this.lastSent?.id) {
+      if (!this.isDemo) this.trackDelivery(id, { text }, item)
       if (!(await this.undo())) return giveBack()
+      this.settleDelivery(id)
       return this.send(text)
     }
     if (this.isDemo) {
@@ -226,7 +267,7 @@ export class ThreadEdit {
       return giveBack()
     }
     this.isRewinding = true
-    this.update()
+    this.trackDelivery(id, { text }, item)
     try {
       const row = await this.rowOf(item, sessionId, link)
       if (row === null) {
@@ -237,6 +278,7 @@ export class ThreadEdit {
       const params: Record<string, unknown> = {
         session_id: sessionId,
         text,
+        submission_id: id,
         truncate_before_row_id: row,
         // You were told what goes before this was sent (`RewindCost`).
         confirm_truncate: true,
@@ -247,13 +289,26 @@ export class ThreadEdit {
       this.state.rewind(item.id)
       this.state.sendLocally(text)
       this.update()
+      this.sentDirectly.add(id)
       try {
         await link.request('prompt.submit', params)
+        this.settleDelivery(id)
       } catch (error) {
+        // Found by a load meanwhile: the gateway has it.
+        if (!this.deliveries.some((delivery) => delivery.id === id)) return
+        if (answerLost(error)) {
+          // The cut, the message or neither may have been taken. Asking again could cut or say it twice.
+          this.state.endTurnLocally()
+          this.deliveryFailed(id, error)
+          return this.checkDeliveries()
+        }
         // The Webapp cuts and sends in two calls, so the cut may have happened: its copy decides.
         const history = await storedHistory(link, sessionId)
         if (history) this.replaceTranscript(history)
-        else this.state = before
+        else {
+          this.state = before
+          this.forcesFullOpen = true
+        }
         this.state.addNotice(`Couldn’t replace your message: ${rewindRefusal(error)}`)
         giveBack()
       }

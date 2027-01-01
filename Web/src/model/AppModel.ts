@@ -60,6 +60,12 @@ const activeKey = 'activeGateway'
 /** The gateways this browser has kept anything for, so it can wipe one signed out elsewhere. */
 const knownKey = 'knownGateways'
 
+/** Who each of them was signed in as, for one signed in elsewhere as somebody else. */
+const accountsKey = 'gatewayAccounts'
+
+/** `null` when the gateway doesn't say. */
+const accountOf = ({ provider, userId }: GatewaySummary) => (provider && userId ? JSON.stringify([provider, userId]) : null)
+
 export class AppModel extends Observable {
   info: AppInfo
   readonly isDemo: boolean
@@ -83,6 +89,10 @@ export class AppModel extends Observable {
   /** The demo's made-up gateways, which come back once both are signed out of: the demo never ends. */
   private readonly demoGateways: GatewaySummary[] | null
   private unwire: (() => void) | null = null
+  /** Gateways whose last account's things are being deleted. None opens before that's done. */
+  private readonly clearing = new Map<string, Promise<void>>()
+  /** The gateway to open once it is. */
+  private wanted: string | null = null
 
   constructor(info: AppInfo, options: AppModelOptions = {}) {
     super()
@@ -102,6 +112,7 @@ export class AppModel extends Observable {
 
   /** Forgets what this browser kept for gateways signed out elsewhere, then opens the one in use last time. */
   start() {
+    this.forgetOtherAccounts()
     void this.forgetSignedOut()
     const signedIn = this.signedIn
     const stored = this.isDemo ? null : local.get(activeKey)
@@ -179,6 +190,7 @@ export class AppModel extends Observable {
     const before = new Set(this.signedIn.map((gateway) => gateway.id))
     this.info = info
     if (!this.isDemo) this.gateways = info.gateways
+    this.forgetOtherAccounts()
     void this.forgetSignedOut()
     const active = this.active
     const summary = active ? this.gateways.find((gateway) => gateway.id === active.id) : undefined
@@ -190,7 +202,7 @@ export class AppModel extends Observable {
     } else if (active && !summary?.signedIn) {
       await this.signInEnded(active.id, 'You were signed out of this gateway, perhaps in another browser. Sign in again.')
       return
-    } else if (!this.active && this.connect === null && this.signedIn[0]) {
+    } else if (!this.active && this.wanted === null && this.connect === null && this.signedIn[0]) {
       this.activate(this.signedIn[0])
     }
     this.changed()
@@ -226,6 +238,7 @@ export class AppModel extends Observable {
     } else {
       await GatewayStore.wipe(id, this.cache)
     }
+    this.forgetAccount(id)
     this.gateways = this.gateways.filter((gateway) => gateway.id !== id)
     if (!this.isDemo) {
       try {
@@ -265,6 +278,15 @@ export class AppModel extends Observable {
     this.returnGatewayId = null
     if (this.active?.id === summary.id) return this.changed()
     this.leave()
+    const clearing = this.clearing.get(summary.id)
+    if (clearing) {
+      this.wanted = summary.id
+      void clearing.then(() => {
+        const now = this.signedIn.find((gateway) => gateway.id === summary.id)
+        if (this.wanted === summary.id && now) this.activate(now)
+      })
+      return this.changed()
+    }
     if (!this.isDemo) local.set(activeKey, summary.id)
     const model = this.makeGateway(summary, this)
     this.active = model
@@ -288,6 +310,7 @@ export class AppModel extends Observable {
 
   /** Lets go of the gateway in use; its model saves what this browser keeps. */
   private leave() {
+    this.wanted = null
     const model = this.active
     if (!model) return
     this.active = null
@@ -312,10 +335,44 @@ export class AppModel extends Observable {
     } else {
       await GatewayStore.wipe(id, this.cache)
     }
+    this.forgetAccount(id)
     this.gateways = this.gateways.map((gateway) => (gateway.id === id ? { ...gateway, signedIn: false } : gateway))
     this.returnGatewayId = other?.id ?? null
     this.connect = { gatewayId: id, problem }
     this.changed()
+  }
+
+  /** Signed out here, with nothing of the account left: whoever signs in next has nothing to clear. */
+  private forgetAccount(id: string) {
+    const { [id]: _gone, ...others } = local.getJSON<Record<string, unknown> | null>(accountsKey, null) ?? {}
+    local.setJSON(accountsKey, Object.keys(others).length ? others : undefined)
+  }
+
+  /**
+   * Deletes what this browser kept for a gateway that's signed in as somebody else by now, which
+   * another browser of this deployment can do: their drafts, files and chats aren't this account's.
+   */
+  private forgetOtherAccounts() {
+    if (this.isDemo) return
+    const known = local.getJSON<Record<string, unknown> | null>(accountsKey, null) ?? {}
+    const accounts: Record<string, unknown> = {}
+    for (const gateway of this.signedIn) {
+      const { id } = gateway
+      const account = accountOf(gateway)
+      accounts[id] = known[id] ?? account
+      if (account === null || accounts[id] === account || this.clearing.has(id)) continue
+      this.events.emit('alertsCleared', { gatewayId: id, contactId: null })
+      const open = this.active?.id === id ? this.active : null
+      if (open) this.leave()
+      const cleared = (open ? open.forget() : GatewayStore.wipe(id, this.cache)).then(() => {
+        this.clearing.delete(id)
+        // Only now: a page closed before this starts over next time.
+        local.setJSON(accountsKey, { ...local.getJSON<Record<string, unknown>>(accountsKey, {}), [id]: account })
+      })
+      this.clearing.set(id, cleared)
+      if (open) this.activate(gateway)
+    }
+    local.setJSON(accountsKey, Object.keys(accounts).length ? accounts : undefined)
   }
 
   /** Deletes what this browser kept for gateways no longer signed in, here or in another browser. */

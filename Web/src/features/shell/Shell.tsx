@@ -38,6 +38,7 @@ import { ActivityPage } from '@/features/routines/ActivityPage'
 import { AllRoutinesPage } from '@/features/routines/AllRoutinesPage'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
+import '@/features/whatsapp/WhatsAppPage'
 // And the Allowed page.
 import '@/features/profile/AllowedPage'
 import { chatNumber } from '@/features/shell/keyboard'

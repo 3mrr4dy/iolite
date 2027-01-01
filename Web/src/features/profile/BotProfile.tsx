@@ -18,7 +18,7 @@ import { AppsPage } from '@/features/apps/AppsPage'
 import '@/features/memory/MemoryPage'
 import { BotEditorHost } from '@/features/profile/BotEditing'
 import { EditPage } from '@/features/profile/EditPage'
-import { profilePageExtensions } from '@/features/profile/extensions'
+import { profilePageExtensions, useProfilePages } from '@/features/profile/extensions'
 import { InstructionsPage } from '@/features/profile/InstructionsPage'
 import { MachinePage } from '@/features/profile/MachinePage'
 import { Overview } from '@/features/profile/Overview'
@@ -74,6 +74,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
   const online = gateway.linkState.kind === 'online'
   const removed = () => (onRemoved ? onRemoved(contact.id) : onClose?.())
   const phone = layout === 'page'
+  const pages = useProfilePages({ gateway, contact })
 
   // The rows' counts; each page reloads its own when opened.
   useEffect(() => {
@@ -86,7 +87,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routines, skills, apps, online])
 
-  const titleOf = (id: string) => pageTitles[id] ?? profilePageExtensions().find((item) => item.id === id)?.title ?? null
+  const titleOf = (id: string) => pageTitles[id] ?? pages.find((item) => item.id === id)?.title ?? null
   // An address for a page this profile doesn't have shows the Bot itself.
   const current = page && titleOf(page) !== null ? page : null
   // Chat memory opens from the settings, so it goes back there.
@@ -110,9 +111,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
       case 'machine':
         return <MachinePage gateway={gateway} contact={contact} skills={skills} />
       default:
-        return profilePageExtensions()
-          .find((item) => item.id === id)
-          ?.render({ gateway, contact })
+        return pages.find((item) => item.id === id)?.render({ gateway, contact })
     }
   }
 
@@ -167,7 +166,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
             if (heading) setNameGone(heading.offsetTop + heading.offsetHeight - top < height - 12)
           }}
         >
-          <Overview gateway={gateway} contact={contact} layout={layout} open={open} lists={{ routines, skills, apps }} removed={removed} nameRef={name} />
+          <Overview gateway={gateway} contact={contact} layout={layout} open={open} pages={pages} lists={{ routines, skills, apps }} removed={removed} nameRef={name} />
         </Page>
       </div>
       {slide.shown !== null && (

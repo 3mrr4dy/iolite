@@ -9,7 +9,7 @@ import { noteClock, transcriptLine, type VoiceNoteRecorder } from '@/model/voice
 
 /** A voice note waiting in the box: its length, and what the Bot's speech-to-text heard in it. */
 export function VoiceNoteChip({ attachment, recorder }: { attachment: Attachment; recorder: VoiceNoteRecorder }) {
-  const length = recorder.durations.get(attachment.id)
+  const length = recorder.durations.get(attachment.id) ?? attachment.seconds
   const title = length === undefined ? 'Voice note' : `Voice note, ${noteClock(length)}`
   const line = transcriptLine(recorder.transcripts.get(attachment.id))
   return (

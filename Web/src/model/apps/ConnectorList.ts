@@ -6,32 +6,33 @@
  * profile, and the Bot uses them through Hermes's own tools. Everything goes through the socket's
  * `connectors.*` methods with an account owner.
  */
-import { type ConnectionTarget, describeConnectorError, parseTarget, rpcCode, targetTitle, type TargetState } from '@/model/apps/connectionTarget'
-import { byConnector, parseConnectorTools, type ConnectorAccount, type ConnectorCatalog } from './connectorInventory'
-export type { ConnectorAccount, ConnectorCatalog, ConnectorTool } from './connectorInventory'
+import { type ConnectionTarget, describeConnectorError, parseTarget, rpcCode } from '@/model/apps/connectionTarget'
+import { aliasProblem, connectParams, describeAccountError, firstAccount, signedInAccount, signInKey, type SignInTarget, signInTargetOf } from '@/model/apps/connectorSignIn'
+import { byConnector, type Connector, mergeConnectors, parseConnectorTools, type ConnectorAccount, type ConnectorCatalog } from './connectorInventory'
+export { mergeConnectors } from './connectorInventory'
+export type { Connector, ConnectorAccount, ConnectorCatalog, ConnectorTool } from './connectorInventory'
 import { Observable } from '@/model/observable'
 import type { RPCSource } from '@/model/profile/http'
-import { isObject, nonBlank, str } from '@/model/routines/routine'
+import { jsonRpcErrorReason } from '@vendor/hermes/json-rpc-channel'
+import { isObject, str } from '@/model/routines/routine'
 
 /** `unavailable`: this gateway or profile has no hosted connectors (no Nous Portal account). */
 export type ConnectorPhase = 'loading' | 'ready' | 'unavailable' | 'failed'
 
-export interface Connector {
-  slug: string
-  name: string
-  summary?: string
-  category?: string
-  isConnected: boolean
-  /** The vendor's words when the account needs attention. */
-  statusReason?: string
-  /** Its accounts' IDs, which Disconnect removes. Retired ones are left alone. */
-  accountIds: string[]
-  accounts?: ConnectorAccount[]
+/** A connect under way (`waiting`: the vendor's page is open; Hermes reports when you're done; `checking`: it reported, and its account list has to agree), or why the last one didn't finish. */
+export type Connecting = { kind: 'starting' } | { kind: 'waiting' } | { kind: 'checking' } | { kind: 'failed'; message: string }
+
+interface Attempt {
+  connector: Connector
+  target: SignInTarget
+  key: string
+  /** The app's accounts before it started. */
+  before: ConnectorAccount[]
+  open: (url: string | null) => void
 }
 
-/** A connect under way (`waiting`: the vendor's page is open; Hermes reports when you're done), or why the last one didn't finish. */
-export type Connecting = { kind: 'starting' } | { kind: 'waiting' } | { kind: 'failed'; message: string }
-
+const notInTime = 'The sign-in wasn’t finished in time. Try again.'
+const notUnderstood = 'The gateway sent a response iolite doesn’t understand.'
 const owner = { type: 'account' }
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -40,6 +41,7 @@ export class ConnectorList extends Observable {
   phase: ConnectorPhase = 'loading'
   failure: string | null = null
   connectors: Connector[] = []
+  /** Sign-ins under way by `signInKey`, so accounts of one app don't share one. */
   connecting = new Map<string, Connecting>()
   disconnecting = new Set<string>()
   notice: string | null = null
@@ -53,7 +55,7 @@ export class ConnectorList extends Observable {
   /** The demo connects without a gateway. */
   isDemo = false
 
-  /** Connects under way, by app: Hermes's operation for each. */
+  /** Connects under way, by `signInKey`: Hermes's operation for each. */
   private operations = new Map<string, string>()
   private refreshing = false
   private refreshPending = false
@@ -115,146 +117,255 @@ export class ConnectorList extends Observable {
     }
   }
 
+  /** The sign-ins of one app, its accounts' and a new one's alike. */
+  attemptsOf(slug: string): Array<{ target: SignInTarget; state: Connecting }> {
+    return [...this.connecting].flatMap(([key, state]) => {
+      const target = signInTargetOf(slug, key)
+      return target ? [{ target, state }] : []
+    })
+  }
+
+  /** Signs in to the app's first account. One that already has accounts takes `addAccount` or `reconnectAccount`. */
+  connect(connector: Connector, open: (url: string | null) => void) {
+    return this.signIn(connector, firstAccount, open)
+  }
+
+  /** Signs in to one more account, called `alias`. The others stay as they are. */
+  addAccount(connector: Connector, alias: string, open: (url: string | null) => void) {
+    return this.signIn(connector, { kind: 'add', alias }, open)
+  }
+
+  /** Signs in again to one account, working or not. */
+  reconnectAccount(connector: Connector, id: string, open: (url: string | null) => void) {
+    return this.signIn(connector, { kind: 'again', id }, open)
+  }
+
   /**
-   * Starts connecting `connector`, opens the vendor's page with `open`, and waits until Hermes says
-   * it's connected, the attempt fails or five minutes pass. `open(null)`: no page is coming.
+   * Starts a sign-in, opens the vendor's page with `open`, and waits until Hermes says it's done,
+   * the attempt fails or five minutes pass. `open(null)`: no page is coming.
    */
-  async connect(connector: Connector, open: (url: string | null) => void) {
-    const current = this.connecting.get(connector.slug)
-    if (current?.kind === 'starting' || current?.kind === 'waiting') return
+  async signIn(connector: Connector, target: SignInTarget, open: (url: string | null) => void) {
+    let opened = false
+    const attempt: Attempt = {
+      connector,
+      target,
+      key: signInKey(connector.slug, target),
+      before: connector.accounts ?? [],
+      open: (url) => {
+        if (opened) return
+        opened = true
+        open(url)
+      }
+    }
+    const others = this.attemptsOf(connector.slug).filter(({ target: other }) => other.kind === target.kind && signInKey(connector.slug, other) !== attempt.key)
+    const current = this.connecting.get(attempt.key)
+    const addsAnother = target.kind === 'add' && others.some(({ state }) => state.kind !== 'failed')
+    if ((current && current.kind !== 'failed') || addsAnother) return attempt.open(null)
+    // The form adds one at a time, so a failure under another name is over once it tries again.
+    if (target.kind === 'add') for (const other of others) this.connecting.delete(signInKey(connector.slug, other.target))
     this.notice = null
     this.problem = null
     const starting: Connecting = { kind: 'starting' }
-    this.setConnecting(connector.slug, starting)
-    if (this.isDemo) {
-      open(null)
-      const waiting: Connecting = { kind: 'waiting' }
-      this.setConnecting(connector.slug, waiting)
-      await sleep(2000)
-      if (this.connecting.get(connector.slug) === waiting) this.finish(connector, 'connected')
-      return
-    }
-    const rpc = this.rpc()
-    if (!rpc) {
-      open(null)
-      this.setConnecting(connector.slug, { kind: 'failed', message: 'Reconnect to Hermes and try again.' })
-      return
-    }
-    let opened = false
-    const openOnce = (url: string | null) => {
-      if (opened) return
-      opened = true
-      open(url)
-    }
+    this.setConnecting(attempt.key, starting)
     try {
-      const started = await rpc.request<unknown>('connectors.connect', { owner, profile: this.profile, connectors: [connector.slug] }, 45_000)
-      const id = isObject(started) ? str(started.op_id) : undefined
-      if (!id) throw new Error('The gateway sent a response iolite doesn’t understand.')
-      if (this.connecting.get(connector.slug) !== starting) {
-        const result = { targets: [{ name: connector.slug, status: 'skipped' }] }
-        await rpc.request('connection.respond', { owner, profile: this.profile, op_id: id, result }).catch(() => undefined)
+      if (this.isDemo) {
+        attempt.open(null)
+        const waiting: Connecting = { kind: 'waiting' }
+        this.setConnecting(attempt.key, waiting)
+        await sleep(2000)
+        if (this.connecting.get(attempt.key) === waiting) this.finishDemo(attempt)
         return
       }
-      this.operations.set(connector.slug, id)
-      if (this.settle(connector, started, openOnce)) return
-      await this.wait(connector, id, openOnce)
+      const rpc = this.rpc()
+      if (!rpc) throw new Error('Reconnect to Hermes and try again.')
+      if (target.kind !== 'first') await this.checkBefore(attempt, rpc)
+      if (this.connecting.get(attempt.key) !== starting) return
+      const started = await rpc.request<unknown>('connectors.connect', { owner, profile: this.profile, ...connectParams(connector.slug, target) }, 45_000)
+      const id = isObject(started) ? str(started.op_id) : undefined
+      if (!id) throw new Error(notUnderstood)
+      if (this.connecting.get(attempt.key) !== starting) return await this.skip(connector, id)
+      this.operations.set(attempt.key, id)
+      if (await this.settle(attempt, id, started)) return
+      await this.wait(attempt, id)
     } catch (error) {
-      if (this.connecting.get(connector.slug) === starting) this.setConnecting(connector.slug, { kind: 'failed', message: describeConnectorError(error) })
+      if (this.connecting.get(attempt.key) === starting) this.fail(attempt, target.kind === 'first' ? describeConnectorError(error) : describeAccountError(error))
     } finally {
-      openOnce(null)
+      attempt.open(null)
     }
   }
 
-  /** Reads the app's row in an operation snapshot. Returns whether the connect is over; opens the page the first time one comes. */
-  private settle(connector: Connector, snapshot: unknown, open: (url: string | null) => void): boolean {
+  /**
+   * Asks for the accounts as they are now. A name another device just used would sign in to that
+   * account, and "it worked" can only be told by what wasn't there before.
+   */
+  private async checkBefore(attempt: Attempt, rpc: NonNullable<ReturnType<RPCSource>>) {
+    const { connector, target } = attempt
+    const accounts = await this.readAccounts(connector.slug, rpc)
+    attempt.before = accounts
+    if (target.kind === 'add') {
+      const problem = aliasProblem(target.alias, accounts)
+      if (problem) throw new Error(problem)
+    }
+    if (target.kind === 'again' && !accounts.some((account) => account.id === target.id)) throw new Error('Hermes no longer has that account. Refresh the accounts.')
+  }
+
+  private async readAccounts(slug: string, rpc: NonNullable<ReturnType<RPCSource>>): Promise<ConnectorAccount[]> {
+    const reply = await rpc.request<unknown>('connectors.accounts', { profile: this.profile })
+    if (!isObject(reply) || !Array.isArray(reply.accounts)) throw new Error(notUnderstood)
+    return byConnector(reply).get(slug) ?? []
+  }
+
+  /** Reads the app's row in an operation snapshot. Returns whether the sign-in is over; opens the page the first time one comes. */
+  private async settle(attempt: Attempt, operation: string, snapshot: unknown): Promise<boolean> {
+    const { connector, target } = attempt
     const rows = isObject(snapshot) && Array.isArray(snapshot.targets) ? snapshot.targets : null
-    const target = rows?.map(parseTarget).find((item): item is ConnectionTarget => item?.name === connector.slug)
-    if (!target) throw new Error('The gateway sent a response iolite doesn’t understand.')
-    switch (target.state) {
+    const row = rows?.map(parseTarget).find((item): item is ConnectionTarget => item?.name === connector.slug)
+    // An answer about another account says nothing about this one.
+    if (!row || (target.kind === 'add' && row.alias !== undefined && row.alias !== target.alias)) throw new Error(notUnderstood)
+    switch (row.state) {
       case 'connected':
-        this.finish(connector, 'connected')
+        if (target.kind === 'first') this.finishFirst(attempt)
+        else await this.confirm(attempt, operation, row.connectionId)
+        return true
+      case 'skipped':
+        this.end(attempt)
+        return true
+      case 'expired':
+      case 'not_connected':
+        this.fail(attempt, notInTime)
         return true
       case 'failed':
-      case 'expired':
-      case 'skipped':
-      case 'not_connected':
-        this.finish(connector, target.state, target.detail)
+        this.fail(attempt, row.detail ?? 'The sign-in didn’t finish. Try again.')
         return true
       default:
         if (isObject(snapshot) && snapshot.settled === true) {
-          this.finish(connector, 'not_connected')
+          this.fail(attempt, notInTime)
           return true
         }
-        if (target.connectURL && this.connecting.get(connector.slug)?.kind === 'starting') {
-          this.setConnecting(connector.slug, { kind: 'waiting' })
-          open(target.connectURL)
+        if (row.connectURL && this.connecting.get(attempt.key)?.kind === 'starting') {
+          this.setConnecting(attempt.key, { kind: 'waiting' })
+          attempt.open(row.connectURL)
         }
         return false
     }
   }
 
-  private async wait(connector: Connector, operation: string, open: (url: string | null) => void) {
+  private async wait(attempt: Attempt, operation: string) {
+    const { key } = attempt
     const params = { owner, profile: this.profile, op_id: operation }
     const deadline = Date.now() + 6 * 60_000
     let first = true
-    while (this.operations.get(connector.slug) === operation && Date.now() < deadline) {
+    while (this.operations.get(key) === operation && Date.now() < deadline) {
       if (!first) await sleep(this.pollIntervalMs)
       first = false
       const rpc = this.rpc()
-      if (this.operations.get(connector.slug) !== operation) return
+      if (this.operations.get(key) !== operation) return
       if (!rpc) continue
       try {
         const snapshot = await rpc.request<unknown>('connectors.operation.status', params)
-        if (this.operations.get(connector.slug) !== operation) return
-        if (this.settle(connector, snapshot, open)) return
+        if (this.operations.get(key) !== operation) return
+        if (await this.settle(attempt, operation, snapshot)) return
       } catch (error) {
-        if (this.operations.get(connector.slug) !== operation) return
+        if (this.operations.get(key) !== operation) return
         if (rpcCode(error) === 4004) {
           // Hermes let go of it; the list says how it ended.
-          this.operations.delete(connector.slug)
-          this.setConnecting(connector.slug, null)
+          if (attempt.target.kind !== 'first') return await this.confirm(attempt, operation)
+          this.end(attempt)
           await this.refresh()
           return
         }
       }
     }
-    if (this.operations.get(connector.slug) === operation) this.finish(connector, 'expired')
+    if (this.operations.get(key) === operation) this.fail(attempt, notInTime)
   }
 
-  private finish(connector: Connector, state: TargetState, detail?: string) {
-    this.operations.delete(connector.slug)
-    if (state === 'connected') {
-      this.connecting.delete(connector.slug)
-      this.generation++
-      this.connectors = this.connectors.map(item => {
-        if (item.slug !== connector.slug) return item
-        const changed = { ...item, isConnected: true, statusReason: undefined }
-        if (!this.isDemo) return changed
-        const id = 'demo-' + item.slug
-        return { ...changed, accountIds: [id], accounts: [{ id, label: item.name, alias: '', active: true, status: 'active' }] }
-      })
-      this.noticeSlug = connector.slug
-      this.notice = `Connected ${connector.name}.`
-      if (!this.isDemo) void this.refresh()
-    } else if (state === 'skipped') {
-      this.connecting.delete(connector.slug)
-    } else if (state === 'expired' || state === 'not_connected') {
-      this.connecting.set(connector.slug, { kind: 'failed', message: 'The sign-in wasn’t finished in time. Try again.' })
-    } else {
-      this.connecting.set(connector.slug, { kind: 'failed', message: detail ?? 'The sign-in didn’t finish. Try again.' })
+  /** Hermes can say "connected" for another account that already worked, so its list has to show this one. */
+  private async confirm(attempt: Attempt, operation: string, connectionId?: string) {
+    const { connector, target, key, before } = attempt
+    this.setConnecting(key, { kind: 'checking' })
+    for (let look = 0; look < 4; look++) {
+      if (look > 0) await sleep(this.pollIntervalMs)
+      const rpc = this.rpc()
+      const accounts = rpc ? await this.readAccounts(connector.slug, rpc).catch(() => null) : null
+      if (this.operations.get(key) !== operation) return
+      const account = accounts && signedInAccount(target, accounts, before, connectionId)
+      if (!accounts || !account) continue
+      this.end(attempt)
+      this.replaceAccounts(connector.slug, accounts)
+      this.announce(connector, target, account, accounts)
+      void this.refresh()
+      return
     }
+    this.fail(attempt, target.kind === 'add'
+      ? `Hermes didn’t list a new account called “${target.alias}”. It may not take another account for ${connector.name}.`
+      : 'Hermes doesn’t show this account as signed in yet. Refresh the accounts, then try again.')
+    void this.refresh()
+  }
+
+  private replaceAccounts(slug: string, accounts: ConnectorAccount[]) {
+    this.generation++
+    this.connectors = this.connectors.map((row) =>
+      row.slug === slug ? { ...row, accounts, accountIds: accounts.map((account) => account.id), isConnected: accounts.some((account) => account.active), statusReason: undefined } : row
+    )
+  }
+
+  private announce(connector: Connector, target: SignInTarget, account: ConnectorAccount, accounts: ConnectorAccount[]) {
+    const name = account.alias || account.label || connector.name
+    // The vendor's page signs in whoever the browser already is, so the same person twice is an easy slip.
+    const twin = target.kind === 'add' && account.label && account.label !== connector.name ? accounts.find((other) => other.id !== account.id && other.label === account.label) : undefined
+    this.noticeSlug = connector.slug
+    this.notice = target.kind === 'add' ? `Added “${name}”.` : target.kind === 'again' ? `Signed in to “${name}” again.` : `Connected ${connector.name}.`
+    if (twin) this.notice += ` It has the same ${connector.name} sign-in as “${twin.alias || twin.label}”. If that’s not what you wanted, change its sign-in.`
     this.changed()
   }
 
-  /** Stops waiting for a connect here and on the gateway. */
-  async cancelConnecting(connector: Connector) {
-    this.setConnecting(connector.slug, null)
-    const operation = this.operations.get(connector.slug)
-    this.operations.delete(connector.slug)
-    const rpc = this.rpc()
-    if (!operation || !rpc) return
+  private finishFirst(attempt: Attempt) {
+    const { connector } = attempt
+    this.end(attempt)
+    this.generation++
+    this.connectors = this.connectors.map((item) => (item.slug === connector.slug ? { ...item, isConnected: true, statusReason: undefined } : item))
+    this.noticeSlug = connector.slug
+    this.notice = `Connected ${connector.name}.`
+    this.changed()
+    void this.refresh()
+  }
+
+  private finishDemo(attempt: Attempt) {
+    const { connector, target } = attempt
+    const held = (this.connectors.find((row) => row.slug === connector.slug)?.accounts ?? []).map((account) => ({ ...account, isNewest: false }))
+    const id = target.kind === 'again' ? target.id : `demo-${connector.slug}${target.kind === 'add' ? `-${target.alias}` : ''}`
+    const known = held.find((account) => account.id === id)
+    const account: ConnectorAccount = known
+      ? { ...known, status: 'active', active: true, isNewest: true, statusReason: undefined }
+      : { id, label: target.kind === 'add' ? `${target.alias}@example.com` : connector.name, alias: target.kind === 'add' ? target.alias : '', status: 'active', active: true, isNewest: true }
+    const accounts = known ? held.map((item) => (item.id === id ? account : item)) : [...held, account]
+    this.end(attempt)
+    this.replaceAccounts(connector.slug, accounts)
+    this.announce(connector, target, account, accounts)
+  }
+
+  private end({ key }: Attempt) {
+    this.operations.delete(key)
+    this.setConnecting(key, null)
+  }
+
+  private fail({ key }: Attempt, message: string) {
+    this.operations.delete(key)
+    this.setConnecting(key, { kind: 'failed', message })
+  }
+
+  /** Stops waiting for a sign-in here and on the gateway, or clears a failed one. */
+  async cancelConnecting(connector: Connector, target: SignInTarget = firstAccount) {
+    const key = signInKey(connector.slug, target)
+    const operation = this.operations.get(key)
+    this.operations.delete(key)
+    this.setConnecting(key, null)
+    if (operation) await this.skip(connector, operation)
+  }
+
+  private async skip(connector: Connector, operation: string) {
     const result = { targets: [{ name: connector.slug, status: 'skipped' }] }
-    await rpc.request('connection.respond', { owner, profile: this.profile, op_id: operation, result }).catch(() => undefined)
+    await this.rpc()?.request('connection.respond', { owner, profile: this.profile, op_id: operation, result }).catch(() => undefined)
   }
 
   /** Never expand one confirmation to every account on the service. */
@@ -281,9 +392,16 @@ export class ConnectorList extends Observable {
     const { slug } = connector
     const target = this.connectors.find(row => row.slug === slug)
     if (this.editing.has(slug) || !target?.accountIds.includes(id) || !connector.accountIds.includes(id) || alias === '') return false
-    this.editing.add(slug)
     this.notice = null
     this.problem = null
+    const refused = alias === null ? null : aliasProblem(alias, (target.accounts ?? []).filter((account) => account.id !== id))
+    if (refused) {
+      this.problemSlug = slug
+      this.problem = refused
+      this.changed()
+      return false
+    }
+    this.editing.add(slug)
     const remove = alias === null
     if (remove) this.disconnecting.add(slug)
     this.changed()
@@ -310,10 +428,14 @@ export class ConnectorList extends Observable {
       })
       this.noticeSlug = slug
       this.notice = remove ? 'Account disconnected.' : 'Account renamed.'
+      // Its sign-in went with it, and Hermes may now use another account when none is named.
+      if (remove) this.connecting.delete(signInKey(slug, { kind: 'again', id }))
+      if (remove && target.accounts?.some((account) => account.id === id && account.isNewest)) void this.refresh()
       return true
-    } catch {
+    } catch (error) {
       this.problemSlug = slug
-      this.problem = 'Couldn’t confirm the change. Refresh the accounts and try again.'
+      const reason = jsonRpcErrorReason(error)
+      this.problem = reason === 'ALIAS_TAKEN' || reason === 'CONNECTION_NOT_FOUND' ? describeAccountError(error) : 'Couldn’t confirm the change. Refresh the accounts and try again.'
       return false
     } finally {
       this.editing.delete(slug)
@@ -353,36 +475,9 @@ export class ConnectorList extends Observable {
     this.changed()
   }
 
-  private setConnecting(slug: string, connecting: Connecting | null) {
-    if (connecting) this.connecting.set(slug, connecting)
-    else this.connecting.delete(slug)
+  private setConnecting(key: string, connecting: Connecting | null) {
+    if (connecting) this.connecting.set(key, connecting)
+    else this.connecting.delete(key)
     this.changed()
   }
-}
-
-/** The catalog names every app on offer; the list says which are connected. Connected first. */
-export function mergeConnectors(listed: unknown, catalog: unknown, accounts: unknown): Connector[] {
-  const rows = new Map<string, { connected: boolean; reason?: string }>()
-  for (const item of isObject(listed) && Array.isArray(listed.connectors) ? listed.connectors : []) {
-    const slug = isObject(item) ? str(item.connector)?.toLowerCase() : undefined
-    if (!slug || !isObject(item) || item.enabled === false) continue
-    rows.set(slug, { connected: item.connected === true, reason: nonBlank(item.status_reason) })
-  }
-  const groups = byConnector(accounts)
-  const entries: Array<{ slug: string; name: string; summary?: string; category?: string }> = []
-  for (const item of isObject(catalog) && Array.isArray(catalog.connectors) ? catalog.connectors : []) {
-    const slug = isObject(item) ? str(item.slug)?.toLowerCase() : undefined
-    if (!slug || !isObject(item)) continue
-    entries.push({ slug, name: nonBlank(item.name) ?? targetTitle(slug), summary: nonBlank(item.description), category: nonBlank(item.category) })
-  }
-  for (const slug of new Set([...rows.keys(), ...groups.keys()])) if (!entries.some((entry) => entry.slug === slug)) entries.push({ slug, name: targetTitle(slug) })
-  return entries
-    .map((entry) => ({
-      ...entry,
-      isConnected: rows.get(entry.slug)?.connected ?? groups.get(entry.slug)?.some(a => a.active) ?? false,
-      statusReason: rows.get(entry.slug)?.reason,
-      accountIds: groups.get(entry.slug)?.map(a => a.id) ?? [],
-      accounts: groups.get(entry.slug) ?? []
-    }))
-    .sort((a, b) => (a.isConnected === b.isConnected ? (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) : a.isConnected ? -1 : 1))
 }

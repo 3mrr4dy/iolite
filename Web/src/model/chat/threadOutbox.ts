@@ -8,14 +8,15 @@
  * written while some still wait goes behind them. This browser keeps them beside the drafts
  * (`Drafts.outbox`), so they survive a reload, and forgets them when the gateway signs out. Commands
  * and files don't wait: a command does its work when you send it, and files go up to the gateway
- * before the message, so both stay in the box.
+ * before the message, so both stay in the box. A message whose files were all up when the connection
+ * went does wait, with them.
  */
 import { ApiFailure } from '@/api'
 import { CanonicalRefusal, describeRefusal, GatewayRPCError } from '@/gateway/channel'
 import { describeError, errorWords, isTimeout } from '@/gateway/errors'
 import { uuid } from '@/gateway/json'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { isOutbox, type QueuedMessage, queuedMessage } from '@/model/chat/queuedMessage'
+import { canEditQueued, isOutbox, type QueuedMessage, queuedMessage } from '@/model/chat/queuedMessage'
 
 /** What a message waiting to send says under it. */
 export type OutboxStatus =
@@ -142,9 +143,10 @@ export class ThreadOutbox {
   /** Takes a waiting or unsent message out and puts its words in the message box. */
   editUnsent(this: ChatThread, item: QueuedMessage) {
     const current = this.queue.find((queued) => queued.id === item.id)
-    if (!current || !canChangeUnsent(current)) return
+    if (!current || !canChangeUnsent(current) || !canEditQueued(current)) return
     this.queue = this.queue.filter((queued) => queued.id !== item.id)
-    this.prefill = current.text
+    if (current.text !== '') this.prefill = current.text
+    this.returnedAttachments = [...this.returnedAttachments, ...(current.originals ?? [])]
     this.update()
     this.flushOutbox()
   }
@@ -208,7 +210,7 @@ export class ThreadOutbox {
     this.deliveries = [...this.deliveries, ...sent.map((item): QueuedMessage => ({ ...item, outbox: 'unconfirmed' }))]
     if (sent.length > 0) this.update()
     const known = new Set(this.queue.map((item) => item.id))
-    const added = saved.filter((item) => isOutbox(item) && !isDelivery(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))
+    const added = saved.filter((item) => (isOutbox(item) || item.isHeld) && !isDelivery(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))
     if (added.length === 0) return
     this.queue = [...this.queue, ...added]
     this.update()

@@ -12,11 +12,18 @@ image: `ghcr.io/usual-labs/usual-bot-web` is [the original Usual Bot](#run-the-o
 
 ## Open your private workspace on another device
 
-Choose **Connect Phone by QR** from the account menu, Settings → General or the command palette.
-The Mac app also offers it in the iolite menu. Connect the phone to the same Tailscale network
-as the server and scan with the phone's camera. The code opens the web app in the browser.
-It contains only the private HTTPS address. Sign in with Hermes if asked. To keep it on the phone,
-choose **Add to Home Screen** in the browser. The server continues running when the Mac is asleep.
+Choose **Connect Phone by QR** from the account menu, Settings → General, Settings → Gateway or the
+command palette. The Mac app also offers it in the iolite menu. On the phone, turn on Tailscale, open
+the iolite app and tap **Scan Code**. The phone signs in by itself, with no address or password to
+type. The server continues running when the Mac is asleep.
+
+The code signs a phone in to your iolite, so don't share a picture of it. It works once and lasts two
+minutes. Closing the dialog cancels it, and **New Code** replaces it. Use the scanner in the iolite app:
+the phone's Camera opens the web page instead, and the page ignores the code.
+
+If your server can't do this yet, the dialog shows a code with only the private HTTPS address. Scan it
+in the app, or with the Camera to open the browser, then sign in with Hermes. To keep the web page on
+the phone, choose **Add to Home Screen** in the browser.
 
 The page can use its own HTTPS address on a Tailscale hostname. For a Mac or a localhost build,
 set `VITE_USUALBOT_PHONE_ORIGIN` to the server's bare HTTPS origin at build time. The web image
@@ -65,9 +72,13 @@ sidebar or search the command palette for MCP.
   alone gives the Bot no access. Open the app's name to see its tools grouped
   by what they can do. This is the provider's catalog. The account you sign in
   with may have fewer permissions.
-- For a service with multiple accounts, choose **Manage** to rename one or
-  disconnect just that account. Disconnecting affects every Bot using that
-  account. Other accounts stay connected.
+- A service can have several accounts. Open it and choose **Add Another Account…**,
+  give the new one a name such as `work`, and sign in. The accounts you have stay
+  as they are. Each can be signed in again, renamed or disconnected on its own.
+  Disconnecting affects every Bot using that account. Tell the Bot which account
+  to use by its name; if you don't, Hermes may use the newest one.
+- An MCP server takes another account the same way, from its own sheet. Each account
+  is listed as an app of its own, with its own name, sign-in, tools and switch.
 - **Bots → Overview** shows the selected Bot's apps, connected accounts, skills
   and plugins. Open a row to manage them for that Bot. **Gateway**
   is where you switch servers and check their connection.
@@ -87,6 +98,20 @@ sidebar or search the command palette for MCP.
 Open **Apps → Activity** from either sidebar to see work in progress, decisions
 waiting for you, and upcoming routines. **History** shows earlier runs. A failed
 routine might have finished some steps. Check the transcript before running it again.
+
+A Bot whose Hermes profile is `whatsapp`, on a gateway with the `whatsapp-desk` plugin,
+also has **WhatsApp Status**: a button beside the chat's other tools, in its **…** menu, and
+a row on its profile. It shows counts only, never messages, and it can't send anything.
+
+- **Reply worker** says whether the part that writes replies answers. **Ready** doesn't
+  mean WhatsApp itself is online.
+- **In the queue now** is what's waiting at that moment. **Updated in the last 24 hours**
+  is what changed in the last day. A reply can be in both, so don't add them together.
+- **Sent** includes reactions and doesn't confirm delivery. **Unknown** may have gone
+  out: check the chat in WhatsApp, and don't resend.
+
+It reads when you open it and when you choose **Refresh**. If it says it was read
+several times just now, wait a minute.
 
 Right-click a Bot or touch and hold it for the shorter menu. **Share** groups
 link and window actions. **Manage Bot** includes renaming, changing the picture,

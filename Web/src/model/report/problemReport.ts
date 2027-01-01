@@ -139,9 +139,9 @@ function gatewayLines(gateway: GatewayModel, version: string | null): string[] {
   const kept = calls.filter((call) => isDotted(call, keptMethods))
   lines.push(kept.length ? `Optional calls: ${kept.join(', ')}` : 'Optional calls: none known on this connection')
   const plugin = gateway.plugin
-  if (gateway.isDemo) lines.push(`usual-bot plugin ${UsualPlugin.version}`)
-  else if (plugin.phase === 'ready') lines.push(`usual-bot plugin ${versionNumbers(plugin.pluginVersion) ?? 'of an unknown version'}`)
-  else if (plugin.phase === 'notInstalled') lines.push('No usual-bot plugin')
+  if (gateway.isDemo) lines.push(`iolite plugin ${UsualPlugin.version}`)
+  else if (plugin.phase === 'ready') lines.push(`iolite plugin ${versionNumbers(plugin.pluginVersion) ?? 'of an unknown version'}`)
+  else if (plugin.phase === 'notInstalled') lines.push('No iolite plugin')
   return lines
 }
 

@@ -25,7 +25,7 @@ import { useModel } from '@/model/observable'
 import type { Connector, ConnectorList } from '@/model/apps/ConnectorList'
 import { ProfileFailure, ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 import { categoryName } from '@/features/apps/appLists'
-import { accountCount, ConnectButton, connectorStatus, lapsedAccounts } from '@/features/apps/ConnectorConnect'
+import { accountCount, accountWords, ConnectButton, connectorStatus, hasAccount, lapsedAccounts } from '@/features/apps/ConnectorConnect'
 import { ConnectorDetail } from '@/features/apps/ConnectorDetail'
 import { ServiceIcon } from '@/features/apps/ServiceIcon'
 
@@ -50,14 +50,14 @@ export function ConnectorsSection({ list: shared, agentName }: { list: Connector
   }
   const all = list.connectors
   const detail = all.find((connector) => connector.slug === opened)
-  const comesFirst = (connector: Connector) => connector.isConnected || (connector.statusReason !== undefined && connector.accountIds.length > 0) || list.connecting.has(connector.slug)
+  const comesFirst = (connector: Connector) => hasAccount(connector) || list.attemptsOf(connector.slug).length > 0
   const ordered = [...all.filter(comesFirst), ...all.filter((connector) => !comesFirst(connector))]
   const categories = [...new Set(all.flatMap((connector) => connector.category ?? []))].sort((a, b) => a.localeCompare(b))
   const connected = all.filter((connector) => connector.isConnected).length
   const found = ordered.filter(
     (connector) =>
       (filter === everything || (filter === connectedOnly ? connector.isConnected : `category:${connector.category}` === filter)) &&
-      matchesSearch(query, connector.name, connector.slug, connector.summary, connector.category)
+      matchesSearch(query, connector.name, connector.slug, connector.summary, connector.category, accountWords(connector))
   )
   const narrowed = query.trim() !== '' || filter !== everything
   const shown = showsAll || narrowed ? found : found.slice(0, Math.max(shownAtFirst, all.filter(comesFirst).length))
@@ -134,8 +134,7 @@ function ConnectorRow({ connector, list, open }: { connector: Connector; list: C
   /** The one account the question is about: another could join it while the question is open. */
   const [asked, setAsked] = useState<string | null>(null)
   const status = connectorStatus(list, connector)
-  const connecting = list.connecting.get(connector.slug)
-  const busy = connecting?.kind === 'starting' || connecting?.kind === 'waiting'
+  const busy = list.attemptsOf(connector.slug).some(({ state }) => state.kind !== 'failed')
   const several = accountCount(connector) > 1
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">
@@ -163,10 +162,8 @@ function ConnectorRow({ connector, list, open }: { connector: Connector; list: C
       </button>
       {list.disconnecting.has(connector.slug) ? (
         <LoaderCircle className="size-4 animate-spin text-secondary-ink" role="status" aria-label={`Disconnecting ${connector.name}`} />
-      ) : !connector.isConnected || busy ? (
-        <ConnectButton connector={connector} list={list} />
-      ) : !several && lapsedAccounts(connector) > 0 ? (
-        <ConnectButton connector={connector} list={list} title="Reconnect" />
+      ) : busy || (!several && (!connector.isConnected || lapsedAccounts(connector) > 0)) ? (
+        <ConnectButton connector={connector} list={list} title={connector.accounts?.length ? 'Reconnect' : 'Connect'} />
       ) : several || !connector.accounts?.length ? (
         <Button type="button" variant="outline" size="xs" onClick={open} aria-label={`Manage ${connector.name}`}>
           Manage

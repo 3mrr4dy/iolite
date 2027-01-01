@@ -2,7 +2,8 @@
  * Port of HermesKit/Stores/Drafts.swift.
  *
  * What you've typed and not sent, and the quotes you're replying to, for each chat and room, and
- * the messages each chat holds to send once it's back (`threadOutbox.ts`). It never goes to the
+ * the messages each chat holds to send once it's back (`threadOutbox.ts`) or holds for you above the
+ * box (`threadQueue.ts`). It never goes to the
  * gateway or our server, so other browsers don't have it: it's this browser's, in localStorage, one
  * entry per gateway, and deleted when the gateway signs out.
  */
@@ -93,11 +94,15 @@ interface Stored {
   outbox?: Record<string, QueuedMessage[]>
 }
 
+/** One held above the box until you say so, rather than waiting to go by itself. */
+const isKeptHeld = (item: Partial<QueuedMessage>) => item.isHeld === true && item.outbox === undefined
+
 /** A message kept to send, as it was saved: anything else in the entry is left out. */
 function keptMessage(value: unknown): value is QueuedMessage {
   if (typeof value !== 'object' || value === null) return false
   const item = value as Partial<QueuedMessage>
-  return typeof item.id === 'string' && typeof item.text === 'string' && (item.outbox === 'waiting' || item.outbox === 'sending' || item.outbox === 'failed' || item.outbox === 'confirming' || item.outbox === 'unconfirmed')
+  if (typeof item.id !== 'string' || typeof item.text !== 'string') return false
+  return isKeptHeld(item) || (item.outbox === 'waiting' || item.outbox === 'sending' || item.outbox === 'failed' || item.outbox === 'confirming' || item.outbox === 'unconfirmed')
 }
 
 /** Typing writes at most twice a second, so a tab closed mid-word loses half a second at most. */
@@ -122,7 +127,7 @@ export class Drafts {
     for (const [id, text] of Object.entries(stored?.texts ?? {})) if (typeof text === 'string') this.entry(id).replace(text, [])
     for (const [id, quotes] of Object.entries(stored?.quotes ?? {})) if (Array.isArray(quotes)) this.entry(id).replace(this.entry(id).text, quotes)
     for (const [id, waiting] of Object.entries(stored?.outbox ?? {})) {
-      const kept = Array.isArray(waiting) ? waiting.filter(keptMessage).map((item) => ({ ...item, isHeld: false })) : []
+      const kept = Array.isArray(waiting) ? waiting.filter(keptMessage).map((item) => ({ ...item, isHeld: isKeptHeld(item) })) : []
       if (kept.length > 0) this.outboxes.set(id, kept)
     }
   }
@@ -227,7 +232,8 @@ export class Drafts {
     const waiting = this.outboxes.get(old)
     if (waiting) {
       this.outboxes.delete(old)
-      this.outboxes.set(next, [...this.outbox(next), ...waiting])
+      const known = new Set(this.outbox(next).map((item) => item.id))
+      this.outboxes.set(next, [...this.outbox(next), ...waiting.filter((item) => !known.has(item.id))])
       this.pendingOutboxes.add(old)
       this.pendingOutboxes.add(next)
       this.saveSoon()

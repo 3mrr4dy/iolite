@@ -6,7 +6,7 @@
  * Retry under it, with Edit and Delete behind ⋯; one still waiting has them in its menu (right-click,
  * or a long press on a phone).
  */
-import { ArrowUp, CircleAlert, CirclePause, Clock, Ellipsis, LoaderCircle, Pencil, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowUp, CircleAlert, CirclePause, Clock, Ellipsis, LoaderCircle, Paperclip, Pencil, RotateCw, Trash2 } from 'lucide-react'
 import { IconButton } from '@/components/IconButton'
 import { DropdownMenuEntries, type MenuEntry } from '@/components/menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -14,7 +14,9 @@ import { ChatContextMenu } from '@/features/sidebar/ChatMenu'
 import { LongWords } from '@/features/thread/LongWords'
 import { PlainText } from '@/features/thread/MessageText'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import type { QueuedMessage } from '@/model/chat/queuedMessage'
+import { refName } from '@/model/chat/attachment'
+import { shownFileName } from '@/model/chat/pastedText'
+import { canEditQueued, queuedFiles, type QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent, type OutboxStatus } from '@/model/chat/threadOutbox'
 import { cn } from '@/lib/utils'
 import '@/components/stateMotion.css'
@@ -48,12 +50,13 @@ export function OutboxBubbles({ thread, messages }: { thread: ChatThread; messag
 function OutboxBubble({ thread, message }: { thread: ChatThread; message: QueuedMessage }) {
   const status = thread.outboxStatus(message)
   const notSent = status?.kind === 'notSent'
+  const files = queuedFiles(message).map((ref) => shownFileName(refName(ref))).join(', ')
   const menu = (): MenuEntry[] => {
     if (!canChangeUnsent(message)) return []
     const entries: MenuEntry[] = []
     if (notSent) entries.push({ kind: 'item', label: 'Retry', icon: RotateCw, onSelect: () => thread.retryUnsent(message) })
     else if (thread.canRetryUnsent(message)) entries.push({ kind: 'item', label: 'Send', icon: ArrowUp, onSelect: () => thread.retryUnsent(message) })
-    entries.push({ kind: 'item', label: 'Edit', icon: Pencil, onSelect: () => thread.editUnsent(message) })
+    if (canEditQueued(message)) entries.push({ kind: 'item', label: 'Edit', icon: Pencil, onSelect: () => thread.editUnsent(message) })
     entries.push({ kind: 'item', label: 'Delete', icon: Trash2, destructive: true, onSelect: () => thread.deleteUnsent(message) })
     return entries
   }
@@ -62,15 +65,23 @@ function OutboxBubble({ thread, message }: { thread: ChatThread; message: Queued
       <ChatContextMenu entries={menu}>
         <div
           role="article"
-          aria-label={`Your message: ${message.text}`}
+          aria-label={`Your message: ${[message.text, files].filter(Boolean).join(', with ')}`}
           aria-description={outboxWords(status)}
           // Not sent yet: paler than what has gone.
           className={cn('message-text rounded-(--radius-bubble-mine) bg-user-bubble px-3.5 py-2 text-user-bubble-ink select-text transition-opacity duration-150 motion-reduce:transition-none', !notSent && 'opacity-60')}
           style={{ overflowWrap: 'anywhere' }}
         >
-          <LongWords>
-            <PlainText text={message.text} />
-          </LongWords>
+          {message.text !== '' && (
+            <LongWords>
+              <PlainText text={message.text} />
+            </LongWords>
+          )}
+          {files !== '' && (
+            <p className="flex items-center gap-1.5 text-[13px]">
+              <Paperclip className="size-3 shrink-0" aria-hidden="true" />
+              <bdi className="min-w-0 wrap-anywhere">{files}</bdi>
+            </p>
+          )}
         </div>
       </ChatContextMenu>
       <StatusLine thread={thread} message={message} status={status} menu={menu} />

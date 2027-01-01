@@ -7,7 +7,7 @@
  * Quotes live in the chat's draft (`DraftEntry.quotes`), as on the Mac, so they wait with its text.
  * Words picked from a message go through the box first, which knows where your cursor is.
  * Files wait here, so they're still in the box when you come back to the chat; the Mac's go when you
- * leave it. A reload loses them, as a browser can't keep files with the draft.
+ * leave it. `startFileKeeper.ts` keeps a copy in this browser, so they're back after a reload.
  */
 import type { Attachment } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -177,6 +177,9 @@ export function composerState(gatewayId: string, contactId: string): ComposerSta
   if (!state) states.set(key, (state = new ComposerState(gatewayId, contactId)))
   return state
 }
+
+/** The chats whose box has files waiting on a gateway. */
+export const boxesWithFiles = (gatewayId: string) => [...states.values()].filter((state) => state.gatewayId === gatewayId && state.attachments.length > 0).map((state) => state.contactId)
 
 /** Re-renders as the chat's message box state changes. */
 export function useComposerState(gatewayId: string, contactId: string): ComposerState {

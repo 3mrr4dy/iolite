@@ -6,6 +6,7 @@ import { field, isObject, rows, str } from '@/gateway/json'
 import { local } from '@/lib/storage'
 import { makeContact, profileOf } from '@/model/contact'
 import { openedFrom, type Opened } from '@/model/chat/botChat'
+import { rowKey, sessionContact, sessionPrefix, startDraftKey } from '@/model/chat/boxKeys'
 import { ThreadState } from '@/model/chat/threadState'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { sessionsChange } from '@/model/gateway/sessionsChanged'
@@ -13,6 +14,8 @@ import { GatewayStore } from '@/model/gateway/store'
 import { Observable } from '@/model/observable'
 import { labelOf, type WorkspaceLabel } from '@shared/sessionLabels'
 import { WorkspaceSync } from './workspaceSync'
+
+export { sessionContact, startDraftKey }
 
 export interface WorkspaceRow {
   id: string
@@ -34,15 +37,12 @@ export interface WorkspaceRow {
 }
 
 const owner = 'default'
-// Keep existing owner URLs and draft keys. Other profiles can have the same stored id.
-const rowKey = (profile: string, storedId: string) => profile === owner ? storedId : '@' + encodeURIComponent(profile) + ':' + storedId
-const prefix = 'session:'
-export const sessionContact = (id: string) => prefix + id
+const prefix = sessionPrefix
+/** The session an earlier try made has messages by now, so it can't be a new one's. */
+export class StartUsed extends Error {}
 const interactiveSources = new Set(['web', 'webui', 'webapp', 'tui', 'cli', 'desktop', 'local', 'gui'])
 const validId = (id: string | undefined): id is string => !!id?.trim() && id !== '.' && id !== '..' && !id.includes('/')
 const prefKey = (gateway: string) => `sessionWorkspace.${gateway}`
-/** The draft for a profile's next session. Never under a session's own ID, so none lists it. */
-export const startDraftKey = (profile: string) => (profile === owner ? 'workspace:new' : 'workspace:new:' + profile)
 const choiceKey = (gateway: string) => 'sessionProfile.' + gateway
 GatewayStore.onWipe((gateway) => {
   local.set(prefKey(gateway), null)
@@ -154,6 +154,10 @@ export class SessionWorkspace extends Observable {
     // Kept only for the words it was picked for, so a reload finds them.
     const picked = gateway.isDemo ? null : local.get(choiceKey(gateway.id))
     if (picked && gateway.drafts.text(startDraftKey(picked)).trim()) this.profileChoice = picked
+    // The Bot whose profile is picked was renamed: the next session is still on it.
+    gateway.events.on('agentMoved', ({ from, to }) => {
+      if (this.profileChoice === from) this.chooseProfile(to)
+    })
     // Local text can be recovered immediately, even if this is an offline hard
     // reload. Only an authenticated listing can make a row attachable.
     for (const key of gateway.drafts.pendingIds()) {
@@ -182,7 +186,7 @@ export class SessionWorkspace extends Observable {
       const title = name || (item.title === 'New session' && draft ? draft.split('\n')[0].slice(0, 80) : item.title)
       return {
         ...item, title: str(label?.title)?.trim() || title, preview: line?.text || item.preview,
-        profileLabel: profiles.get(item.profile), draft: !!draft || this.gateway.drafts.quotes(sessionContact(item.id)).length > 0 || this.gateway.drafts.outbox(sessionContact(item.id)).some((message) => message.outbox !== 'confirming'),
+        profileLabel: profiles.get(item.profile), draft: !!draft || this.gateway.drafts.quotes(sessionContact(item.id)).length > 0 || this.gateway.drafts.outbox(sessionContact(item.id)).some((message) => message.outbox !== 'confirming' && message.outbox !== 'sending'),
         updatedAt: line?.date ?? item.updatedAt, running: thread?.state.isRunning ?? item.running,
         pinned: label?.pinned === true, archived: label?.archived === true
       }
@@ -426,6 +430,8 @@ export class SessionWorkspace extends Observable {
         const params: CanonicalCreateParams = { profile, source: 'tui', hidden: false, follow_profile_config: true }
         if (start) params.request_id = start.key
         opened = openedFrom(await link.request('session.create', { ...params }))
+        // Opened from the list and written in since: a first message doesn't belong there.
+        if (start?.again && (opened.running || opened.history.length > 0)) throw new StartUsed()
         if (!this.profiles.has(profile) || gateway.onlineLink !== link || connection !== gateway.connection) throw new Error('Connection changed. Refresh the session list.')
       }
       const storedId = opened?.storedId || opened?.sessionId || crypto.randomUUID()

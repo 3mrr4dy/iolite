@@ -40,6 +40,8 @@ export function AppsPage({
   const list = useModel(shared)
   const [selected, setSelected] = useState<string | null>(initialApp)
   const [adding, setAdding] = useState(false)
+  /** The app another account is being added of. */
+  const [another, setAnother] = useState<MCPServer | null>(null)
   useEffect(() => {
     if (!online) return
     // The connected accounts' section can be empty, with nothing to hang its own load on.
@@ -71,23 +73,32 @@ export function AppsPage({
       {connectors && <ConnectorsSection list={connectors} agentName={agentName} />}
       {open && (
         <AppDetail
+          key={open.name}
           list={list}
           server={open}
           agentName={agentName}
+          open={setSelected}
+          addAnother={(server) => {
+            setSelected(null)
+            setAnother(server)
+          }}
           close={() => {
             setSelected(null)
             onAppClosed?.()
           }}
         />
       )}
-      {adding && (
+      {(adding || another) && (
         <AppAdd
           list={list}
+          start={another ?? 'catalog'}
           connectorNames={new Map((connectors?.connectors ?? []).map((connector) => [connector.slug, connector.name]))}
           close={(signInNext) => {
             setAdding(false)
+            setAnother(null)
             // A server just added that wants signing in opens once the add sheet has gone.
             if (signInNext) setSelected(signInNext)
+            else if (another) setSelected(another.name)
           }}
         />
       )}

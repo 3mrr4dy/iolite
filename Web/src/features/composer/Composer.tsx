@@ -27,6 +27,8 @@ import { RoomComposer } from '@/features/composer/RoomComposer'
 import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
 import '@/features/composer/ChatModelSection'
+import { chatFiles, startFileKeeper } from '@/features/sessionWorkspace/startFileKeeper'
+import { LostFiles } from '@/features/sessionWorkspace/StartNotes'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
@@ -104,6 +106,12 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const session = contact.id.startsWith('session:')
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
   const running = thread.state.isRunning
+
+  const keeper = startFileKeeper(gateway)
+  useEffect(() => {
+    keeper.follow(chatFiles(contact.id))
+    void keeper.start()
+  }, [keeper, contact.id])
 
   useChatLoading(thread)
   useEditEnds(thread, composer, edited)
@@ -204,6 +212,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
           {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
         </p>
       )}
+      <LostFiles keeper={keeper} profile={chatFiles(contact.id)} />
       <MessageBox
         conversation={contact.id}
         sideQuestions={thread.sideQuestions.length ? (size, focus) => <SideQuestionButton key={contact.id} thread={thread} size={size} focus={focus} /> : undefined}

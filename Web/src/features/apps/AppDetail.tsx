@@ -18,16 +18,26 @@ import {
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useModel } from '@/model/observable'
+import { otherAccounts } from '@/model/apps/mcpAccounts'
 import { isFromPlugin, type MCPServer, type MCPTool, usesSignIn } from '@/model/apps/mcpServer'
 import type { MCPServerList } from '@/model/apps/MCPServerList'
 import { checkToolSwitches, setTool, switchesTools, toolAllowed, toolEffectWords } from '@/model/apps/mcpTools'
 import { cancelSignIn, signIn } from '@/model/apps/mcpSignIn'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
+import { AppAccounts } from '@/features/apps/AppAccounts'
 import { appIcon } from '@/features/apps/AppsPage'
 import { ServiceIcon } from '@/features/apps/ServiceIcon'
 import { openSignInPage } from '@/features/apps/signInPage'
 
-export function AppDetail({ list: shared, server: opened, agentName, close }: { list: MCPServerList; server: MCPServer; agentName: string; close: () => void }) {
+export function AppDetail({ list: shared, server: opened, agentName, close, open, addAnother }: {
+  list: MCPServerList
+  server: MCPServer
+  agentName: string
+  close: () => void
+  /** Shows another account of the same server in its place. */
+  open: (name: string) => void
+  addAnother: (server: MCPServer) => void
+}) {
   const list = useModel(shared)
   // The server as the list has it now, so the switch and status stay current.
   const server = list.server(opened.name) ?? opened
@@ -41,6 +51,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
   }, [shared, opened])
   const plugin = isFromPlugin(server)
   const switches = switchesTools(list, server)
+  const others = otherAccounts(server, list.servers).length
   return (
     <SheetForm
       title={server.name}
@@ -76,6 +87,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
           <SignIn list={list} server={server} />
         </SheetSection>
       )}
+      <AppAccounts list={list} server={server} agentName={agentName} open={open} add={addAnother} />
       <SheetSection
         title="Tools"
         footer={server.envNames.length > 0 && `Keys saved on the gateway: ${server.envNames.join(', ')}`}
@@ -112,7 +124,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         <AlertDialogContent className="bg-floating">
           <AlertDialogHeader>
             <AlertDialogTitle>Remove “{server.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>{agentName} loses its tools. A key or sign-in saved for it stays on the gateway.</AlertDialogDescription>
+            <AlertDialogDescription>{agentName} loses its tools.{others > 0 && ' Its other accounts stay as they are.'} A key or sign-in saved for it stays on the gateway, and adding an app called “{server.name}” again uses it.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

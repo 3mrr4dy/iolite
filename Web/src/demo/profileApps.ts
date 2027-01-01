@@ -41,7 +41,7 @@ function tools(name: string): Row[] {
           ['create_issue', 'Open a new issue', false],
           ['list_commits', 'List recent commits', true]
         ]
-      : name === 'linear'
+      : name.startsWith('linear')
         ? [
             ['list_issues', 'List issues in a team', null],
             ['create_issue', 'Create an issue', null]
@@ -111,9 +111,11 @@ export function demoAppsHTTP(): GatewayHTTP {
   const servers = new Map<string, Row>([
     ['github', server('github', { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_PERSONAL_ACCESS_TOKEN: '***' }, tools: { exclude: ['create_issue'] } })],
     ['linear', server('linear', { url: 'https://mcp.linear.example.com/mcp', auth: 'oauth', enabled: false })],
+    ['linear-client', server('linear-client', { url: 'https://mcp.linear.example.com/mcp', auth: 'oauth', enabled: false })],
     ['browser', server('browser', { command: 'browser-mcp', plugin: 'web-browser' })]
   ])
-  let signedIn = false
+  const signedIn = new Set<string>()
+  let signingIn = ''
   let polls = 0
   const fail = (status: number, detail: string) => new GatewayHTTPFailure(status, detail, { detail })
   const change = (name: string, edit: () => void) => {
@@ -136,6 +138,7 @@ export function demoAppsHTTP(): GatewayHTTP {
             url: typeof body.url === 'string' ? body.url : undefined,
             command: typeof body.command === 'string' ? body.command : undefined,
             args: Array.isArray(body.args) ? body.args.map(String) : [],
+            env: Object.fromEntries(Object.keys((body.env as Row | undefined) ?? {}).map((key) => [key, '***'])),
             auth: body.auth === 'none' || typeof body.auth !== 'string' ? undefined : body.auth
           })
         )
@@ -156,11 +159,12 @@ export function demoAppsHTTP(): GatewayHTTP {
       if (method === 'POST' && name && action === 'test') {
         // A short pause so the demo shows the test running.
         await sleep(700)
-        if (servers.get(name)?.auth === 'oauth' && !signedIn) return { ok: false, error: 'OAuth authentication required — no token found.', tools: [] }
+        if (servers.get(name)?.auth === 'oauth' && !signedIn.has(name)) return { ok: false, error: 'OAuth authentication required — no token found.', tools: [] }
         return { ok: true, tools: tools(name) }
       }
       if (method === 'POST' && name && action === 'auth') {
         polls = 0
+        signingIn = name
         return { flow_id: 'demo-flow', status: 'starting', authorization_url: null }
       }
     }
@@ -168,8 +172,8 @@ export function demoAppsHTTP(): GatewayHTTP {
       if (method === 'DELETE') return { ok: true }
       polls += 1
       if (polls <= 2) return { flow_id: 'demo-flow', status: 'authorization_required', authorization_url: null }
-      signedIn = true
-      return { flow_id: 'demo-flow', status: 'approved', tools: tools('linear') }
+      signedIn.add(signingIn)
+      return { flow_id: 'demo-flow', status: 'approved', tools: tools(signingIn) }
     }
     if (first === 'catalog') {
       if (method === 'GET' && !name) return { entries: catalog.map((entry) => ({ ...entry, installed: servers.has(String(entry.name)) })) }
@@ -209,6 +213,17 @@ export function demoAppList(profile: string): MCPServerList {
 /** The Apps page's hosted apps. Their links go nowhere; the demo connects without opening them. */
 export const demoConnectors: Connector[] = [
   { slug: 'github', name: 'GitHub', summary: 'Issues, pull requests and code', isConnected: true, accountIds: ['demo-github'] },
+  {
+    slug: 'google_calendar',
+    name: 'Google Calendar',
+    summary: 'Events and free time',
+    isConnected: true,
+    accountIds: ['demo-calendar-personal', 'demo-calendar-work'],
+    accounts: [
+      { id: 'demo-calendar-personal', label: 'mara@example.com', alias: 'personal', status: 'active', active: true, isNewest: true },
+      { id: 'demo-calendar-work', label: 'mara@studio.example.com', alias: 'work', status: 'expired', active: false, statusReason: 'The sign-in ran out.' }
+    ]
+  },
   { slug: 'google_drive', name: 'Google Drive', summary: 'Docs, sheets and files', isConnected: false, accountIds: [] },
   { slug: 'gmail', name: 'Gmail', summary: 'Read and send email', isConnected: false, accountIds: [] },
   { slug: 'notion', name: 'Notion', summary: 'Pages and databases', isConnected: false, accountIds: [] },

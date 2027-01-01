@@ -9,7 +9,7 @@
  */
 import { uuid } from '@/gateway/json'
 import type { Attachment } from '@/model/chat/attachment'
-import { isVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
+import { isVoiceNote, splitVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
 import { Observable } from '@/model/observable'
 import type { OpenMicrophone } from '@/model/voice/dictation'
 import { Microphone, microphoneProblem } from '@/model/voice/microphone'
@@ -143,7 +143,7 @@ export class VoiceNoteRecorder extends Observable {
       this.changed()
       return
     }
-    const note: Attachment = { id: uuid(), name: voiceNoteFileName(audio.type), data: audio }
+    const note: Attachment = { id: uuid(), name: voiceNoteFileName(audio.type), data: audio, seconds: length }
     this.durations.set(note.id, length)
     this.transcribe(note)
     add?.([note])
@@ -195,14 +195,27 @@ export class VoiceNoteRecorder extends Observable {
     this.changed()
   }
 
+  /** Who writes down the notes that wait in this box, known before any is recorded: one can come back from before a reload. */
+  hearWith(transcriber: GatewayTranscriber, profile: string | null) {
+    this.transcriber = transcriber
+    this.profile = profile
+  }
+
+  /** Asks for the words of notes recorded here before a reload. Only the audio was kept. */
+  adopt(files: readonly Attachment[]) {
+    for (const note of files) if (note.seconds !== undefined && !this.transcripts.has(note.id)) this.transcribe(note)
+  }
+
   /** The message to send with `files`: with its voice note's transcript, once that's back. */
   async message(text: string, files: readonly Attachment[]): Promise<string> {
     const note = files.find((file) => isVoiceNote(file.name))
-    if (!note || !this.jobs.has(note.id)) return text
+    if (!note || (!this.jobs.has(note.id) && note.seconds === undefined)) return text
+    // Back in the box from a message that had them already.
+    if (splitVoiceNote(text).transcript !== null) return text
     this.isSending = true
     this.changed()
     try {
-      if (this.transcripts.get(note.id)?.kind === 'failed') this.transcribe(note)
+      if (!this.jobs.has(note.id) || this.transcripts.get(note.id)?.kind === 'failed') this.transcribe(note)
       const job = this.jobs.get(note.id)
       return job ? voiceNoteMessage(text, await job) : text
     } finally {

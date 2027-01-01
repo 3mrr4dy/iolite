@@ -2,7 +2,7 @@
 /** Connect Phone by QR: what its code holds, and its ways in (src/features/connectPhone). */
 import { createRequire } from 'node:module'
 import jsQR from 'jsqr'
-import { act, type ReactNode } from 'react'
+import { act, type ReactNode, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { makeDemoGateway } from '@/demo'
 import { ConnectPhoneSection } from '@/features/connectPhone/ConnectPhone'
 import { findSettings } from '@/features/settings/settingsIndex'
 import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
+import { dropPairingFragment } from '@/lib/pairingFragment'
 import { phoneWebApp } from '@/lib/phoneOrigin'
 import type { AppModel } from '@/model/AppModel'
 import { AppProvider } from '@/model/react'
@@ -20,6 +21,14 @@ vi.hoisted(() => {
 })
 
 const address = 'https://bot.example.ts.net'
+const code = 'Ab_-'.repeat(10) + 'xyz'
+const other = 'Z'.repeat(43)
+const base = '/api/iolite/pairings'
+/** What the server answers for each of the three calls. */
+let answers: Record<string, () => Response>
+const asked = vi.fn(async (url: string, _init: RequestInit) => answers[url]())
+const callsTo = (url: string) => asked.mock.calls.filter(([to]) => to === url).map(([, init]) => init.body)
+const older = () => (answers[base] = () => new Response('404 Not Found', { status: 404 }))
 const copied = vi.fn(async (_text: string) => undefined)
 let root: Root
 
@@ -31,6 +40,13 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } })
   // The page's own address names a chat, which mustn't reach the code.
   window.history.replaceState(null, '', '/g/g1/c/private-chat?at=5')
+  answers = {
+    [base]: () => Response.json({ code, expires_in: 120, origin: address }),
+    [base + '/status']: () => Response.json({ status: 'pending' }),
+    [base + '/cancel']: () => Response.json({ ok: true })
+  }
+  asked.mockClear()
+  vi.stubGlobal('fetch', asked)
   root = createRoot(document.body.appendChild(document.createElement('div')))
 })
 afterEach(async () => {
@@ -38,6 +54,8 @@ afterEach(async () => {
   document.body.replaceChildren()
   window.history.replaceState(null, '', '/')
   Reflect.deleteProperty(navigator, 'clipboard')
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   copied.mockReset()
@@ -74,24 +92,133 @@ it('prefers the build’s address, takes a tailnet page’s own, and trusts noth
   }
 })
 
-it('draws a code that scans back as the bare address, with nothing of the open chat', async () => {
-  await openFromSettings()
-  const image = await vi.waitFor(() => {
+const drawn = () =>
+  vi.waitFor(() => {
     const found = dialog()!.querySelector('img')
     expect(found).not.toBeNull()
     return found!
   })
+
+it('draws a code the phone reads as the address and its one-time code', async () => {
+  await openFromSettings()
+  expect(scan((await drawn()).src)).toBe(`${address}/#iolite-pair=${code}`)
+  expect(dialog()!.textContent).toMatch(/Expires in (2:00|1:5\d)/)
+  expect(callsTo(base)).toEqual(['{}'])
+})
+
+it('still scans with the longest address a phone may have', async () => {
+  const longest = 'https://' + `${'a'.repeat(63)}.`.repeat(3) + `${'b'.repeat(54)}.ts.net`
+  expect(longest.length).toBeLessThanOrEqual(261)
+  expect(longest.length).toBeGreaterThanOrEqual(260)
+  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', longest)
+  answers[base] = () => Response.json({ code, expires_in: 120, origin: longest })
+  await openFromSettings()
+  expect(scan((await drawn()).src)).toBe(`${longest}/#iolite-pair=${code}`)
+})
+
+it('keeps the code out of words, links, storage, the clipboard, the address and the console', async () => {
+  const said = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name))
+  await openFromSettings()
+  const image = await drawn()
+  expect(document.documentElement.outerHTML).not.toContain(code)
+  expect(document.documentElement.outerHTML).not.toContain('iolite-pair')
+  expect(dialog()!.querySelector('a')).toBeNull()
+  expect(named('button', 'Copy')).toBeUndefined()
+  expect(image.draggable).toBe(false)
+  await act(async () => named('button', 'New Code')!.click())
+  await act(async () => document.querySelector<HTMLElement>('[data-slot=dialog-close]')!.click())
+  expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.location.href, copied.mock.calls, said.flatMap((spy) => spy.mock.calls.map(String))])).not.toContain(code)
+})
+
+it('asks only on opening, once even when React opens it twice, and cancels on closing', async () => {
+  await show(<StrictMode><ConnectPhoneSection /></StrictMode>)
+  expect(asked).not.toHaveBeenCalled()
+  await act(async () => named('button', 'Connect Phone by QR')!.click())
+  await drawn()
+  expect(callsTo(base)).toHaveLength(1)
+  await act(async () => document.querySelector<HTMLElement>('[data-slot=dialog-close]')!.click())
+  expect(callsTo(base + '/cancel')).toEqual([JSON.stringify({ code })])
+  expect(document.querySelector('img')).toBeNull()
+})
+
+it('cancels when the page goes away', async () => {
+  await openFromSettings()
+  await drawn()
+  await act(async () => void window.dispatchEvent(new Event('pagehide')))
+  expect(callsTo(base + '/cancel')).toEqual([JSON.stringify({ code })])
+  expect(asked.mock.lastCall![1].keepalive).toBe(true)
+  expect(dialog()!.textContent).toContain('This code expired')
+})
+
+it('says the phone is connected, and offers another code', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] })
+  await openFromSettings()
+  answers[base + '/status'] = () => Response.json({ status: 'paired' })
+  await act(async () => void (await vi.advanceTimersByTimeAsync(2100)))
+  expect(dialog()!.textContent).toContain('Your phone is connected')
+  answers[base] = () => Response.json({ code: other, expires_in: 120, origin: address })
+  await act(async () => named('button', 'Connect Another')!.click())
+  expect(callsTo(base)).toHaveLength(2)
+})
+
+it('replaces an expired code only when asked', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'Date'] })
+  await openFromSettings()
+  await act(async () => void (await vi.advanceTimersByTimeAsync(121_000)))
+  expect(dialog()!.textContent).toContain('This code expired')
+  expect(dialog()!.querySelector('img')).toBeNull()
+  expect(callsTo(base)).toHaveLength(1)
+  await act(async () => named('button', 'New Code')!.click())
+  expect(callsTo(base)).toHaveLength(2)
+})
+
+it.each([
+  [401, 'Sign in again'],
+  [403, 'Not allowed'],
+  [429, 'Too many codes'],
+  [500, 'Couldn’t make a code']
+])('shows an error for a %i, never the bare address', async (status, title) => {
+  answers[base] = () => new Response(null, { status })
+  await openFromSettings()
+  await vi.waitFor(() => expect(dialog()!.textContent).toContain(title))
+  expect(dialog()!.querySelector('img')).toBeNull()
+  expect(dialog()!.textContent).not.toContain(address)
+  expect(named('button', 'Try Again')).toBeDefined()
+})
+
+it('asks no server in the demo', async () => {
+  await show(<ConnectPhoneSection demo />)
+  await act(async () => named('button', 'Connect Phone by QR')!.click())
+  expect(scan((await drawn()).src)).toContain('https://demo.example.ts.net/#iolite-pair=')
+  expect(dialog()!.textContent).toContain('This is the demo')
+  expect(asked).not.toHaveBeenCalled()
+})
+
+it('drops a code a phone’s Camera opened as a page, and leaves other fragments', () => {
+  window.history.replaceState(null, '', `/?a=1#iolite-pair=${code}`)
+  dropPairingFragment()
+  expect(window.location.pathname + window.location.search + window.location.hash).toBe('/?a=1')
+  window.history.replaceState(null, '', '/#notes')
+  dropPairingFragment()
+  expect(window.location.hash).toBe('#notes')
+})
+
+it('draws an older server’s bare address, with nothing of the open chat', async () => {
+  older()
+  await openFromSettings()
+  const image = await drawn()
   expect(image.src).toMatch(/^data:image\/png/)
   expect(scan(image.src)).toBe(address)
   expect(image.alt).toBe(`QR code that opens ${address}`)
   expect(dialog()!.innerHTML).not.toContain('private-chat')
 })
 
-it('names and describes the dialog, and opens and copies the same address', async () => {
+it('names and describes the dialog, and opens and copies an older server’s address', async () => {
+  older()
   await openFromSettings()
   const text = (attribute: string) => document.getElementById(dialog()!.getAttribute(attribute)!)?.textContent
   expect(text('aria-labelledby')).toBe('Connect your phone')
-  expect(text('aria-describedby')).toContain('phone’s browser')
+  expect(text('aria-describedby')).toContain('on your phone')
   const link = named('a', 'Open') as HTMLAnchorElement
   expect([link.getAttribute('href'), link.target, link.rel]).toEqual([address, '_blank', 'noreferrer'])
   await act(async () => named('button', 'Copy Link')!.click())
@@ -100,17 +227,19 @@ it('names and describes the dialog, and opens and copies the same address', asyn
 })
 
 it('says so when the browser refuses to copy', async () => {
+  older()
   copied.mockRejectedValue(new Error('refused'))
   await openFromSettings()
   await act(async () => named('button', 'Copy Link')!.click())
   expect(dialog()!.querySelector('[role=status]')?.textContent).toContain('Couldn’t copy')
 })
 
-it('explains in Settings what’s missing when there’s no address to trust', async () => {
+it('explains what to do when an older server has no address to trust', async () => {
+  older()
   vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', 'https://bot.example.com')
-  await show(<ConnectPhoneSection />)
-  expect(document.querySelector('button')).toBeNull()
-  expect(document.body.textContent).toContain('.ts.net')
+  await openFromSettings()
+  await vi.waitFor(() => expect(dialog()!.textContent).toContain('.ts.net'))
+  expect(dialog()!.querySelector('img')).toBeNull()
 })
 
 it.each(['scan', 'android', 'ربط الهاتف'])('is found in Settings by “%s”', (query) => {
@@ -136,11 +265,4 @@ it('opens from the sidebar’s gateway menu', async () => {
   await openGatewayMenu()
   await act(async () => named('[role=menuitem]', 'Connect Phone by QR')!.click())
   expect(dialog()?.textContent).toContain('Connect your phone')
-})
-
-it('isn’t in the gateway menu without an address to trust', async () => {
-  vi.stubEnv('VITE_USUALBOT_PHONE_ORIGIN', '')
-  await openGatewayMenu()
-  expect(named('[role=menuitem]', 'Rename Gateway')).toBeDefined()
-  expect(named('[role=menuitem]', 'Connect Phone')).toBeUndefined()
 })

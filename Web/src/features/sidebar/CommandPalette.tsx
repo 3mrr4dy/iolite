@@ -58,7 +58,6 @@ import { useThread } from '@/model/react'
 import { markAllRead, unreadOnly } from '@/model/sidebar/unread'
 import { appearance, type Appearance, setAppearance } from '@/theme/appearance'
 import { foldForSearch, searchWords } from '@/lib/arabicSearch'
-import { phoneWebApp } from '@/lib/phoneOrigin'
 import { textDirection } from '@/lib/bidi'
 
 interface Action {
@@ -131,7 +130,6 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
   const bots = contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
   const keys = (id: ShortcutId) => shortcutLabels(shortcuts[id], apple)[0]
-  const phoneAddress = phoneWebApp()
   const current = appearance()
   const theme = (value: Appearance, title: string, icon: LucideIcon): Action => ({
     id: `theme-${value}`,
@@ -148,18 +146,14 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
     ...(contacts.some(hasUnread) ? [{ id: 'mark-all-read', title: 'Mark All as Read', icon: MailOpen, run: () => markAllRead(gateway) }] : []),
     { id: 'unread-only', title: unreadOnly.on ? 'Show All Chats' : 'Show Unread Only', icon: ListFilter, run: () => unreadOnly.toggle() },
     { id: 'settings', title: 'Settings', icon: Settings, keys: keys('settings'), run: () => navigation.openSettings() },
-    ...(phoneAddress
-      ? [
-          {
-            id: 'connect-phone',
-            title: 'Connect Phone by QR',
-            detail: 'Open iolite on another device',
-            keywords: 'mobile iphone android scan camera code tailscale ربط الهاتف الجوال رمز مسح',
-            icon: QrCode,
-            run: () => shell.showDialog((close) => <ConnectPhoneDialog address={phoneAddress} open onOpenChange={(open) => !open && close()} />)
-          }
-        ]
-      : []),
+    {
+      id: 'connect-phone',
+      title: 'Connect Phone by QR',
+      detail: 'Scan once to sign in there',
+      keywords: 'mobile iphone android pair scan camera code tailscale ربط الهاتف الجوال رمز مسح',
+      icon: QrCode,
+      run: () => shell.showDialog((close) => <ConnectPhoneDialog demo={gateway.isDemo} open onOpenChange={(open) => !open && close()} />)
+    },
     {
       id: 'connections',
       title: 'Apps',

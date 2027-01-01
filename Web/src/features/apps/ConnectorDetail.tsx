@@ -10,7 +10,7 @@ import { ServiceIcon } from '@/features/apps/ServiceIcon'
 import type { Connector, ConnectorList } from '@/model/apps/ConnectorList'
 
 export function ConnectorDetail({ list, connector, agentName, close }: { list: ConnectorList; connector: Connector; agentName: string; close: () => void }) {
-  const status = connectorStatus(list, connector)
+  const status = connectorStatus(list, connector, true)
   return (
     <SheetForm title={connector.name} description={`Accounts and tools of ${connector.name}`} action={{ title: 'Done', perform: close }} wide>
       <div className="flex items-start gap-3">

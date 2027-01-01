@@ -17,6 +17,8 @@ export interface Attachment {
   data: Blob
   /** A marked-up picture's pin notes, in pin order, sent with it as text (`pictureNotesMessage`). */
   notes?: string[]
+  /** How long a voice note recorded here is: its words are asked for again when the page that heard them is gone. */
+  seconds?: number
 }
 
 /** Image types the gateway accepts as images. Others, HEIC included, go as files. */

@@ -62,7 +62,7 @@ export function SetupScanButton({ app, prominent = false }: { app: AppModel; pro
         <QrCode aria-hidden="true" />
         Scan Code
       </Button>
-      {prominent && <p className="text-center text-[13px] text-secondary-ink">On your Mac: Settings › Gateway › Add iPhone</p>}
+      {prominent && <p className="text-center text-[13px] text-secondary-ink">Reads a gateway’s setup code from another device</p>}
       <ScannerDialog
         open={scanning}
         onOpenChange={setScanning}
@@ -151,7 +151,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
       <DialogContent className="bg-floating shadow-float sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{problem?.title ?? 'Scan a Setup Code'}</DialogTitle>
-          <DialogDescription>{problem?.text ?? 'On your Mac, open Settings › Gateway › Add iPhone and point the camera at the code.'}</DialogDescription>
+          <DialogDescription>{problem?.text ?? 'Point the camera at the gateway’s setup code on your other device.'}</DialogDescription>
         </DialogHeader>
         {!problem && (
           <div className="relative overflow-hidden rounded-xl bg-black">

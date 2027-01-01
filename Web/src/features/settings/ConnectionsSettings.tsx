@@ -10,7 +10,7 @@ import { ChevronRight, Network, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
-import { activeAccounts } from '@/features/apps/ConnectorConnect'
+import { accountWords, activeAccounts, connectorStatus, hasAccount } from '@/features/apps/ConnectorConnect'
 import { AppsHub } from '@/features/apps/AppsHub'
 import { ServiceIcon } from '@/features/apps/ServiceIcon'
 import { BotPicker, PartPicker } from '@/features/settings/BotPicker'
@@ -95,13 +95,11 @@ interface Item {
   words: string
 }
 
+/** Without an account it's an offer, whatever its reason says. */
 function accountStatus(list: ConnectorList, connector: Connector): { words: string; isProblem: boolean } {
-  const connecting = list.connecting.get(connector.slug)
-  if (connecting?.kind === 'failed') return { words: connecting.message, isProblem: true }
-  if (connecting) return { words: 'Signing in…', isProblem: false }
-  if (connector.isConnected) return { words: 'Connected', isProblem: false }
-  // Without an account it's an offer, whatever its reason says.
-  return { words: connector.statusReason ?? 'Not connected', isProblem: connector.statusReason !== undefined && connector.accountIds.length > 0 }
+  const { words, isProblem } = connectorStatus(list, connector)
+  const shown = hasAccount(connector) || list.attemptsOf(connector.slug).length > 0
+  return { words: shown && words ? words : (connector.statusReason ?? 'Not connected'), isProblem: shown && isProblem }
 }
 
 function itemsOf({ bot, apps, accounts }: BotConnections): Item[] {
@@ -111,9 +109,9 @@ function itemsOf({ bot, apps, accounts }: BotConnections): Item[] {
       return { key: `${bot.id}/app/${server.name}`, kind: 'app' as const, bot, name: server.name, detail: words ?? 'On', isProblem, words: `mcp ${serverLocation(server)}` }
     }),
     // The rest are the same offers for every Bot; Accounts lists them.
-    ...accounts.connectors.filter((connector) => connector.isConnected || accountStatus(accounts, connector).isProblem || accounts.connecting.has(connector.slug)).map((connector) => {
+    ...accounts.connectors.filter((connector) => hasAccount(connector) || accounts.attemptsOf(connector.slug).length > 0).map((connector) => {
       const { words, isProblem } = accountStatus(accounts, connector)
-      return { key: `${bot.id}/account/${connector.slug}`, kind: 'account' as const, bot, name: connector.name, detail: words, isProblem, words: `${connector.slug} ${connector.summary ?? ''} ${connector.category ?? ''}` }
+      return { key: `${bot.id}/account/${connector.slug}`, kind: 'account' as const, bot, name: connector.name, detail: words, isProblem, words: `${connector.slug} ${connector.summary ?? ''} ${connector.category ?? ''} ${accountWords(connector)}` }
     })
   ]
 }

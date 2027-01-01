@@ -145,6 +145,8 @@ export interface MCPServerDraft {
   arguments: string
   auth: 'none' | 'token' | 'signIn'
   token: string
+  /** Values a program needs, by name. */
+  env?: Record<string, string>
 }
 
 export function emptyServerDraft(): MCPServerDraft {
@@ -153,7 +155,7 @@ export function emptyServerDraft(): MCPServerDraft {
 
 export function draftIsComplete(draft: MCPServerDraft): boolean {
   if (draft.name.trim() === '') return false
-  if (draft.kind === 'program') return draft.command.trim() !== ''
+  if (draft.kind === 'program') return draft.command.trim() !== '' && Object.values(draft.env ?? {}).every((value) => value !== '')
   let url: URL
   try {
     url = new URL(draft.url.trim())
@@ -164,15 +166,21 @@ export function draftIsComplete(draft: MCPServerDraft): boolean {
   return draft.auth !== 'token' || draft.token.trim() !== ''
 }
 
-/** It carries a token, which mustn't cross the network unencrypted without your say-so. */
+/** It carries a token or key, which mustn't cross the network unencrypted without your say-so. */
 export function draftHasSecret(draft: MCPServerDraft): boolean {
-  return draft.kind === 'web' && draft.auth === 'token' && draft.token.trim() !== ''
+  return draftSecrets(draft).length > 0
+}
+
+/** The secrets an add sends, to keep out of any error it shows. */
+export function draftSecrets(draft: MCPServerDraft): string[] {
+  const secrets = draft.kind === 'program' ? Object.values(draft.env ?? {}) : draft.auth === 'token' ? [draft.token.trim()] : []
+  return secrets.filter((secret) => secret !== '')
 }
 
 /** What the gateway's add route takes. The token only ever goes there. */
 export function draftBody(draft: MCPServerDraft, profile: string): Record<string, unknown> {
   const name = draft.name.trim()
-  if (draft.kind === 'program') return { name, command: draft.command.trim(), args: splitArguments(draft.arguments), auth: 'none', profile }
+  if (draft.kind === 'program') return { name, command: draft.command.trim(), args: splitArguments(draft.arguments), env: draft.env && Object.keys(draft.env).length > 0 ? draft.env : undefined, auth: 'none', profile }
   return {
     name,
     url: draft.url.trim(),

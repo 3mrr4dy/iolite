@@ -18,6 +18,8 @@ import { useGateway } from '@/model/react'
 import { voiceServices } from '@/model/voice/services'
 import { noteClock, VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 
+const none: readonly Attachment[] = []
+
 /** Each conversation's recorder, with what was heard in the notes waiting in its box while you're in another. */
 const recorders = new Map<string, Map<string, VoiceNoteRecorder>>()
 GatewayStore.onWipe((gatewayId) => void recorders.delete(gatewayId))
@@ -37,9 +39,10 @@ export function moveVoiceNotes(gatewayId: string, from: string, to: string, file
 
 /**
  * The box's recorder: one per conversation, and a recording stops when the box moves on. Notes are
- * heard by `contactId`'s Bot's speech-to-text, as its dictation is.
+ * heard by `contactId`'s Bot's speech-to-text, as its dictation is. `waiting` is what's in the box: a
+ * note from before a reload is heard again once the gateway is there.
  */
-export function useVoiceNoteRecorder(conversation: string, gatewayId: string, contactId: string | null): { recorder: VoiceNoteRecorder; start: (add: (files: Attachment[]) => void) => void } {
+export function useVoiceNoteRecorder(conversation: string, gatewayId: string, contactId: string | null, waiting: readonly Attachment[] = none): { recorder: VoiceNoteRecorder; start: (add: (files: Attachment[]) => void) => void } {
   const recorder = useModel(recorderFor(gatewayId, conversation))
   const gateway = useGateway(gatewayId)
   useEffect(
@@ -54,10 +57,18 @@ export function useVoiceNoteRecorder(conversation: string, gatewayId: string, co
   useEffect(() => {
     if (recorder.announcement) announce(recorder.announcement)
   }, [recorder.announcement])
-  const start = (add: (files: Attachment[]) => void) => {
-    const contact = gateway && contactId ? gateway.contact(contactId) : null
-    recorder.start(gateway ? voiceServices(gateway).transcriber : null, contact && contact.kind !== 'room' ? profileOf(contact) : null, add)
-  }
+  const contact = gateway && contactId ? gateway.contact(contactId) : null
+  const transcriber = gateway ? voiceServices(gateway).transcriber : null
+  const profile = contact && contact.kind !== 'room' ? profileOf(contact) : null
+  // Without the chat's contact, its words would come from another profile's speech-to-text.
+  const known = transcriber !== null && (contactId === null || contact !== null)
+  const online = !!gateway && (gateway.isDemo || gateway.onlineLink !== null)
+  useEffect(() => {
+    if (!known) return
+    recorder.hearWith(transcriber, profile)
+    if (online) recorder.adopt(waiting)
+  }, [recorder, known, transcriber, profile, online, waiting])
+  const start = (add: (files: Attachment[]) => void) => recorder.start(transcriber, profile, add)
   return { recorder, start }
 }
 

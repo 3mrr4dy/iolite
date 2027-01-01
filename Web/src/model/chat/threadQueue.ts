@@ -10,6 +10,7 @@ import { field, rows, str, uuid } from '@/gateway/json'
 import type { Attachment, AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind } from '@/model/chat/gatewayTurn'
+import { isTemporary } from '@/model/chat/threadOutbox'
 import {
   canEditQueued,
   isSendingQueued,
@@ -62,14 +63,22 @@ export class ThreadQueue {
   sendNow(this: ChatThread, item: QueuedMessage) {
     if (!this.canSendNow(item) || !this.queue.some((queued) => queued.id === item.id)) return
     void (async () => {
-      if (!(await this.takeBack(item))) return
-      if (queuedFiles(item).length === 0 || this.isDemo) return this.send(this.isDemo ? queuedShown(item) : item.text)
-      const sessionId = this.sessionId
-      const link = this.context.link()
-      if (sessionId === null || !link) return
-      this.state.sendLocally(queuedShown(item))
-      this.update()
-      await this.submit(item.text, sessionId, link, queuedSubmitParams(item))
+      if (!(await this.takeBack(item, false, true))) return
+      if (this.isDemo) return this.send(queuedShown(item))
+      const { isRunning } = this.state
+      const filed = queuedFiles(item).length > 0
+      // One held here may have gone out unheard: it keeps its ID, and goes the way that reads what
+      // the gateway says of it. A cancelled one's ID is spent.
+      const next: QueuedMessage = { ...item, isHeld: false, admissionId: undefined, id: item.isHeld ? item.id : uuid() }
+      // Also when the connection went meanwhile, or a reply began that can't take files.
+      if ((item.isHeld && !isRunning) || !this.canSend || !this.context.link() || (filed && isRunning)) {
+        this.queue = [...this.queue, { ...next, outbox: 'waiting' }]
+        this.outboxPaused = false
+        this.update()
+        return this.flushOutbox()
+      }
+      if (filed) this.sendFiled(next)
+      else this.send(item.text)
     })()
   }
 
@@ -77,7 +86,7 @@ export class ThreadQueue {
   editQueued(this: ChatThread, item: QueuedMessage) {
     if (!this.queue.some((queued) => queued.id === item.id) || !canEditQueued(item)) return
     void (async () => {
-      if (!(await this.takeBack(item))) return
+      if (!(await this.takeBack(item, false, true))) return
       if (item.text !== '') this.prefill = item.text
       this.returnedAttachments = [...this.returnedAttachments, ...(item.originals ?? [])]
       this.update()
@@ -158,8 +167,10 @@ export class ThreadQueue {
    * Takes a message out of the queue: off the gateway with `prompt.cancel`, or out of this browser
    * when it's held. `false` when it's still there or had already started. The gateway stops a
    * started one in the same call, so the message then shows as sent, with a notice unless `quiet`.
+   * `keeps`: you still want it, so if the answer is lost and the gateway's next list hasn't it, it's
+   * held here (`adoptQueue`).
    */
-  async takeBack(this: ChatThread, item: QueuedMessage, quiet = false): Promise<boolean> {
+  async takeBack(this: ChatThread, item: QueuedMessage, quiet = false, keeps = false): Promise<boolean> {
     const index = this.queue.findIndex((queued) => queued.id === item.id)
     if (index < 0) return false
     const current = this.queue[index]
@@ -183,6 +194,7 @@ export class ThreadQueue {
       this.update()
     } catch (error) {
       this.takenBack.delete(item.id)
+      if (keeps && isTemporary(error)) this.unsureCancels.add(item.id)
       const queue = [...this.queue]
       queue.splice(Math.min(index, queue.length), 0, current)
       this.queue = queue
@@ -197,7 +209,7 @@ export class ThreadQueue {
       if (item.isHeld || isSendingQueued(item)) continue
       if (this.isDemo) {
         this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, isHeld: true } : queued))
-      } else if ((await this.takeBack(item, true)) && !item.isFromWidget) {
+      } else if ((await this.takeBack(item, true, !item.isFromWidget)) && !item.isFromWidget) {
         // A new ID: the gateway knows the old one as cancelled. A widget's prompt isn't kept: sent
         // after you resume, it would answer a click from long before.
         this.queue = [...this.queue, queuedMessage(uuid(), item.text, { isHeld: true, files: item.files, originals: item.originals })]
@@ -239,8 +251,12 @@ export class ThreadQueue {
     // Held ones first: they're older. One not listed any more has gone out or been taken back,
     // unless the gateway hasn't answered for it yet.
     const listed = new Set(waiting.map((item) => item.id))
+    // Taken back after all, by a call whose answer was lost. A new ID, as the old one is spent.
+    const cancelled = this.queue.filter((item) => this.unsureCancels.has(item.id) && !listed.has(item.id) && item.admissionId !== undefined)
+    this.unsureCancels.clear()
     this.queue = [
       ...this.queue.filter((item) => item.isHeld && !listed.has(item.id)),
+      ...cancelled.map((item) => queuedMessage(uuid(), item.text, { isHeld: true, files: item.files, originals: item.originals })),
       ...waiting,
       ...this.queue.filter((item) => isSendingQueued(item) && !listed.has(item.id))
     ]

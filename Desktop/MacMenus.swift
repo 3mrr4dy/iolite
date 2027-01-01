@@ -348,7 +348,7 @@ final class MacMenus: NSObject, NSMenuItemValidation, NSMenuDelegate {
         Task {
             let opened = await run("return !document.dispatchEvent(new Event('iolite-connect-phone', {cancelable: true}))")
             if opened as? Bool != true {
-                notice("Phone link unavailable", "Wait for iolite to open. This Mac build needs the private HTTPS address of your iolite server.")
+                notice("Phone link unavailable", "Wait for iolite to open, then try again.")
             }
         }
     }

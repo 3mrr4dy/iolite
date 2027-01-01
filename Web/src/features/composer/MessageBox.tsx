@@ -96,7 +96,7 @@ export function MessageBox(props: MessageBoxProps) {
   const inset = phone ? 6 : 7
   const cornerRadius = buttonSize / 2 + (phone ? inset : inset + 1)
   const fieldPadding = phone ? 5 : 3
-  const voiceNotes = useVoiceNoteRecorder(props.conversation, props.gatewayId, props.transcriptionContactId)
+  const voiceNotes = useVoiceNoteRecorder(props.conversation, props.gatewayId, props.transcriptionContactId, attaching?.attachments)
   const recordingNote = voiceNotes.recorder.isRecording
   const microphone = useComposerMicrophone(gateway, props.transcriptionContactId)
   // Changing settings or losing the gateway must leave Stop and Cancel accessible.

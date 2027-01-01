@@ -7,7 +7,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConnectPhoneDialog } from '@/features/connectPhone/ConnectPhone'
-import { phoneWebApp } from '@/lib/phoneOrigin'
 import { ConnectView } from '@/features/connect/ConnectView'
 import { SetupScanButton } from '@/features/connect/SetupScan'
 import { PageStartHosts } from '@/features/connect/StartHosts'
@@ -31,17 +30,16 @@ export function App() {
   const [problem, setProblem] = useState<string | null>(null)
   const [needsSignIn, setNeedsSignIn] = useState(false)
   const [showPhone, setShowPhone] = useState(false)
-  const phone = desktop ? phoneWebApp() : null
 
   useEffect(() => {
-    if (!phone) return
+    if (!desktop) return
     const open = (event: Event) => {
       event.preventDefault()
       setShowPhone(true)
     }
     document.addEventListener('iolite-connect-phone', open)
     return () => document.removeEventListener('iolite-connect-phone', open)
-  }, [phone])
+  }, [])
 
   useEffect(() => {
     let made: AppModel | null = null
@@ -135,7 +133,7 @@ export function App() {
           {problem && <Button onClick={() => window.location.reload()}>Try Again</Button>}
         </div>
       )}
-      {phone && showPhone && <ConnectPhoneDialog address={phone} open onOpenChange={setShowPhone} />}
+      {showPhone && <ConnectPhoneDialog demo={app?.isDemo ?? desktopDemo} open onOpenChange={setShowPhone} />}
       <Toaster />
     </TooltipProvider>
   )

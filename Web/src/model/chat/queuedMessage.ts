@@ -40,7 +40,7 @@ export interface QueuedMessage {
   failure?: string
   /** A message sent as a turn: how many with the same words the chat had, this one included. `null` when that can't be told. */
   copies?: number | null
-  /** It went with files, which can't go back in the box. */
+  /** It went with files. */
   hadFiles?: boolean
 }
 
@@ -87,6 +87,19 @@ export function queuedShown(item: QueuedMessage): string {
 export function queuedSubmitParams(item: QueuedMessage): Record<string, unknown> {
   const files = queuedFiles(item)
   return { text: messageWithFiles(item.text, files), attachments: files.filter((ref) => ref.kind === 'image').map(submittedImage) }
+}
+
+/**
+ * What this browser keeps beside the drafts of the messages waiting above the box: those held here,
+ * and those on their way, which wait again next time. Once the gateway has one, it's the gateway's to
+ * keep; a widget's prompt is dropped instead.
+ */
+export function keptQueued(queue: readonly QueuedMessage[]): QueuedMessage[] {
+  return queue.flatMap((item): QueuedMessage[] => {
+    if (isOutbox(item) || item.isFromWidget) return []
+    if (item.isHeld) return [item]
+    return isSendingQueued(item) ? [{ ...item, outbox: 'sending' }] : []
+  })
 }
 
 /** What the offline copy keeps: never the original files. */

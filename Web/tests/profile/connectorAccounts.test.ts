@@ -69,15 +69,15 @@ describe('account controls', () => {
       return { status: 'removed', connector: 'mail', connection_id }
     }
     await list.refresh()
-    expect(await list.renameAccount(list.connectors[0], 'right', '  الفريق  ')).toBe(true)
+    expect(await list.renameAccount(list.connectors[0], 'right', '  team  ')).toBe(true)
     expect(list.noticeFor('mail')).toBe('Account renamed.')
     expect(list.noticeFor('github')).toBeNull()
-    expect(list.connectors[0].accounts?.[1].alias).toBe('الفريق')
+    expect(list.connectors[0].accounts?.[1].alias).toBe('team')
     expect(await list.disconnectAccount(list.connectors[0], 'right')).toBe(true)
     expect(list.connectors[0]).toMatchObject({ accountIds: ['left'], isConnected: true })
     expect(await list.disconnectAccount(list.connectors[0], 'unknown')).toBe(false)
     expect(link.sent.filter(c => /rename|remove/.test(c.method)).map(c => c.params)).toEqual([
-      { profile: 'work', connection_id: 'right', alias: 'الفريق' },
+      { profile: 'work', connection_id: 'right', alias: 'team' },
       { profile: 'work', connection_id: 'right' }
     ])
   })

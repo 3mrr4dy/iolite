@@ -26,7 +26,7 @@ import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/mod
 import type { ConnectionCard } from '@/model/chat/connectionRequest'
 import type { Goal } from '@/model/chat/goal'
 import type { ApprovalPrompt, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
-import { type BackgroundTask, cachedQueued, type QueuedMessage, type SideQuestion } from '@/model/chat/queuedMessage'
+import { type BackgroundTask, cachedQueued, keptQueued, type QueuedMessage, type SideQuestion } from '@/model/chat/queuedMessage'
 import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { SlashCommand } from '@/model/chat/slashCommand'
@@ -235,6 +235,7 @@ export class ChatThread extends Observable {
   /** @internal That turn's message, shown from the gateway's queue before its stored row could be read. */ elsewherePrompt: { itemId: number; text: string } | null = null
   /** @internal Submission IDs of messages sent as turns, not queued. */ sentDirectly = new Set<string>()
   /** @internal Queued messages taken back, or on their way back: the gateway's lists may still have them. */ takenBack = new Set<string>()
+  /** @internal Queued messages asked back to keep, with the gateway's answer lost: gone from its list, they're held here. */ unsureCancels = new Set<string>()
   /** @internal The running turn is a widget's prompt: its reply doesn't alert. */ widgetTurnRunning = false
   /** @internal Turns Hermes has queued to carry the goal on, by admission ID. */ goalContinuations: string[] = []
   /** @internal */ isCheckingGoal = false
@@ -438,7 +439,7 @@ export class ChatThread extends Observable {
   /** After any change: works out what the sidebar shows again, tells it when that changed, and tells the views. */
   update() {
     // What waits to send is kept with the drafts, so a reload doesn't lose it.
-    const outbox = [...this.outbox, ...this.deliveries]
+    const outbox = [...this.outbox, ...this.deliveries, ...keptQueued(this.queue)]
     const waiting = outbox.length === 0 ? '[]' : JSON.stringify(outbox.map(cachedQueued))
     if (waiting !== this.toldOutbox) {
       this.toldOutbox = waiting

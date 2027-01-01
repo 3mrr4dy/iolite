@@ -1503,6 +1503,12 @@ Portal account, connected ones first. **Connect** opens the app's sign-in page a
 Connected once you're done; **Disconnect** removes the account from your Nous Portal, so every Bot
 that uses it loses it. The section shows only when the gateway has a Nous Portal account.
 
+On the web and the Mac, one app can have several accounts. Open it and choose **Add Another
+Account…**, then name the new one in English letters, numbers and hyphens, like `work`. Each account
+has its own **Sign In Again**, **Rename** and **Disconnect**, and the others stay as they are. Tell
+the Bot which account to use by name. An MCP server's sheet has **Add Another Account…** too, which
+adds it as an app of its own.
+
 A change reaches the Bot's next session. To use it in the chat that's open now, choose Apply to the
 Open Chat. Hermes reloads the Bot's apps, and its next reply costs more, because the whole
 conversation is sent again.

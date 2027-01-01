@@ -138,11 +138,8 @@ describe('a chat on the canonical gateway', () => {
     const { thread, gateway } = await open({ running: true })
     thread.send('Also cats')
     await gateway.answer(1, 'session.steer', { status: 'rejected', text: 'Also cats', execution_generation: 3 })
-    await until(() => thread.state.items.some((item) => item.content.kind === 'notice'), 'the notice')
-    expect(thread.state.items[thread.state.items.length - 1].content).toEqual({
-      kind: 'notice',
-      text: 'Hermes couldn’t confirm the Bot took in your message. If the reply misses it, send it again.'
-    })
+    await until(() => thread.undelivered.length === 1, 'the message to be unconfirmed')
+    expect(thread.undelivered[0]).toMatchObject({ text: 'Also cats', failure: undefined })
     expect(gateway.sent).toHaveLength(2)
   })
 

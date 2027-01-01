@@ -25,13 +25,17 @@ export function useQRCode(text: string): string | null | 'failed' {
   return image
 }
 
-/** The code on a white card, or `failed`'s words when it couldn't be drawn. `large` is for a phone held at arm's length, with the full quiet zone. */
-export function QRCode({ text, label, failed, large = false }: { text: string; label: string; failed: string; large?: boolean }) {
+/**
+ * The code on a white card, or `failed`'s words when it couldn't be drawn. `large` is for a phone held
+ * at arm's length, with the full quiet zone. `secret` is one that signs somebody in: its picture can't
+ * be dragged or copied from a menu, and a dialog's fading copy leaves it out (`SheetMotion`).
+ */
+export function QRCode({ text, label, failed, large = false, secret = false }: { text: string; label: string; failed: string; large?: boolean; secret?: boolean }) {
   const image = useQRCode(text)
   if (image === 'failed') return <p className="text-center text-[13px] text-secondary-ink">{failed}</p>
   return (
     <div className={cn('grid place-items-center rounded-xl bg-white', large ? 'size-[232px] p-7' : 'size-[188px] p-3.5')}>
-      {image && <img src={image} alt={label} className={cn('[image-rendering:pixelated]', large ? 'size-44' : 'size-40')} />}
+      {image && <img src={image} alt={label} draggable={!secret} data-secret={secret || undefined} onContextMenu={secret ? (event) => event.preventDefault() : undefined} className={cn('[image-rendering:pixelated]', large ? 'size-44' : 'size-40')} />}
     </div>
   )
 }

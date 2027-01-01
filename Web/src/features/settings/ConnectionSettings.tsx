@@ -19,7 +19,7 @@ import { displayAddress } from '@/gateway/errors'
 import { linkStatusText } from '@/gateway/linkStatus'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
-import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
+import { ConnectPhoneButton } from '@/features/connectPhone/ConnectPhone'
 import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
@@ -136,7 +136,6 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
   const device = useModel(center.device)
   const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
-  const [addsPhone, setAddsPhone] = useState(false)
   const summary: GatewaySummary = app.activeGateway ?? gateway.summary
   const link = gateway.link
   // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
@@ -164,12 +163,9 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         />
         {needsUpdate && notifies && <SettingsNote>Update the iolite plugin on this gateway so its notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
-        <SettingsRow label="iolite app for iPhone">
-          <Button type="button" variant="outline" size="sm" onClick={() => setAddsPhone(true)}>
-            Add iPhone…
-          </Button>
+        <SettingsRow label="iolite on your phone">
+          <ConnectPhoneButton demo={gateway.isDemo} />
         </SettingsRow>
-        <AddPhoneDialog open={addsPhone} onOpenChange={setAddsPhone} />
         <SettingsValue label="Status">{connectionStatus(gateway)}</SettingsValue>
         {link && !gateway.isDemo && gateway.linkState.kind === 'offline' && <ErrorCodeLine className="px-3.5 py-2" code={connectionCode(link.lastClose ?? null, link.hasNetwork)} />}
         {gateway.details?.version && <SettingsValue label="Hermes version">{gateway.details.version}</SettingsValue>}

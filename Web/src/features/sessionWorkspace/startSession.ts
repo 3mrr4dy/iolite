@@ -4,13 +4,12 @@
  * goes from there, so a file or a model the gateway refuses never costs a second session or your words.
  */
 import { composerState } from '@/features/composer/composerState'
-import { moveVoiceNotes } from '@/features/composer/VoiceNoteParts'
 import type { Attachment } from '@/model/chat/attachment'
 import { newSessionDraft, sendFirstMessage } from '@/model/chat/newSession'
 import { applyStartChoice, startSettings } from '@/model/chat/startSettings'
 import { sessionContact, startDraftKey, workspaceOf } from '@/model/chat/workspace'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { startFileKeeper } from './startFileKeeper'
+import { chatFiles, startFileKeeper } from './startFileKeeper'
 
 /** The files waiting on the start page, beside `profile`'s draft. */
 export const startFiles = (gateway: GatewayModel, profile = workspaceOf(gateway).newProfile) => composerState(gateway.id, startDraftKey(profile))
@@ -37,7 +36,6 @@ export interface StartMessage {
 
 /** `confirm` asks before a model that costs more. */
 export async function startSession(gateway: GatewayModel, { profile, message, words, files }: StartMessage, confirm: (message: string) => Promise<boolean>) {
-  const waiting = startFiles(gateway, profile)
   const settings = startSettings(gateway, profile)
   const plain = files.length === 0 && !settings.isPicked
   const sent = await sendFirstMessage(gateway, plain ? { profile, words, message } : {
@@ -46,8 +44,8 @@ export async function startSession(gateway: GatewayModel, { profile, message, wo
     message,
     hasFiles: files.length > 0,
     deliver: (id, whole, own) => {
-      waiting.sent(files)
-      moveVoiceNotes(gateway.id, startDraftKey(profile), sessionContact(id), files)
+      // Kept from now on, as on the start page: the session may never have been on screen.
+      startFileKeeper(gateway).carry(profile, chatFiles(sessionContact(id)), files)
       void sendFromSession(gateway, id, { message: whole, words: own, files }, settings, confirm)
     }
   })
@@ -69,7 +67,6 @@ async function sendFromSession(gateway: GatewayModel, id: string, first: { messa
   const draft = gateway.drafts.entry(contact)
   const choice = settings.take()
   draft.setText(first.words)
-  box.addAttachments(first.files)
   const untouched = () => draft.text === first.words && box.attachments.length === first.files.length && first.files.every((file) => box.attachments.includes(file))
   const problem = await applyStartChoice(settings, choice, thread, confirm)
   if (problem) return thread.notice(`${problem} Your message wasn’t sent. It’s in the message box.`)

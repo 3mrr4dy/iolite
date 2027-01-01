@@ -40,7 +40,7 @@ export function GeneralSettings() {
         <ViewChoice />
       </SettingsSection>
       {desktop && <QuickMessageSection />}
-      <ConnectPhoneSection />
+      <ConnectPhoneSection demo={gateway?.isDemo} />
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
       <SessionsSection isPhone={isPhone} />

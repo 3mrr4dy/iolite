@@ -7,6 +7,8 @@ import { newSessionDraft, sendFirstMessage } from '@/model/chat/newSession'
 import { sessionContact, workspaceOf } from '@/model/chat/workspace'
 import { makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
+import { GatewayStore } from '@/model/gateway/store'
+import { offlineCache } from '@/model/offline/OfflineCache'
 import { FakeLink, fakeHTTP, fakeSharedStore } from '../model/fakes'
 
 const models: GatewayModel[] = []
@@ -15,10 +17,10 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function setup() {
+function setup(id = 'g') {
   const link = new FakeLink()
   const model = new GatewayModel({
-    summary: { id: 'g', name: 'Work', address: 'https://hermes.example.com', signedIn: true },
+    summary: { id, name: 'Work', address: 'https://hermes.example.com', signedIn: true },
     makeLink: () => link, http: fakeHTTP({}), sharedStore: fakeSharedStore()
   })
   models.push(model)
@@ -114,4 +116,63 @@ it('leaves the words in the session’s own box when it can’t take them yet', 
   expect(await sendFirstMessage(model)).toEqual({ id: 'fresh' })
   thread.mockRestore()
   expect([model.drafts.text(sessionContact('fresh')), newSessionDraft(model).text]).toEqual(['Wait', ''])
+})
+
+/** The page goes while the gateway is making the session: its answer never comes. */
+async function closedWhileStarting(text = 'Plan the trip', id = 'g') {
+  const before = setup(id)
+  before.link.answers['session.create'] = () => new Promise(() => undefined)
+  newSessionDraft(before.model).setText(text)
+  before.model.drafts.save()
+  void sendFirstMessage(before.model)
+  await vi.waitFor(() => expect(before.params('session.create')).toHaveLength(1))
+  return { ...setup(id), key: before.params('session.create')[0].request_id }
+}
+
+it('finds the session again when the page was reloaded while it was being made, and sends nothing by itself', async () => {
+  const { link, model, space, params, key } = await closedWhileStarting()
+  expect(newSessionDraft(model).text).toBe('Plan the trip')
+  expect(link.sent.filter((call) => call.method === 'session.create' || call.method === 'prompt.submit')).toEqual([])
+  // The list has the empty session by then.
+  link.answers['session.list'] = () => ({ sessions: [{ id: 'fresh', source: 'tui' }] })
+  await space.refresh()
+  expect(await sendFirstMessage(model)).toEqual({ id: 'fresh' })
+  expect(params('session.create')).toEqual([expect.objectContaining({ request_id: key })])
+  expect([newSessionDraft(model).text, space.rows.length]).toEqual(['', 1])
+  // The next one is its own, after another reload too.
+  const next = setup()
+  newSessionDraft(next.model).setText('Another')
+  await sendFirstMessage(next.model)
+  expect(next.params('session.create')[0].request_id).not.toBe(key)
+})
+
+it('doesn’t put a first message in a session you have written in since', async () => {
+  const { link, model, params, key } = await closedWhileStarting()
+  link.answers['session.create'] = ({ request_id }) => (request_id === key
+    ? { session_id: 'live', stored_session_id: 'fresh', messages: [{ role: 'user', text: 'From the list' }] }
+    : { session_id: 'live-2', stored_session_id: 'second' })
+  expect(await sendFirstMessage(model)).toEqual({ id: 'second' })
+  await vi.waitFor(() => expect(params('prompt.submit')).toEqual([expect.objectContaining({ session_id: 'live-2', text: 'Plan the trip' })]))
+})
+
+it('isn’t stuck on a start the gateway turns down after a reload', async () => {
+  const { link, model, params, key } = await closedWhileStarting()
+  link.answers['session.create'] = () => { throw new GatewayRPCError(4000, 'Conflict', 'request_conflict') }
+  expect(await sendFirstMessage(model)).toHaveProperty('problem')
+  link.answers['session.create'] = () => ({ session_id: 'live', stored_session_id: 'fresh' })
+  expect(await sendFirstMessage(model)).toEqual({ id: 'fresh' })
+  expect(params('session.create').map((call) => call.request_id === key)).toEqual([true, false])
+})
+
+it('keeps a start per gateway, without its words, and forgets it at sign-out', async () => {
+  await closedWhileStarting('A private plan')
+  const kept = () => Object.keys(localStorage).filter((name) => name.includes('sessionStarts'))
+  expect(kept()).toEqual(['usualbot.sessionStarts.g'])
+  expect(localStorage.getItem(kept()[0])).not.toContain('private')
+  const other = setup('other')
+  newSessionDraft(other.model).setText('Elsewhere')
+  other.link.answers['session.create'] = () => { throw new Error('request timed out') }
+  await sendFirstMessage(other.model)
+  await GatewayStore.wipe('g', offlineCache)
+  expect(kept()).toEqual(['usualbot.sessionStarts.other'])
 })

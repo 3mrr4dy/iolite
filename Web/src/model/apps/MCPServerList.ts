@@ -5,8 +5,9 @@
  * (mcpSignIn.ts) and removed there. Every call names the profile. What you type for a server (a
  * token, an API key) goes to the gateway in the request and isn't kept here.
  */
+import { serverNameProblem } from '@/model/apps/mcpAccounts'
 import { describeError } from '@/gateway/errors'
-import { type MCPCatalogEntry, type MCPServer, type MCPServerDraft, type MCPTool, draftBody, draftHasSecret, draftIsComplete, isFromPlugin, parseCatalogEntry, parseServer, parseTools, scrubSecrets } from '@/model/apps/mcpServer'
+import { type MCPCatalogEntry, type MCPServer, type MCPServerDraft, type MCPTool, draftBody, draftHasSecret, draftSecrets, draftIsComplete, isFromPlugin, parseCatalogEntry, parseServer, parseTools, scrubSecrets } from '@/model/apps/mcpServer'
 import { isReachableByName, type MCPToolFilter } from '@/model/apps/mcpTools'
 import { isStatus } from '@/model/profile/http'
 import { Observable } from '@/model/observable'
@@ -137,6 +138,12 @@ export class MCPServerList extends Observable {
     const http = this.options.http()
     if (!draftIsComplete(draft) || (!allowingUnencrypted && draftHasSecret(draft) && this.isUnencrypted) || !http) return false
     this.clearMessages()
+    const clash = serverNameProblem(draft.name, this.servers)
+    if (clash) {
+      this.problem = clash
+      this.changed()
+      return false
+    }
     const body = draftBody(draft, this.profile)
     try {
       await http(this.path('/api/mcp/servers'), { method: 'POST', body })
@@ -144,7 +151,7 @@ export class MCPServerList extends Observable {
       await this.refresh()
       return true
     } catch (error) {
-      this.problem = `Couldn’t add “${String(body.name)}”: ${scrubSecrets(describeError(error), [draft.token])}`
+      this.problem = `Couldn’t add “${String(body.name)}”: ${scrubSecrets(describeError(error), [draft.token, ...draftSecrets(draft)])}`
       this.changed()
       return false
     }

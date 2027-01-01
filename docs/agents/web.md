@@ -1,6 +1,6 @@
-# Usual Bot: the web client
+# iolite: the web client
 
-`Web/` is Usual Bot in a browser: the same product and features as the Mac and iPhone apps, for
+`Web/` is iolite in a browser: the same product and features as the Mac and iPhone apps, for
 people on other devices, self-hosted by whoever runs it. Conventions for working in it are in
 [Web/AGENTS.md](../../Web/AGENTS.md).
 
@@ -113,10 +113,37 @@ way:
   request still waiting, saying why when it can't. Buttons are capped by `Notification.maxActions`
   (two on Chromium; Safari and Firefox show none), so a question with more choices opens the chat.
   No typed replies, and no answers for rooms or another gateway's requests.
-- **Sharing into Usual Bot** is the installed app's Web Share Target, mainly Chromium on Android:
+- **Sharing into iolite** is the installed app's Web Share Target, mainly Chromium on Android:
   `POST /share` reaches the service worker, which keeps it for the page's Send to sheet, and nothing
   is sent until you send it. Without the service worker, our server answers `/share` with
   `/?share=1`, which says nothing came through.
+- **Files in a message box** are kept in IndexedDB for a week (`startFileKeeper.ts`), so a reload or a
+  restarted Mac page doesn't lose them. A voice note's audio is kept but not its words, which the Bot's
+  speech-to-text is asked for again. They move with a renamed Bot, as its drafts do (`boxKeys.ts`), and
+  go when the Bot does.
+- **Starting a session** keeps its `request_id` in localStorage per gateway and profile until Hermes
+  answers (`newSession.ts`), so a page closed meanwhile gets the same session at the next Send. Nothing
+  is sent by itself, and a session that has messages by then is left alone.
+- **An edit or undo with no answer** is never asked for again: the gateway's copy decides
+  (`threadEdit.ts`). `session.undo` names the row the page shows, so a second one can't take the
+  message before it. `session.steer` has no submission ID, so a lost one is found by its words or stays
+  as "not confirmed".
+- **A gateway signed in as somebody else** in another browser is wiped here before it opens
+  (`AppModel.forgetOtherAccounts`), when the gateway says who you are.
+- **A message with files names its images** in `prompt.submit`'s `attachments` rather than relying on
+  the staged ones: a lost answer left them staged, and the next message took them. If the connection
+  goes once they're up, the message waits in the outbox with them. If the answer is lost, it's kept
+  with its files' places on the gateway, and after a reload **Send Again** uses the same submission ID.
+- **Messages held above the box** are kept beside the drafts, for Sessions too, which the offline copy
+  leaves out. One still on its way when the page closes is sent again under its ID next time.
+- **A `prompt.cancel` with no answer** (Edit, Send Now, Stop) may have worked. If the next attach
+  doesn't list the message and the history hasn't it, it's held here under a new ID.
+- **Connect Phone by QR** (`features/connectPhone`, `model/pairing`) asks the page's own origin, never
+  the gateway proxy: `POST /api/iolite/pairings`, `/status` and `/cancel`, which the deployment's login
+  guard answers. The code is a sign-in, so it's only in `PhonePairing`, a request body and the drawn
+  picture: never in an `alt`, a link, the clipboard, storage, a log or an error. Opening the dialog is
+  the only thing that asks for one, and closing it takes it back. 404, 405 or 501 means an older server
+  and shows the bare address; any other refusal shows an error and no code.
 - **Scanning a setup code** needs `BarcodeDetector` and a secure page; elsewhere it reads the code
   from a picture.
 - **Report a Problem** keeps its trace in memory only (400 lines), so a reload loses it. Save

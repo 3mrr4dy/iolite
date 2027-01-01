@@ -3,22 +3,74 @@
  * sending the first message makes the session on the gateway, so looking, typing or leaving makes none.
  */
 import { GatewayRPCError } from '@/gateway/channel'
-import { uuid } from '@/gateway/json'
+import { isObject, uuid } from '@/gateway/json'
+import { local } from '@/lib/storage'
 import { leftOutNotice } from '@/model/chat/slashCommand'
-import { sessionContact, startDraftKey, workspaceOf } from '@/model/chat/workspace'
+import { isTemporary } from '@/model/chat/threadOutbox'
+import { sessionContact, startDraftKey, StartUsed, workspaceOf } from '@/model/chat/workspace'
 import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { GatewayStore } from '@/model/gateway/store'
 
 /** What's written for `profile`'s next session. */
 export function newSessionDraft(gateway: GatewayModel, profile = workspaceOf(gateway).newProfile): DraftEntry {
   return gateway.drafts.entry(startDraftKey(profile))
 }
 
+const startsKey = (gateway: string) => 'sessionStarts.' + gateway
+GatewayStore.onWipe((gateway) => local.set(startsKey(gateway), null))
+
 /**
- * Each profile's start that hasn't succeeded yet. A session can be made and its answer lost: trying
- * again with the same key gets that one, not another.
+ * Each profile's start that hasn't succeeded yet. A session can be made and its answer lost, or the
+ * page closed before it came: trying again with the same key gets that one, not another. Kept in this
+ * browser before the gateway is asked, with nothing of the message.
  */
-const starts = new WeakMap<GatewayModel, Map<string, string>>()
+class Starts {
+  private readonly keys = new Map<string, string>()
+  /** From before a reload. */
+  private readonly restored = new Set<string>()
+
+  /** `gatewayId` `null` keeps them only while the page is open, as the demo does. */
+  constructor(private readonly gatewayId: string | null) {
+    const saved = gatewayId === null ? null : local.getJSON<unknown>(startsKey(gatewayId), null)
+    if (!isObject(saved)) return
+    for (const [profile, key] of Object.entries(saved)) {
+      if (typeof key !== 'string') continue
+      this.keys.set(profile, key)
+      this.restored.add(profile)
+    }
+  }
+
+  /** The key for `profile`'s next try, and whether an earlier one went with it. */
+  next(profile: string): { key: string; again: boolean } {
+    const earlier = this.keys.get(profile)
+    if (earlier !== undefined) return { key: earlier, again: true }
+    const key = 'usual-bot-start-' + uuid().toLowerCase()
+    this.keys.set(profile, key)
+    this.save()
+    return { key, again: false }
+  }
+
+  done(profile: string) {
+    this.restored.delete(profile)
+    if (this.keys.delete(profile)) this.save()
+  }
+
+  /**
+   * Asking with this key again can't work: the session it made is gone, or the gateway turns the key
+   * down after a reload too, which has to be a way out.
+   */
+  isSpent(profile: string, failure: unknown): boolean {
+    if (!(failure instanceof GatewayRPCError)) return false
+    return failure.reason === 'not_found' || (this.restored.has(profile) && !isTemporary(failure))
+  }
+
+  private save() {
+    if (this.gatewayId !== null) local.setJSON(startsKey(this.gatewayId), this.keys.size ? Object.fromEntries(this.keys) : undefined)
+  }
+}
+
+const starts = new WeakMap<GatewayModel, Starts>()
 
 /** From the press until the draft is dealt with: `creating` ends a step before that. */
 const sending = new WeakSet<GatewayModel>()
@@ -61,18 +113,18 @@ async function sendDraft(gateway: GatewayModel, { profile = workspaceOf(gateway)
   const notice = leftOutNotice(first.trim())
   if (notice) return { problem: workspace.refuseStart(notice) }
 
-  const keys = starts.get(gateway) ?? new Map<string, string>()
-  starts.set(gateway, keys)
-  const earlier = keys.get(profile)
-  const key = earlier ?? 'usual-bot-start-' + uuid().toLowerCase()
-  keys.set(profile, key)
-  const id = await workspace.create(profile, { key, again: earlier !== undefined })
+  const kept = starts.get(gateway) ?? new Starts(gateway.isDemo ? null : gateway.id)
+  starts.set(gateway, kept)
+  let id = await workspace.create(profile, kept.next(profile))
+  if (id === null && workspace.createFailure instanceof StartUsed) {
+    kept.done(profile)
+    id = await workspace.create(profile, kept.next(profile))
+  }
   if (id === null) {
-    // The session that key made is gone, so asking for it again would never work.
-    if (workspace.createFailure instanceof GatewayRPCError && workspace.createFailure.reason === 'not_found') keys.delete(profile)
+    if (kept.isSpent(profile, workspace.createFailure)) kept.done(profile)
     return { problem: workspace.createError ?? 'Couldn’t start the session. Try again.' }
   }
-  keys.delete(profile)
+  kept.done(profile)
   const contact = sessionContact(id)
   const thread = gateway.thread(contact)
   if (deliver) deliver(id, first, words)

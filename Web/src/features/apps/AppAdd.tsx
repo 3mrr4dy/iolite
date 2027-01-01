@@ -16,14 +16,17 @@ import {
   emptyServerDraft,
   entryUsesSignIn,
   type MCPCatalogEntry,
+  type MCPServer,
   type MCPServerDraft
 } from '@/model/apps/mcpServer'
+import { addressHoldsKey, anotherAccountDraft, serverNameProblem } from '@/model/apps/mcpAccounts'
 import type { MCPServerList } from '@/model/apps/MCPServerList'
 import { ServiceIcon } from '@/features/apps/ServiceIcon'
 import { UnencryptedConsent } from '@/features/profile/ProfileParts'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 
 type Source = 'catalog' | 'custom'
+const isServer = (start: Source | MCPCatalogEntry | MCPServer): start is MCPServer => typeof start !== 'string' && 'envNames' in start
 
 /**
  * `close` gets a new app's name when it wants signing in next. `connectorNames` are connected
@@ -37,30 +40,33 @@ export function AppAdd({
 }: {
   list: MCPServerList
   connectorNames: ReadonlyMap<string, string>
-  /** Where it opens: the catalog, one app in it, or describing your own. */
-  start?: Source | MCPCatalogEntry
+  /** Where it opens: the catalog, one app in it, describing your own, or another account of a server you have. */
+  start?: Source | MCPCatalogEntry | MCPServer
   close: (signInNext?: string) => void
 }) {
   const list = useModel(shared)
-  const [picked, setSource] = useState<Source>(start === 'custom' ? 'custom' : 'catalog')
+  const another = isServer(start) ? start : null
+  const [picked, setSource] = useState<Source>(start === 'custom' || another ? 'custom' : 'catalog')
   // Custom once Hermes says it has no catalog.
   const source: Source = list.catalogRemoved ? 'custom' : picked
   const [search, setSearch] = useState('')
-  const [entry, setEntry] = useState<MCPCatalogEntry | null>(typeof start === 'string' ? null : start)
+  const [entry, setEntry] = useState<MCPCatalogEntry | null>(typeof start === 'string' || isServer(start) ? null : start)
   const [values, setValues] = useState<Record<string, string>>({})
-  const [draft, setDraft] = useState<MCPServerDraft>(emptyServerDraft)
+  const [draft, setDraft] = useState<MCPServerDraft>(() => (another && anotherAccountDraft(another)) ?? emptyServerDraft())
   const [adding, setAdding] = useState(false)
   const [allowsUnencrypted, setAllowsUnencrypted] = useState(false)
   useEffect(() => {
     shared.clearMessages()
     void shared.loadCatalog()
   }, [shared])
+  // Once it's added the list has the name, while the sheet is still closing.
+  const nameProblem = source === 'custom' && !adding ? serverNameProblem(draft.name, list.servers) : null
   /** A token or key would go out with this add. */
   const sendsSecret = source === 'custom' ? draftHasSecret(draft) : entry !== null && Object.values(values).some((value) => value !== '')
   const canAdd =
     !adding &&
     (!list.isUnencrypted || !sendsSecret || allowsUnencrypted) &&
-    (source === 'custom' ? draftIsComplete(draft) : entry !== null && entry.requiredEnv.every((key) => !key.required || (values[key.name] ?? '') !== ''))
+    (source === 'custom' ? draftIsComplete(draft) && !nameProblem : entry !== null && entry.requiredEnv.every((key) => !key.required || (values[key.name] ?? '') !== ''))
   const pick = (picked: MCPCatalogEntry | null) => {
     setEntry(picked)
     setValues({})
@@ -89,14 +95,14 @@ export function AppAdd({
   const shown = list.catalog.filter((item) => !query || [item.name, title(item), item.description].some((text) => text.toLowerCase().includes(query)))
   return (
     <SheetForm
-      title="New App"
+      title={another ? 'Another Account' : 'New App'}
       back={source === 'catalog' && entry ? { label: 'Back to the catalog', perform: () => pick(null) } : null}
       cancel={() => close()}
       action={source === 'custom' || entry ? { title: 'Add', enabled: canAdd, perform: () => void add() } : null}
       busy={adding ? 'Adding…' : null}
     >
       {/* Shown once Hermes says it has a catalog, so 1.0 never flashes a tab it lacks. */}
-      {list.catalogPhase !== 'loading' && !list.catalogRemoved && (
+      {!another && list.catalogPhase !== 'loading' && !list.catalogRemoved && (
         <ToggleGroup
           type="single"
           variant="outline"
@@ -168,15 +174,20 @@ export function AppAdd({
       {source === 'custom' && (
         <>
           <SheetSection footer={draft.kind === 'program' && 'The gateway runs this program on its machine, with Hermes’s permissions. Add only one you trust.'}>
-            <Field id={ids.name} label="Name, like docs" value={draft.name} set={(name) => setDraft({ ...draft, name })} />
-            <ToggleGroup type="single" variant="outline" size="sm" value={draft.kind} onValueChange={(kind) => kind && setDraft({ ...draft, kind: kind as MCPServerDraft['kind'] })} aria-label="Kind" className="w-full">
+            {another && (
+              <p className="text-[13px] leading-snug text-secondary-ink">
+                Another account of <bdi>{another.name}</bdi>, with its own sign-in. Its name tells the two apart, for you and for the Bot.
+              </p>
+            )}
+            <Field id={ids.name} label={another ? `Name, like ${another.name}-work` : 'Name, like docs'} problem={nameProblem} value={draft.name} set={(name) => setDraft({ ...draft, name })} />
+            {!another && <ToggleGroup type="single" variant="outline" size="sm" value={draft.kind} onValueChange={(kind) => kind && setDraft({ ...draft, kind: kind as MCPServerDraft['kind'] })} aria-label="Kind" className="w-full">
               <ToggleGroupItem value="web" className="flex-1">
                 Web address
               </ToggleGroupItem>
               <ToggleGroupItem value="program" className="flex-1">
                 Program
               </ToggleGroupItem>
-            </ToggleGroup>
+            </ToggleGroup>}
             {draft.kind === 'web' ? (
               <Field id={ids.url} label="Address, like https://example.com/mcp" value={draft.url} set={(url) => setDraft({ ...draft, url })} />
             ) : (
@@ -185,7 +196,16 @@ export function AppAdd({
                 <Field id={ids.args} label="Arguments, separated by spaces" value={draft.arguments} set={(text) => setDraft({ ...draft, arguments: text })} />
               </>
             )}
+            {another && draft.kind === 'web' && addressHoldsKey(draft.url) && <p className="text-[12.5px] leading-snug text-danger">This address may hold the first account’s key. Put the new account’s in its place.</p>}
+            {another?.toolFilter && <p className="text-[12.5px] leading-snug text-secondary-ink">All its tools start switched on, unlike those of {another.name}. Turn off the ones you don’t want after adding it.</p>}
           </SheetSection>
+          {draft.kind === 'program' && draft.env && Object.keys(draft.env).length > 0 && (
+            <SheetSection title="Keys" footer="Type the new account’s own. They go to the gateway and are saved there. This device doesn’t keep them.">
+              {Object.entries(draft.env).map(([name, value]) => (
+                <KeyField key={name} label={name} name={name} value={value} set={(next) => setDraft({ ...draft, env: { ...draft.env, [name]: next } })} />
+              ))}
+            </SheetSection>
+          )}
           {draft.kind === 'web' && (
             <SheetSection
               title="Sign-in"
@@ -228,13 +248,18 @@ export function AppAdd({
   )
 }
 
-function Field({ id, label, value, set }: { id: string; label: string; value: string; set: (value: string) => void }) {
+function Field({ id, label, value, set, problem = null }: { id: string; label: string; value: string; set: (value: string) => void; problem?: string | null }) {
   return (
     <>
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <Input id={id} value={value} placeholder={label} autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => set(event.target.value)} />
+      <Input id={id} value={value} placeholder={label} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={problem !== null} aria-describedby={problem ? `${id}-problem` : undefined} onChange={(event) => set(event.target.value)} />
+      {problem && (
+        <p id={`${id}-problem`} role="status" className="text-[12.5px] leading-snug text-danger">
+          {problem}
+        </p>
+      )}
     </>
   )
 }
@@ -247,9 +272,11 @@ function KeyField({ label, name, value, set }: { label: string; name: string; va
         {label}
       </Label>
       <Input id={id} type="password" autoComplete="off" value={value} onChange={(event) => set(event.target.value)} />
-      <span className="font-mono text-[11.5px] text-secondary-ink" aria-hidden="true">
-        {name}
-      </span>
+      {name !== label && (
+        <span className="font-mono text-[11.5px] text-secondary-ink" aria-hidden="true">
+          {name}
+        </span>
+      )}
     </div>
   )
 }
