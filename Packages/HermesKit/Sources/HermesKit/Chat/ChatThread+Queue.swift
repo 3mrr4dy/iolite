@@ -29,10 +29,16 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
     var voiceTurn: Bool?
     var missingReceipt: Bool?
     public var unconfirmed: Bool { missingReceipt == true }
+    /// Whether the gateway may have it under this ID though it never said so. `nil`, as in older
+    /// caches, is no word either way.
+    var unsure: Bool?
+
+    /// Then it only goes again under its own ID, and is withdrawn before it's edited.
+    var mayHaveArrived: Bool { unsure ?? (unconfirmed || submittedTo != nil || isHeld) }
 
     private enum CodingKeys: String, CodingKey {
         case id, text, isHeld, admissionID, widget, uploaded, outbox, failure
-        case submittedTo, voiceTurn, missingReceipt
+        case submittedTo, voiceTurn, missingReceipt, unsure
     }
 
     /// A widget's prompt (`ChatThread+Widgets.swift`): sent hidden, shown as "From a widget", and
@@ -58,6 +64,17 @@ public struct QueuedMessage: Identifiable, Equatable, Sendable, Codable {
         self.originals = originals
         self.outbox = outbox
         self.failure = failure
+    }
+
+    /// The same message under a new ID, once the gateway has cancelled the old one for good.
+    func renewed() -> QueuedMessage {
+        var copy = QueuedMessage(
+            id: UUID().uuidString, text: text, isHeld: isHeld, files: files, originals: originals, outbox: outbox)
+        // Files stay with the chat they went up to; words alone can go to the one after it.
+        copy.submittedTo = files.isEmpty ? nil : submittedTo
+        copy.voiceTurn = voiceTurn
+        copy.unsure = false
+        return copy
     }
 
     /// On its way to the gateway: there's nothing to take back yet.
@@ -140,35 +157,58 @@ extension ChatThread {
     /// takes only text.
     public func canSendNow(_ item: QueuedMessage) -> Bool {
         // Sent on its own, it would go after the rest of what the gateway holds: Resume sends all.
-        canSend && !item.isFromWidget && (item.files.isEmpty || !state.isRunning) && !isHeldByStop(item)
+        canSend && !takenBack.contains(item.id) && !item.isFromWidget && (item.files.isEmpty || !state.isRunning)
+            && !isHeldByStop(item)
     }
 
     /// Sends a queued message at once: into the running reply as a steer, or as the next message
     /// when nothing runs.
     public func sendNow(_ item: QueuedMessage) {
-        guard canSendNow(item), queue.contains(item) else { return }
-        Task {
-            guard await takeBack(item) else { return }
-            guard !item.files.isEmpty, !isDemo else { return send(isDemo ? item.shown : item.text) }
-            guard let sessionID, let channel = channel() else { return }
+        guard let item = queue.first(where: { $0.id == item.id }), item.outbox == nil, canSendNow(item) else { return }
+        // A steer carries no ID, so the Bot could get this one twice. The outbox sends it under its
+        // own, and reads what became of it.
+        if item.isHeld, !isDemo, item.mayHaveArrived || isElsewhere(item) {
             noteSent()
-            state.sendLocally(item.shown)
-            await submit(item.text, sessionID: sessionID, channel: channel, extra: item.submitParams)
+            return sendThroughOutbox(item)
         }
+        Task {
+            guard let item = await takeBack(item, keeps: true) else { return }
+            guard !item.files.isEmpty, !isDemo else { return send(isDemo ? item.shown : item.text) }
+            noteSent()
+            // The link went, or a reply began, as it was taken back.
+            guard canSend, !state.isRunning, !isElsewhere(item), let sessionID, let channel = channel() else {
+                return sendThroughOutbox(item)
+            }
+            state.sendLocally(item.shown)
+            let sent = trackSend(item.text, sessionID: sessionID, files: item.files, originals: item.originals)
+            await sendTracked(sent, sessionID: sessionID, channel: channel)
+        }
+    }
+
+    private func sendThroughOutbox(_ item: QueuedMessage) {
+        var item = item
+        item.isHeld = false
+        item.outbox = .waiting
+        queue.removeAll { $0.id == item.id }
+        queue.append(item)
+        outboxPaused = false
+        flushOutbox()
     }
 
     /// Takes a queued message out of the queue and puts its text and files in the message box.
     public func edit(_ item: QueuedMessage) {
-        guard queue.contains(item), item.canEdit else { return }
+        guard let item = queue.first(where: { $0.id == item.id }), item.canEdit else { return }
         Task {
-            guard await takeBack(item) else { return }
+            guard let item = await takeBack(item, keeps: true) else { return }
             if !item.text.isEmpty { prefill = item.text }
             returnedAttachments += item.originals
         }
     }
 
     public func remove(_ item: QueuedMessage) {
-        guard queue.contains(item) else { return }
+        guard let item = queue.first(where: { $0.id == item.id }) else { return }
+        // Nothing here can withdraw it from there.
+        if item.isHeld, isElsewhere(item) { return queue.removeAll { $0.id == item.id } }
         Task { _ = await takeBack(item) }
     }
 
@@ -177,10 +217,14 @@ extension ChatThread {
     public func resumeQueue() {
         guard canSend else { return }
         if queueHeldByStop { releaseGatewayHold() }
-        let held = queue.filter(\.isHeld)
+        let held = queue.filter { $0.isHeld && !takenBack.contains($0.id) }
         for item in held {
             guard let index = queue.firstIndex(of: item) else { continue }
             queue[index].isHeld = false
+            guard queuesOnGateway else { continue }
+            // Kept over a quit before the gateway answers, as a new one is.
+            queue[index].submittedTo = item.submittedTo ?? liveSessionID
+            queue[index].unsure = nil
         }
         #if DEBUG
             if isDemo {
@@ -190,7 +234,7 @@ extension ChatThread {
             }
         #endif
         // One at a time, so the gateway queues them in this order.
-        Task { for item in held { await admit(item) } }
+        Task { for item in held { await admit(item, unsure: item.mayHaveArrived) } }
     }
 
     /// A message you send while the gateway holds the queue: it lets the held ones go, and they go
@@ -236,9 +280,11 @@ extension ChatThread {
     /// Gives a queued message to the gateway, which sends it when the turns before it end. A
     /// failure holds it here under the same ID: the gateway answers a second try of an ID it did
     /// take with the first one's receipt, so trying again can't send the message twice. A widget's
-    /// prompt isn't held but dropped, and the failure returned for the widget to hear.
+    /// prompt isn't held but dropped, and the failure returned for the widget to hear. `unsure`: an
+    /// earlier try may have arrived.
     @discardableResult
-    func admit(_ item: QueuedMessage) async -> (any Error)? {
+    func admit(_ item: QueuedMessage, unsure: Bool = false) async -> (any Error)? {
+        var unsure = unsure
         do {
             guard let sessionID = liveSessionID, let channel = channel() else { throw GatewayError.disconnected }
             if let target = item.submittedTo, target != sessionID || !queuesOnGateway {
@@ -252,11 +298,31 @@ extension ChatThread {
             params["session_id"] = .string(sessionID)
             params["submission_id"] = .string(item.id)
             if item.isFromWidget { params["display_kind"] = .string(GatewayTurn.hiddenKind) }
-            let receipt = try await channel.call("prompt.submit", params: .object(params))
+            let receipt: JSONValue
+            do {
+                receipt = try await channel.call("prompt.submit", params: .object(params))
+            } catch {
+                // A restarting gateway takes nothing, but says nothing of an earlier try either.
+                if case .rpc = error as? GatewayError {
+                    unsure = unsure && Self.isTemporary(error, resendable: true)
+                } else {
+                    unsure = true
+                }
+                throw error
+            }
             guard let index = queue.firstIndex(where: { $0.id == item.id }) else { return nil }
             switch receipt["status"]?.stringValue {
             case "started": began(item.id)
             // An earlier try that didn't hear back had gone out after all.
+            // Unless it was taken back by a call whose answer was lost: it never ran, and under
+            // this ID never will. What becomes of it is yours to say again.
+            case "terminal" where receipt["outcome"] == "cancelled" && !item.isFromWidget:
+                var held = queue[index].renewed()
+                held.isHeld = true
+                held.outbox = nil
+                queue[index] = held
+                state.addNotice(
+                    String(localized: "That message was taken back before it was sent, so it's held here."))
             case "terminal": queue.remove(at: index)
             default:
                 queue[index].admissionID = receipt["admission_id"]?.stringValue
@@ -270,13 +336,15 @@ extension ChatThread {
                 if let index { queue.remove(at: index) }
                 return error
             }
-            guard let index else { return error }
+            // Listed by the gateway before the answer was given up on: it has it.
+            guard let index, queue[index].admissionID == nil else { return error }
             if item.outbox != nil {
-                notSent(at: index, error)
+                notSent(at: index, error, unsure: unsure)
                 return error
             }
             queue[index].isHeld = true
-            queue[index].admissionID = nil
+            queue[index].unsure = unsure
+            if !unsure, queue[index].files.isEmpty { queue[index].submittedTo = nil }
             state.addNotice(
                 String(localized: "The gateway couldn't queue it, so it's queued here: \(AppModel.describe(error))"))
             return error
@@ -284,34 +352,46 @@ extension ChatThread {
     }
 
     /// Takes a message out of the queue: off the gateway with `prompt.cancel`, or off this device
-    /// when it's held. `false` when it's still there or had already started. The gateway stops a
-    /// started one in the same call, so the message then shows as sent, with a notice unless `quiet`.
-    private func takeBack(_ item: QueuedMessage, quiet: Bool = false) async -> Bool {
-        guard let index = queue.firstIndex(where: { $0.id == item.id }) else { return false }
+    /// when it's held. Returns it as it can go again, or `nil` when it's still there or had already
+    /// started. The gateway stops a started one in the same call, so the message then shows as
+    /// sent, with a notice unless `quiet`. `keeps`: you still want it, so if the answer is lost and
+    /// the gateway's next list hasn't it, it's held here (`adoptQueue`).
+    private func takeBack(_ item: QueuedMessage, quiet: Bool = false, keeps: Bool = false) async -> QueuedMessage? {
+        guard !takenBack.contains(item.id), let index = queue.firstIndex(where: { $0.id == item.id }) else {
+            return nil
+        }
+        let item = queue[index]
         guard !item.isHeld, !isDemo else {
-            queue.remove(at: index)
-            return true
+            if !isDemo, item.mayHaveArrived || isElsewhere(item) { return await withdraw(item, keeps: keeps) }
+            return queue.remove(at: index)
         }
         guard let admission = item.admissionID, let sessionID = liveSessionID, let channel = channel() else {
-            return false
+            return nil
         }
         // The gateway's lists leave it out from here on, so it doesn't come back while this runs.
         takenBack.insert(item.id)
         queue.remove(at: index)
+        cancelsUnderWay += 1
+        defer { cancelsUnderWay -= 1 }
         do {
             let receipt = try await channel.call(
                 "prompt.cancel", params: ["session_id": .string(sessionID), "admission_id": .string(admission)])
-            if receipt["status"] == "terminal", receipt["outcome"] == "cancelled" { return true }
+            if receipt["status"] == "terminal", receipt["outcome"] == "cancelled" {
+                return keeps ? kept(item, of: sessionID) : item.renewed()
+            }
             show(started: item)
             if !quiet {
                 state.addNotice(String(localized: "That message had already started, so its reply was stopped."))
             }
         } catch {
             takenBack.remove(item.id)
+            if keeps, Self.isTemporary(error, resendable: true) { unsureCancels.insert(item.id) }
+            var item = item
+            item.submittedTo = item.submittedTo ?? sessionID
             queue.insert(item, at: min(index, queue.count))
             state.addNotice(String(localized: "Couldn't take your queued message back: \(AppModel.describe(error))"))
         }
-        return false
+        return nil
     }
 
     /// Before Stop: the gateway would start the next queued message the moment the reply stops,
@@ -320,13 +400,11 @@ extension ChatThread {
         for item in queue where !item.isHeld && !item.isSending {
             if isDemo {
                 if let index = queue.firstIndex(of: item) { queue[index].isHeld = true }
-            } else if await takeBack(item, quiet: true), !item.isFromWidget {
-                // A new ID: the gateway knows the old one as cancelled. A widget's prompt isn't
-                // kept: sent after you resume, it would answer a click from long before.
-                queue.append(
-                    QueuedMessage(
-                        id: UUID().uuidString, text: item.text, isHeld: true, files: item.files,
-                        originals: item.originals))
+            } else if var held = await takeBack(item, quiet: true, keeps: !item.isFromWidget), !item.isFromWidget {
+                // A widget's prompt isn't kept: sent after you resume, it would answer a click from
+                // long before.
+                held.isHeld = true
+                queue.append(held)
             }
         }
     }
@@ -369,6 +447,7 @@ extension ChatThread {
                 item.isHeld = false
                 item.outbox = nil
                 item.failure = nil
+                item.unsure = nil
                 item.admissionID = row["admission_id"]?.stringValue
                 waiting.append(item)
             case "started" where mine:
@@ -381,6 +460,13 @@ extension ChatThread {
         // Held ones first: they're older. One not listed any more has gone out or been taken back,
         // unless the gateway hasn't answered for it yet.
         let listed = Set(waiting.map(\.id))
+        // Edit, Send Now or Stop was taking it back when the link went: its words stay here.
+        for index in queue.indices where unsureCancels.contains(queue[index].id) && !listed.contains(queue[index].id) {
+            queue[index].isHeld = true
+            queue[index].admissionID = nil
+            queue[index].unsure = true
+        }
+        unsureCancels.removeAll()
         queue =
             queue.filter { $0.isHeld && !listed.contains($0.id) } + waiting
             + queue.filter { $0.isSending && !listed.contains($0.id) }

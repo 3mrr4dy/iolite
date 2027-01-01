@@ -336,10 +336,12 @@ struct QueueTests {
         #expect(thread.queue.map(\.text) == ["Then the logs"])
         #expect(thread.holdsQueue)
 
-        // Held on this device only: removing it asks the gateway nothing.
+        // An earlier try may have gone out, so it keeps its ID.
         thread.sendNow(try #require(thread.queue.first))
-        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "queued"])
+        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "started"])
         #expect(sent["text"] == "Then the logs")
+        #expect(sent["submission_id"] == "held-1")
+        try await waitUntilOnMain { !thread.state.items.isEmpty }
         #expect(thread.queue.isEmpty)
         #expect(thread.state.items.map(\.content) == [.user("Then the logs")])
     }
@@ -471,8 +473,9 @@ struct QueueTests {
         #expect(!held.canEdit)
         #expect(thread.canSendNow(held))
         thread.sendNow(held)
-        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "queued"])
+        let sent = try await gateway.answer(1, method: "prompt.submit", result: ["status": "started"])
         #expect(sent["text"] == "Look")
+        try await waitUntilOnMain { !thread.state.items.isEmpty }
         #expect(sent["attachments"] == [["path": "/cache/images/shot.jpg", "mime": "image/jpeg"]])
         #expect(thread.state.items.map(\.content) == [.user("Look\n\n@image:/cache/images/shot.jpg")])
     }

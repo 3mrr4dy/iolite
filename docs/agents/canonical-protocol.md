@@ -107,7 +107,9 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
 - **A queued message is retried under its own ID.** The gateway answers a second `prompt.submit`
   with the same `submission_id` and text with the first one's receipt, so a message it couldn't
   confirm is held and sent again without doubling. One taken back with `prompt.cancel` gets a new
-  ID, because the old one answers `cancelled` for good.
+  ID, because the old one answers `cancelled` for good. One whose submit went unanswered is taken back
+  by `input_id` instead, which also stops a submit still on its way (`gateway/session_input_cancel.py`);
+  until that answers `cancelled` its words don't go back in the box. An older gateway refuses it.
 - **A goal is read with `session.control.read` on every attach**, because the attach snapshot
   doesn't carry it, and followed with `session.control.update`. The judge runs before
   `message.complete`, and the next turn is already in `pending` (its `input_id` starts

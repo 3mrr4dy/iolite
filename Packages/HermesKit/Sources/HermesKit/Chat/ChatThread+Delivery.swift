@@ -58,12 +58,75 @@ extension ChatThread {
         var item = sent
         if case .rpc = error as? GatewayError {
             item.missingReceipt = nil
+            item.unsure = false
             item.failure = AppModel.describe(error)
         }
         // One write changes the copy on disk from in-flight to held.
         pendingDirect.removeAll { $0.id == item.id }
         sentDirectly.remove(item.id)
         queue.insert(item, at: 0)
+    }
+
+    /// It was for a chat this one replaced, or for a gateway with receipts this one hasn't.
+    func isElsewhere(_ item: QueuedMessage) -> Bool {
+        guard let sessionID = liveSessionID else { return false }
+        return !queuesOnGateway || item.submittedTo.map { $0 != sessionID } ?? false
+    }
+
+    /// Takes back one the gateway may have: it's cancelled there by the ID it went under, which
+    /// also stops a submission still on its way. Until the gateway says so it stays here, as
+    /// unconfirmed, and only then can it go back in the box. One in the outbox stops waiting to go
+    /// by itself. `nil` when it ran, or that isn't known. `keeps`: you still want it.
+    func withdraw(_ item: QueuedMessage, keeps: Bool) async -> QueuedMessage? {
+        guard !takenBack.contains(item.id), let index = queue.firstIndex(where: { $0.id == item.id }) else {
+            return nil
+        }
+        if item.outbox != nil || isElsewhere(item) {
+            queue[index].isHeld = false
+            queue[index].outbox = .failed
+            queue[index].missingReceipt = true
+        }
+        if isElsewhere(item) { return nil }
+        guard let sessionID = liveSessionID, let channel = channel() else {
+            state.addNotice(
+                String(
+                    localized:
+                        "Hermes may already have this message. Connect to take it back."))
+            return nil
+        }
+        takenBack.insert(item.id)
+        cancelsUnderWay += 1
+        defer { cancelsUnderWay -= 1 }
+        do {
+            let receipt = try await channel.call(
+                "prompt.cancel", params: ["session_id": .string(sessionID), "input_id": .string(item.id)])
+            let outcome = receipt["outcome"]?.stringValue
+            guard receipt["status"] == "started" || (receipt["status"] == "terminal" && outcome != nil) else {
+                throw GatewayError.invalidResponse
+            }
+            queue.removeAll { $0.id == item.id }
+            if receipt["status"] == "terminal", outcome == "cancelled" {
+                return keeps ? kept(item, of: sessionID) : item.renewed()
+            }
+            state.addNotice(
+                String(localized: "Hermes already had that message. Check the chat before sending it again."))
+        } catch {
+            takenBack.remove(item.id)
+            state.addNotice(String(localized: "Couldn't take your queued message back: \(AppModel.describe(error))"))
+        }
+        return nil
+    }
+
+    /// One the gateway cancelled, to go again or back in the box. If the chat went while it was
+    /// asked, another may take its place: then it's held here as the old chat's, and `nil`.
+    func kept(_ item: QueuedMessage, of sessionID: String) -> QueuedMessage? {
+        var item = item.renewed()
+        if liveSessionID == sessionID, !isReplaced { return item }
+        item.submittedTo = sessionID
+        item.isHeld = true
+        item.outbox = nil
+        queue.append(item)
+        return nil
     }
 
     /// A matching user row or admission is conclusive. Text alone never is.

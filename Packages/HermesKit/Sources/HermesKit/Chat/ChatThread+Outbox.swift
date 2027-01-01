@@ -105,6 +105,7 @@ extension ChatThread {
 
     /// Not sent, or held back by Stop.
     public func canRetry(_ item: QueuedMessage) -> Bool {
+        if takenBack.contains(item.id) { return false }
         if let target = item.submittedTo, !queuesOnGateway || target != liveSessionID { return false }
         return item.outbox == .failed || (item.outbox == .waiting && outboxPaused && canSend)
     }
@@ -123,22 +124,36 @@ extension ChatThread {
     public func editUnsent(_ item: QueuedMessage) {
         guard let index = queue.firstIndex(where: { $0.id == item.id }), canChange(queue[index]) else { return }
         guard queue[index].canEdit else { return }
-        let removed = queue.remove(at: index)
-        prefill = removed.text
-        returnedAttachments += removed.originals
+        if queue[index].mayHaveArrived, !isElsewhere(queue[index]) {
+            let item = queue[index]
+            Task { if let back = await withdraw(item, keeps: true) { putInBox(back) } }
+            return
+        }
+        putInBox(queue.remove(at: index))
+    }
+
+    private func putInBox(_ item: QueuedMessage) {
+        prefill = item.text
+        returnedAttachments += item.originals
         flushOutbox()
     }
 
-    /// Deletes a waiting or unsent message; the ones behind it can go.
+    /// Deletes a waiting or unsent message; the ones behind it can go. One shown as unconfirmed
+    /// offers Dismiss instead, which removes only this copy.
     public func deleteUnsent(_ item: QueuedMessage) {
         guard let index = queue.firstIndex(where: { $0.id == item.id }), canChange(queue[index]) else { return }
+        if queue[index].mayHaveArrived, !queue[index].unconfirmed, !isElsewhere(queue[index]) {
+            let item = queue[index]
+            Task { if await withdraw(item, keeps: false) != nil { flushOutbox() } }
+            return
+        }
         queue.remove(at: index)
         flushOutbox()
     }
 
     /// One on its way can't be taken back: the gateway may already have it.
     public func canChange(_ item: QueuedMessage) -> Bool {
-        item.outbox == .waiting || item.outbox == .failed
+        !takenBack.contains(item.id) && (item.outbox == .waiting || item.outbox == .failed)
     }
 
     // MARK: - Sending
@@ -176,9 +191,11 @@ extension ChatThread {
     private func admitOutbox() async {
         while canSend, let index = queue.firstIndex(where: { $0.outbox != nil }), queue[index].outbox == .waiting {
             guard canDeliver(at: index) else { return }
+            let unsure = queue[index].mayHaveArrived
             queue[index].submittedTo = liveSessionID
+            queue[index].unsure = nil
             queue[index].outbox = .sending
-            if await admit(queue[index]) != nil { return }
+            if await admit(queue[index], unsure: unsure) != nil { return }
         }
     }
 
@@ -211,8 +228,13 @@ extension ChatThread {
     /// On the gateway's listener a timeout or a restarting Hermes waits too, and tries again
     /// shortly: sent under the same ID, a message the gateway did take can't go twice. The
     /// dashboard has no such ID, so there a timeout is "Not sent", as it may have gone.
-    func notSent(at index: Int, _ error: any Error) {
+    /// `unsure`: a try may have arrived.
+    func notSent(at index: Int, _ error: any Error, unsure: Bool = false) {
         queue[index].admissionID = nil
+        if queuesOnGateway {
+            queue[index].unsure = unsure
+            if !unsure { queue[index].missingReceipt = nil }
+        }
         if !queuesOnGateway && queue[index].unconfirmed {
             if case .rpc = error as? GatewayError {
                 queue[index].missingReceipt = nil

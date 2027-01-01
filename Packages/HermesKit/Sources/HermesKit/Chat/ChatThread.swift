@@ -263,6 +263,10 @@ public final class ChatThread {
     var sentDirectly: Set<String> = []
     /// Queued messages taken back, or on their way back: the gateway's lists may still have them.
     var takenBack: Set<String> = []
+    /// Messages you still want, which the gateway was asked to take back and never said it did.
+    @ObservationIgnored var unsureCancels: Set<String> = []
+    /// Messages being taken back, which a new chat in this one's place would leave behind.
+    @ObservationIgnored var cancelsUnderWay = 0
 
     /// New Chat asked the gateway to end this chat, and how that went isn't known yet: nothing goes
     /// out, and what you send waits for whichever chat it turns out to be (`AppModel+NewChat`).
@@ -277,14 +281,20 @@ public final class ChatThread {
     /// Anything under way that ending the chat would cut short.
     var isAtWork: Bool {
         state.isRunning || isBusy || isRewinding || isUploading || isStopping || isChangingGoal || isCheckingGoal
-            || isSendingOutbox || commandsUnderWay > 0
+            || isSendingOutbox || commandsUnderWay > 0 || cancelsUnderWay > 0
     }
 
     /// Starts in place of `old`, on the same page: takes what's yours and not the old chat's.
     func takeOver(from old: ChatThread) {
         // Views keyed by the load start over with it.
         transcriptLoad = old.transcriptLoad + 1
-        queue = old.queue.filter { $0.isHeld && $0.outbox == nil } + queue
+        queue =
+            old.queue.filter { $0.isHeld && $0.outbox == nil }.map { item in
+                var item = item
+                // Held by a version that didn't say which chat its files went up to.
+                if !item.files.isEmpty { item.submittedTo = item.submittedTo ?? old.liveSessionID ?? old.lastSessionID }
+                return item
+            } + queue
         prefill = old.prefill
         returnedAttachments = old.returnedAttachments
         callRequestedAt = old.callRequestedAt
@@ -659,7 +669,9 @@ public final class ChatThread {
         goalContinuations = []
         isCheckingGoal = false
         adoptGoalTurns(from: opened.queue)
-        confirmDeliveries(Set(opened.history.compactMap(\.submissionID)), in: opened.sessionID)
+        let ran = Set(opened.history.compactMap(\.submissionID))
+        confirmDeliveries(ran, in: opened.sessionID)
+        if queue.contains(where: { ran.contains($0.id) }) { queue.removeAll { ran.contains($0.id) } }
         adoptQueue(from: opened.queue, attaching: true)
         Task { await loadGoal() }
         announceRequests()
@@ -1123,6 +1135,7 @@ public final class ChatThread {
             var held = QueuedMessage(
                 id: UUID().uuidString, text: text, files: sent, originals: attachments, outbox: .waiting)
             held.submittedTo = sessionID
+            held.unsure = false
             queue.append(held)
             noteSent()
             flushOutbox()
